@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 
 class PesananController extends Controller
 {
-    const BIAYA_LAYANAN = 1000;
+    const BIAYA_LAYANAN = 2000;
     const FAKTOR_CO2 = 2.5; // kg CO2e per kg makanan
 
     /** GET /api/pesanan */

@@ -38,11 +38,10 @@ Route::middleware(AdminAuth::class)->group(function () {
     Route::get('/admin/produk', [ManajemenController::class, 'produk'])->name('admin.produk');
     Route::patch('/admin/produk/{produk}/toggle', [ManajemenController::class, 'toggleProduk'])->name('admin.produk.toggle');
     Route::get('/admin/pesanan', [ManajemenController::class, 'pesanan'])->name('admin.pesanan');
-    Route::get('/admin/laporan', [ManajemenController::class, 'laporan'])->name('admin.laporan');
+    Route::get('/admin/laporan', fn () => redirect()->route('admin.dashboard'))->name('admin.laporan');
 
-    // Aturan harga
-    Route::get('/admin/aturan-harga', [AturanHargaController::class, 'index'])->name('admin.aturan');
-    Route::post('/admin/aturan-harga', [AturanHargaController::class, 'simpan'])->name('admin.aturan.simpan');
+    // Aturan harga (dinonaktifkan - dialihkan ke dashboard)
+    Route::get('/admin/aturan-harga', fn () => redirect()->route('admin.dashboard'))->name('admin.aturan');
 
     // Kategori produk
     Route::get('/admin/kategori', [KategoriController::class, 'index'])->name('admin.kategori');

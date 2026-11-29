@@ -8,7 +8,7 @@ void tampilLembarNota(BuildContext context, Map p) {
   final hargaSatuan = (p['harga_satuan'] as int? ?? 0);
   final qty = (p['qty'] as int? ?? 1);
   final subtotal = hargaSatuan * qty;
-  final layanan = (p['biaya_layanan'] as int? ?? 1000);
+  final layanan = (p['biaya_layanan'] as int? ?? 2000);
   final total = (p['total'] as int? ?? subtotal + layanan);
 
   showModalBottomSheet(

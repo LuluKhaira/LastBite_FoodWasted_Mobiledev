@@ -41,7 +41,9 @@ class ManajemenController extends Controller
 
     public function mitra(Request $request)
     {
-        $query = Mitra::with('produks')->latest('updated_at');
+        $query = Mitra::with('produks')
+            ->whereIn('status_verifikasi', ['disetujui', 'approved'])
+            ->latest('updated_at');
 
         if ($request->filled('q')) {
             $q = $request->q;

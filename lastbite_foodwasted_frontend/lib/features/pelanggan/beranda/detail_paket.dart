@@ -86,7 +86,7 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
   int get _harga => _num(it.harga);
   int get _asli => it.hargaAsli != null ? _num(it.hargaAsli!) : _harga;
   int get _diskon => _asli > _harga ? _asli - _harga : 0;
-  int get _fee => _harga == 0 ? 0 : 1000;
+  int get _fee => _harga == 0 ? 0 : 2000;
   int get _total => _harga + _fee;
   int get _hematPct => _asli == 0 ? 0 : (_diskon * 100 / _asli).round();
 

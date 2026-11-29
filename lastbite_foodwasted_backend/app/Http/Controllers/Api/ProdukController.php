@@ -185,7 +185,7 @@ class ProdukController extends Controller
 
         if ($hargaFinal > $hargaAsliVal) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'harga' => ['Harga jual tidak boleh lebih besar dari harga asli.'],
+                'harga' => ['Harga jual tidak boleh lebih mahal dari harga asli.'],
             ]);
         }
 
@@ -259,7 +259,7 @@ class ProdukController extends Controller
 
         if ($hargaVal > $hargaAsliVal) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'harga' => ['Harga jual tidak boleh lebih besar dari harga asli.'],
+                'harga' => ['Harga jual tidak boleh lebih mahal dari harga asli.'],
             ]);
         }
 

@@ -38,7 +38,6 @@
                     <tr>
                         <th class="px-6 py-4">Mitra</th>
                         <th class="px-4 py-4">Kontak</th>
-                        <th class="px-4 py-4">Status</th>
                         <th class="px-4 py-4">Produk</th>
                         <th class="px-4 py-4">Saldo</th>
                         <th class="px-4 py-4">Bergabung</th>
@@ -98,12 +97,6 @@
                             <td class="px-4 py-4 font-semibold">{{ $mitra->no_whatsapp ?? '-' }}</td>
 
                             <td class="px-4 py-4">
-                                <span class="rounded-full px-3 py-1 text-xs font-bold {{ $stClass }}">
-                                    {{ $stLabel }}
-                                </span>
-                            </td>
-
-                            <td class="px-4 py-4">
                                 <span class="rounded-full bg-[#A7C957]/30 px-2.5 py-1 text-xs font-bold text-[#2F5D34]">
                                     {{ $mitra->produks->count() }} Produk
                                 </span>
@@ -144,8 +137,8 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-6 py-10 text-center text-[#4E7554]">
-                                Belum ada data mitra.
+                            <td colspan="6" class="px-6 py-10 text-center text-[#4E7554]">
+                                Belum ada data mitra aktif / disetujui.
                             </td>
                         </tr>
                     @endforelse
@@ -190,7 +183,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <h3 class="text-xl font-extrabold text-[#2F5D34]" x-text="selectedMitra?.nama"></h3>
-                            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold" :class="selectedMitra?.statusClass" x-text="selectedMitra?.statusLabel"></span>
+                            <span class="rounded-full bg-green-100 text-green-700 px-2.5 py-0.5 text-[11px] font-bold">Disetujui</span>
                         </div>
                         <p class="text-sm text-[#4E7554] mt-0.5" x-text="selectedMitra?.alamat"></p>
                     </div>

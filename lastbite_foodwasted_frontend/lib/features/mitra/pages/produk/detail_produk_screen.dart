@@ -125,6 +125,13 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
       }
     }
 
+    final hargaAsliInput = int.tryParse(_hargaAsliCtrl.text.replaceAll('.', '')) ?? 0;
+    final hargaInput = int.tryParse(_hargaCtrl.text.replaceAll('.', '')) ?? 0;
+    if (hargaAsliInput > 0 && hargaInput > hargaAsliInput) {
+      _tampilkanPesan('Harga jual tidak boleh lebih mahal dari harga asli!', isError: true);
+      return;
+    }
+
     setState(() => _isSaving = true);
 
     final beratVal = double.tryParse(_perkiraanBeratCtrl.text.trim().replaceAll(',', '.'));

@@ -377,7 +377,7 @@ class ProdukMitraController extends Controller
             if ($hargaVal > $hargaAsliVal) {
                 return response()->json([
                     'ok'      => false,
-                    'message' => 'Harga jual tidak boleh lebih besar dari harga asli.',
+                    'message' => 'Harga jual tidak boleh lebih mahal dari harga asli.',
                 ], 422);
             }
 

@@ -92,7 +92,7 @@ class MitraProdukController extends Controller
 
         if ($hargaVal > $hargaAsliVal) {
             throw ValidationException::withMessages([
-                'harga' => ['Harga jual tidak boleh lebih besar dari harga asli.'],
+                'harga' => ['Harga jual tidak boleh lebih mahal dari harga asli.'],
             ]);
         }
 

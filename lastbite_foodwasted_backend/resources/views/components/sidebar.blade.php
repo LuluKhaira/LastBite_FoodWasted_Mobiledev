@@ -6,11 +6,9 @@ $menu = [
 ['Data Mitra', 'storefront', 'admin.mitra', null],
 ['Data Pengguna', 'group', 'admin.pengguna', null],
 ['Pesanan', 'receipt_long', 'admin.pesanan', null],
-['Laporan', 'bar_chart', 'admin.laporan', null],
 ];
 $settings = [
     ['Kategori Produk', 'category', 'admin.kategori'],
-    ['Aturan Harga', 'sell', 'admin.aturan'],
 ];
 @endphp
 
