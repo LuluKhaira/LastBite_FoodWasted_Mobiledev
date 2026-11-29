@@ -158,7 +158,6 @@
                             $pills = [
                                 ['semua', 'Semua', $rows->count()],
                                 ['mitra', 'Verifikasi Mitra', $rows->where('type', 'mitra')->count()],
-                                ['anomali', 'Anomali Harga', $rows->where('type', 'anomali')->count()],
                             ];
                         @endphp
                         @foreach ($pills as [$key, $label, $count])
@@ -177,7 +176,7 @@
                             <tr>
                                 <th class="px-6 py-4">Tipe / Status</th>
                                 <th class="px-3 py-4">Entitas / Produk</th>
-                                <th class="px-3 py-4">Kategori &amp; Wilayah</th>
+                                <th class="px-3 py-4">Wilayah / Alamat</th>
                                 <th class="px-3 py-4">Waktu Unggah</th>
                                 <th class="px-3 py-4">Urgensi</th>
                             </tr>
@@ -203,8 +202,7 @@
                                         <p class="text-xs text-[#4E7554]">{{ $r['sub'] }}</p>
                                     </td>
                                     <td class="px-3 py-5">
-                                        <p class="font-semibold">{{ $r['kategori'] }}</p>
-                                        <p class="text-xs text-[#4E7554]">{{ $r['wilayah'] }}</p>
+                                        <p class="font-semibold text-sm">{{ $r['wilayah'] }}</p>
                                     </td>
                                     <td class="px-3 py-5 text-xs text-[#4E7554]">{{ $r['waktu'] }}</td>
                                     <td class="px-3 py-5 text-xs font-bold {{ $r['urgent'] ? 'text-red-600' : 'text-[#4E7554]' }}">
@@ -237,17 +235,8 @@
                 </div>
                 <h2 class="mt-2 text-2xl font-extrabold">Detail Peninjauan</h2>
 
-                <div class="mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-[#A7C957]/20 p-1 text-sm font-bold">
-                    <button type="button" @click="tab = 'mitra'"
-                            :class="tab === 'mitra' ? 'bg-white text-[#2F5D34] shadow-sm' : 'text-[#4E7554]'"
-                            class="rounded-xl py-2 transition duration-300">Mitra Terpilih</button>
-                    <button type="button" @click="tab = 'anomali'"
-                            :class="tab === 'anomali' ? 'bg-white text-[#2F5D34] shadow-sm' : 'text-[#4E7554]'"
-                            class="rounded-xl py-2 transition duration-300">Anomali Produk ({{ $anomalies->count() }})</button>
-                </div>
-
-                {{-- Tab: Mitra --}}
-                <div x-show="tab === 'mitra'" class="mt-5"
+                {{-- Detail Mitra --}}
+                <div class="mt-5"
                      x-transition:enter="transition ease-out duration-300"
                      x-transition:enter-start="opacity-0"
                      x-transition:enter-end="opacity-100">
@@ -278,7 +267,6 @@
                                 <div class="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-[#A7C957] text-xl font-extrabold text-[#2F5D34]">{{ $d['initial'] }}</div>
                                 <div class="leading-snug">
                                     <p class="text-lg font-extrabold">{{ $d['name'] }}</p>
-                                    <p class="text-xs text-[#4E7554]">{{ $d['kategori'] }}</p>
                                     <p class="text-xs font-bold text-[#2F5D34]">{{ $d['code'] }}</p>
                                 </div>
                             </div>
@@ -341,25 +329,6 @@
                             </form>
                         </div>
                     @endforeach
-                </div>
-
-                {{-- Tab: Anomali --}}
-                <div x-cloak x-show="tab === 'anomali'" class="mt-5 space-y-2"
-                     x-transition:enter="transition ease-out duration-300"
-                     x-transition:enter-start="opacity-0 translate-y-2"
-                     x-transition:enter-end="opacity-100 translate-y-0">
-                    @forelse ($anomalies as $a)
-                        <div class="rounded-xl bg-[#A7C957]/20 px-4 py-3">
-                            <p class="text-sm font-extrabold">{{ $a->nama_produk }}</p>
-                            <p class="text-xs text-[#4E7554]">{{ $a->nama_usaha ?? 'Mitra' }}</p>
-                            <p class="mt-1 text-xs font-bold text-red-600">
-                                Rp {{ number_format($a->harga_asli, 0, ',', '.') }} &rarr; Rp {{ number_format($a->harga_diskon, 0, ',', '.') }}
-                                (diskon {{ $a->pct }}%)
-                            </p>
-                        </div>
-                    @empty
-                        <p class="rounded-2xl bg-[#A7C957]/20 p-5 text-sm text-[#4E7554]">Tidak ada produk dengan harga di luar aturan.</p>
-                    @endforelse
                 </div>
             </section>
 

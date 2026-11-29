@@ -25,7 +25,7 @@ class MitraVerifikasiController extends Controller
             . "Silakan buka aplikasi LastBite Mitra dan masuk dengan akun Anda untuk mulai berjualan."
         );
 
-        return redirect()->route('admin.dashboard')->with('status', 'Pendaftaran mitra disetujui dan notifikasi WhatsApp dikirim.');
+        return back()->with('status', 'Pendaftaran mitra disetujui dan notifikasi WhatsApp dikirim.');
     }
 
     public function tolak(Request $request, $id)
@@ -46,7 +46,7 @@ class MitraVerifikasiController extends Controller
             . "Silakan perbaiki data Anda lalu daftar ulang melalui aplikasi LastBite Mitra."
         );
 
-        return redirect()->route('admin.dashboard')->with('status', 'Pendaftaran mitra ditolak dan notifikasi WhatsApp dikirim.');
+        return back()->with('status', 'Pendaftaran mitra ditolak dan notifikasi WhatsApp dikirim.');
     }
 
     // Kabari mitra lewat WhatsApp (Fonnte). Kegagalan kirim tidak membatalkan keputusan admin.

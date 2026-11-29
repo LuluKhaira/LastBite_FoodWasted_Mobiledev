@@ -5,7 +5,6 @@ $menu = [
 ['Verifikasi Mitra', 'verified_user', 'admin.verifikasi', $pendingMitra ?: null],
 ['Data Mitra', 'storefront', 'admin.mitra', null],
 ['Data Pengguna', 'group', 'admin.pengguna', null],
-['Produk & Moderasi', 'inventory_2', 'admin.produk', null],
 ['Pesanan', 'receipt_long', 'admin.pesanan', null],
 ['Laporan', 'bar_chart', 'admin.laporan', null],
 ];

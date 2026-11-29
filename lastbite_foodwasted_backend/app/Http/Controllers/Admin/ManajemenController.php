@@ -7,26 +7,52 @@ use App\Models\Mitra;
 use App\Models\User;
 use App\Models\Produk;
 use App\Models\Pesanan;
+use Illuminate\Http\Request;
 
 class ManajemenController extends Controller
 {
-    public function verifikasi()
+    public function verifikasi(Request $request)
     {
-        // Tampilkan hanya mitra yang masih menunggu keputusan admin.
-        $pendingMitras = Mitra::whereIn('status_verifikasi', [
-                'menunggu_verifikasi',
-                'pending',
-            ])
-            ->whereNotNull('foto_ktp')
-            ->latest()
-            ->get();
+        $status = $request->get('status', 'menunggu_verifikasi');
 
-        return view('pages.admin.verifikasi', compact('pendingMitras'));
+        $query = Mitra::whereNotNull('foto_ktp');
+
+        if ($status === 'menunggu_verifikasi') {
+            $query->whereIn('status_verifikasi', ['menunggu_verifikasi', 'pending']);
+        } elseif ($status === 'disetujui') {
+            $query->whereIn('status_verifikasi', ['disetujui', 'approved']);
+        } elseif ($status === 'ditolak') {
+            $query->where('status_verifikasi', 'ditolak');
+        }
+
+        $pendingMitras = $query->get()
+            ->sortByDesc(fn ($m) => ($m->updated_at ?? $m->created_at)?->timestamp ?? 0)
+            ->values();
+
+        $counts = [
+            'menunggu' => Mitra::whereNotNull('foto_ktp')->whereIn('status_verifikasi', ['menunggu_verifikasi', 'pending'])->count(),
+            'disetujui' => Mitra::whereNotNull('foto_ktp')->whereIn('status_verifikasi', ['disetujui', 'approved'])->count(),
+            'ditolak' => Mitra::whereNotNull('foto_ktp')->where('status_verifikasi', 'ditolak')->count(),
+            'semua' => Mitra::whereNotNull('foto_ktp')->count(),
+        ];
+
+        return view('pages.admin.verifikasi', compact('pendingMitras', 'status', 'counts'));
     }
 
-    public function mitra()
+    public function mitra(Request $request)
     {
-        $mitras = Mitra::latest()->paginate(10);
+        $query = Mitra::with('produks')->latest('updated_at');
+
+        if ($request->filled('q')) {
+            $q = $request->q;
+            $query->where(function ($w) use ($q) {
+                $w->where('nama_usaha', 'like', "%$q%")
+                    ->orWhere('no_whatsapp', 'like', "%$q%")
+                    ->orWhere('alamat', 'like', "%$q%");
+            });
+        }
+
+        $mitras = $query->paginate(15);
 
         return view('pages.admin.mitra', compact('mitras'));
     }
@@ -40,9 +66,7 @@ class ManajemenController extends Controller
 
     public function produk()
     {
-        $produks = Produk::with('mitra')->latest()->paginate(15);
-
-        return view('pages.admin.produk', compact('produks'));
+        return redirect()->route('admin.mitra');
     }
 
     public function toggleProduk(Produk $produk)

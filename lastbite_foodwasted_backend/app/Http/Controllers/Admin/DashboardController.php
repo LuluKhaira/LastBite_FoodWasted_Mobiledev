@@ -24,15 +24,13 @@ class DashboardController extends Controller
                 'pending',
             ])
             ->whereNotNull('foto_ktp')
-            ->orderBy('id_mitra')
-            ->get();
-
-        $anomalies = $this->anomalies();
-
-        $rows = $pending->map(fn ($m) => $this->mitraRow($m))
-            ->concat($anomalies->map(fn ($a) => $this->anomalyRow($a)))
-            ->sortBy(fn ($r) => ($r['urgent'] ? '0' : '1') . ($r['type'] === 'mitra' ? '0' : '1'))
+            ->get()
+            ->sortByDesc(fn ($m) => ($m->updated_at ?? $m->created_at)?->timestamp ?? 0)
             ->values();
+
+        $anomalies = collect();
+
+        $rows = $pending->map(fn ($m) => $this->mitraRow($m))->values();
 
         // Panel moderasi kosong sampai admin memilih mitra dari antrean/tabel.
         $selected = $request->filled('mitra')
@@ -78,7 +76,7 @@ class DashboardController extends Controller
 
     private function mitraRow($m): array
     {
-        $time = $m->created_at ?? $m->updated_at ?? null;
+        $time = $m->updated_at ?? $m->created_at ?? null;
         [$label, $urgent, $short] = $this->urgency($time);
 
         return [
@@ -102,7 +100,7 @@ class DashboardController extends Controller
 
     private function mitraDetail($m): array
     {
-        $time = $m->created_at ?? $m->updated_at ?? null;
+        $time = $m->updated_at ?? $m->created_at ?? null;
         [$label, $urgent] = $this->urgency($time);
 
         $words = preg_split('/\s+/', trim($m->nama_usaha ?: 'M'));
@@ -200,7 +198,7 @@ class DashboardController extends Controller
             return ['Baru Masuk', false, 'Baru'];
         }
 
-        $hours = Carbon::parse($time)->diffInHours(now(), true);
+        $hours = Carbon::parse($time)->timezone('Asia/Jakarta')->diffInHours(now()->timezone('Asia/Jakarta'), true);
 
         if ($hours >= 48) return ['Mendesak (>2 hari)', true, '>2 Hari'];
         if ($hours >= 24) return ['1-2 Hari', false, '1-2 Hari'];
@@ -212,7 +210,7 @@ class DashboardController extends Controller
     {
         if (!$time) return '-';
 
-        return Carbon::parse($time)->locale('id')->translatedFormat($full ? 'd F Y, H:i' : 'd M Y, H.i');
+        return Carbon::parse($time)->timezone('Asia/Jakarta')->locale('id')->translatedFormat($full ? 'd F Y, H:i' : 'd M Y, H.i');
     }
 
     private function kode($m): string

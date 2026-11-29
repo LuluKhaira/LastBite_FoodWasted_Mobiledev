@@ -31,4 +31,9 @@ class Mitra extends Model
     {
         return $this->hasMany(Pesanan::class, 'id_mitra', 'id_mitra');
     }
+
+    public function produks()
+    {
+        return $this->hasMany(Produk::class, 'id_mitra', 'id_mitra');
+    }
 }
