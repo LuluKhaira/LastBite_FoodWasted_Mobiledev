@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import '../../../../core/komponen/animasi_lb.dart';
 import '../../../../core/tema/tema_lb.dart';
-import 'logo_lb.dart';
 
-/// Header Hijau Utama Pelanggan (Diselaraskan persis dengan gaya & nuansa Mitra)
+/// Header Hijau Utama Beranda Pelanggan:
+/// [Avatar 🟢]  Halo, Lulu! [Penyelamat 🌱]
+///              Selamatkan makanan lezat di Batam hari ini!
 class LbHeaderHijau extends StatelessWidget {
   final List<Widget> children;
+  final String? namaUser;
+  final String? fotoUrl;
 
   const LbHeaderHijau({
     super.key,
     required this.children,
+    this.namaUser,
+    this.fotoUrl,
   });
 
   @override
@@ -17,7 +22,6 @@ class LbHeaderHijau extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       decoration: BoxDecoration(
-        // Gradasi hijau segar khas LastBite (sama persis dengan dashboard mitra)
         gradient: const LinearGradient(
           colors: [LbColors.sage, LbColors.sageDeep],
           begin: Alignment.topLeft,
@@ -40,49 +44,146 @@ class LbHeaderHijau extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Baris Atas: Logo & Judul
+            // Baris Atas: Avatar + Sapaan Pengguna + Badge Penyelamat
             Row(
               children: [
-                Row(
+                // Avatar dengan indikator online hijau
+                Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    const LbLogoMark(
-                      size: 44,
-                      circle: true,
-                      shadow: true,
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.15),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: ClipOval(
+                        child: fotoUrl != null && fotoUrl!.isNotEmpty
+                            ? Image.network(
+                                fotoUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    _buildAvatarFallback(),
+                              )
+                            : _buildAvatarFallback(),
+                      ),
                     ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'LASTBITE',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white70,
-                            letterSpacing: 1.5,
+                    // Titik hijau status aktif di pojok kanan bawah
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: Container(
+                        width: 13,
+                        height: 13,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF8BC34A),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFF2E7D32),
+                            width: 2,
                           ),
                         ),
-                        const SizedBox(height: 1),
-                        const Text(
-                          'Beranda Pelanggan',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
+                ),
+                const SizedBox(width: 12),
+
+                // Teks Sapaan + Badge Penyelamat + Subtitle
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Halo, ${namaUser ?? "Lulu"}!',
+                              style: LbText.heading(
+                                17,
+                                weight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.22),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.35),
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Penyelamat',
+                                  style: LbText.heading(
+                                    10.5,
+                                    weight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 3),
+                                const Text(
+                                  '🌱',
+                                  style: TextStyle(fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Selamatkan makanan lezat di Batam hari ini!',
+                        style: LbText.body(
+                          11.5,
+                          weight: FontWeight.w500,
+                          color: Colors.white.withValues(alpha: 0.95),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 18),
-            // Widget anak (Lokasi & Kolom Pencarian)
+
+            // Widget anak (Kolom Pencarian)
             ...children,
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildAvatarFallback() {
+    return Container(
+      color: const Color(0xFFC8E6C9),
+      child: const Icon(
+        Icons.person_rounded,
+        color: Color(0xFF2E7D32),
+        size: 28,
       ),
     );
   }

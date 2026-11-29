@@ -1,14 +1,19 @@
-﻿// ============================================================
+// ============================================================
 // LastBite - Daftar Mitra, Langkah 4 dari 6 (Nama & Alamat Usaha)
 // ============================================================
 
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:geocoding/geocoding.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 
 import 'mitra_documents_screen.dart';
+import 'widgets/mitra_map_picker.dart';
 
 const Color _kBorder = Color(0xFFE9E6E0);
 const Color _kTrack = Color(0xFFECE9E4);
@@ -27,27 +32,112 @@ class _MitraAddressScreenState extends State<MitraAddressScreen> {
   final _addressController = TextEditingController();
 
   bool _isLoading = false;
+  bool _isEditingPin = false;
+  bool _isGpsAkurat = false;
 
-  final double _lat = 1.1301;
-  final double _lng = 104.0529;
+  double _lat = 1.1301;
+  double _lng = 104.0529;
+  String _namaTempat = 'Batam Center, Batam';
+
+  Timer? _debounceTimer;
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
     _nameController.dispose();
     _addressController.dispose();
     super.dispose();
   }
 
-  void _ubahPinPeta() {
+  void _toggleEditPin() {
+    setState(() {
+      _isEditingPin = !_isEditingPin;
+    });
+  }
+
+  void _onPositionChanged(LatLng newCenter) {
+    setState(() {
+      _lat = newCenter.latitude;
+      _lng = newCenter.longitude;
+      _namaTempat = 'Mencari alamat...';
+    });
+
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 600), () {
+      _resolveAddressFromCoordinates(_lat, _lng);
+    });
+  }
+
+  Future<void> _resolveAddressFromCoordinates(double lat, double lng) async {
+    try {
+      final placemarks = await Geocoding().placemarkFromCoordinates(lat, lng);
+      if (!mounted) return;
+      if (placemarks.isNotEmpty) {
+        final p = placemarks.first;
+        final parts = <String>[];
+        if (p.subLocality != null && p.subLocality!.trim().isNotEmpty) {
+          parts.add(p.subLocality!.trim());
+        }
+        if (p.locality != null &&
+            p.locality!.trim().isNotEmpty &&
+            !parts.contains(p.locality!.trim())) {
+          parts.add(p.locality!.trim());
+        } else if (p.subAdministrativeArea != null &&
+            p.subAdministrativeArea!.trim().isNotEmpty &&
+            !parts.contains(p.subAdministrativeArea!.trim())) {
+          parts.add(p.subAdministrativeArea!.trim());
+        }
+
+        final tempat = parts.isNotEmpty
+            ? parts.join(', ')
+            : (p.street ?? p.name ?? 'Lokasi dipilih');
+
+        setState(() {
+          _namaTempat = tempat;
+          if (_addressController.text.trim().isEmpty) {
+            final detail = [
+              p.street,
+              p.subLocality,
+              p.locality ?? p.subAdministrativeArea,
+            ].where((s) => s != null && s.trim().isNotEmpty).join(', ');
+            if (detail.isNotEmpty) {
+              _addressController.text = detail;
+            }
+          }
+        });
+      } else {
+        if (!mounted) return;
+        setState(() => _namaTempat = 'Lokasi dipilih');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _namaTempat = 'Lokasi dipilih');
+    }
+  }
+
+  void _tampilkanPesanGpsNonaktif() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Fitur geser pin peta menyusul.',
+          'GPS tidak aktif atau izin lokasi belum diberikan.',
           style: GoogleFonts.nunito(color: Colors.white),
         ),
-        backgroundColor: AppColors.orange,
+        backgroundColor: Colors.deepOrange,
+        action: SnackBarAction(
+          label: 'Pengaturan',
+          textColor: Colors.white,
+          onPressed: () {
+            Geolocator.openLocationSettings();
+          },
+        ),
       ),
     );
+  }
+
+  String get _koordinatText {
+    final latDir = _lat >= 0 ? 'N' : 'S';
+    final lngDir = _lng >= 0 ? 'E' : 'W';
+    return '${_lat.abs().toStringAsFixed(4)}° $latDir, ${_lng.abs().toStringAsFixed(4)}° $lngDir';
   }
 
   Future<void> _lanjutkan() async {
@@ -69,6 +159,8 @@ class _MitraAddressScreenState extends State<MitraAddressScreen> {
       widget.phoneNumber,
       namaUsaha,
       alamat,
+      latitude: _lat,
+      longitude: _lng,
     );
 
     setState(() => _isLoading = false);
@@ -154,7 +246,8 @@ class _MitraAddressScreenState extends State<MitraAddressScreen> {
                     ),
                     const SizedBox(height: 8),
                     const _HintRow(
-                      text: 'Gunakan nama yang tertera jelas pada plang atau spanduk tokomu.',
+                      text:
+                          'Gunakan nama yang tertera jelas pada plang atau spanduk tokomu.',
                     ),
                     const SizedBox(height: 24),
 
@@ -171,10 +264,12 @@ class _MitraAddressScreenState extends State<MitraAddressScreen> {
                     ),
                     const SizedBox(height: 8),
                     const _HintRow(
-                      text: 'Cantumkan nomor ruko dan patokan yang mudah ditemukan.',
+                      text:
+                          'Cantumkan nomor ruko dan patokan yang mudah ditemukan.',
                     ),
                     const SizedBox(height: 24),
 
+                    // ---- Baris Judul & Chip GPS ----
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -186,29 +281,61 @@ class _MitraAddressScreenState extends State<MitraAddressScreen> {
                             color: AppColors.textDark,
                           ),
                         ),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.my_location,
-                              size: 14,
-                              color: AppColors.primary,
+                        InkWell(
+                          onTap: _isGpsAkurat
+                              ? null
+                              : _tampilkanPesanGpsNonaktif,
+                          borderRadius: BorderRadius.circular(20),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'GPS Akurat',
-                              style: GoogleFonts.nunito(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _isGpsAkurat
+                                      ? Icons.my_location
+                                      : Icons.location_off_rounded,
+                                  size: 14,
+                                  color: _isGpsAkurat
+                                      ? AppColors.primary
+                                      : Colors.deepOrange,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  _isGpsAkurat
+                                      ? 'GPS Akurat'
+                                      : 'GPS Tidak Aktif',
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: _isGpsAkurat
+                                        ? AppColors.primary
+                                        : Colors.deepOrange,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    _MapPreview(onUbahPin: _ubahPinPeta),
+
+                    // ---- Peta OpenStreetMap (flutter_map) ----
+                    MitraMapPicker(
+                      initialCenter: LatLng(_lat, _lng),
+                      isEditing: _isEditingPin,
+                      onPositionChanged: _onPositionChanged,
+                      onGpsStatusChanged: (isAkurat) {
+                        if (mounted) setState(() => _isGpsAkurat = isAkurat);
+                      },
+                      onToggleEdit: _toggleEditPin,
+                    ),
                     const SizedBox(height: 10),
+
+                    // ---- Kartu Alamat & Tombol Ubah Pin ----
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
@@ -230,7 +357,7 @@ class _MitraAddressScreenState extends State<MitraAddressScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Batam Center, Batam',
+                                  _namaTempat,
                                   style: GoogleFonts.poppins(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
@@ -238,7 +365,7 @@ class _MitraAddressScreenState extends State<MitraAddressScreen> {
                                   ),
                                 ),
                                 Text(
-                                  '${_lat.toStringAsFixed(4)}° N, ${_lng.toStringAsFixed(4)}° E',
+                                  _koordinatText,
                                   style: GoogleFonts.nunito(
                                     fontSize: 13,
                                     color: AppColors.textSoft,
@@ -248,7 +375,7 @@ class _MitraAddressScreenState extends State<MitraAddressScreen> {
                             ),
                           ),
                           GestureDetector(
-                            onTap: _ubahPinPeta,
+                            onTap: _toggleEditPin,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -261,14 +388,16 @@ class _MitraAddressScreenState extends State<MitraAddressScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
-                                    Icons.edit_location_alt,
+                                  Icon(
+                                    _isEditingPin
+                                        ? Icons.check_circle_outline
+                                        : Icons.edit_location_alt,
                                     size: 16,
                                     color: AppColors.orange,
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Ubah Pin Peta',
+                                    _isEditingPin ? 'Selesai' : 'Ubah Pin Peta',
                                     style: GoogleFonts.nunito(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
@@ -361,118 +490,6 @@ class _MitraAddressScreenState extends State<MitraAddressScreen> {
                     ),
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MapPreview extends StatelessWidget {
-  final VoidCallback onUbahPin;
-  const _MapPreview({required this.onUbahPin});
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: SizedBox(
-        height: 220,
-        width: double.infinity,
-        child: Stack(
-          children: [
-            Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFDCEFE0), Color(0xFFCFE8F0)],
-                ),
-              ),
-            ),
-            Positioned(
-              top: 12,
-              right: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Colors.green,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Sinyal Stabil',
-                      style: GoogleFonts.nunito(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.storefront,
-                          size: 14,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Titik Ambil',
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.location_on,
-                    size: 40,
-                    color: Color(0xFFE23D28),
-                  ),
-                ],
-              ),
-            ),
-            Positioned.fill(
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(onTap: onUbahPin),
               ),
             ),
           ],

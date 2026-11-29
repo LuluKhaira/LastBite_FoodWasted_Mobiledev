@@ -19,6 +19,10 @@ dependencies:
   url_launcher: ^6.3.3
   qr_flutter: ^4.1.0
   mobile_scanner: ^5.0.0
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  geolocator: ^14.1.2
+  geocoding: ^5.0.1
 
 dev_dependencies:
   flutter_test:

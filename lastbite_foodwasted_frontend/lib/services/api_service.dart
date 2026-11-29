@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../core/config/api_config.dart';
 
@@ -106,8 +107,10 @@ class ApiService {
   static Future<bool> setAddress(
     String phoneNumber,
     String namaUsaha,
-    String alamat,
-  ) async {
+    String alamat, {
+    double? latitude,
+    double? longitude,
+  }) async {
     try {
       final response = await http.post(
         Uri.parse('$baseUrl/mitra/set-address'),
@@ -116,6 +119,8 @@ class ApiService {
           'phone': phoneNumber,
           'nama_usaha': namaUsaha,
           'alamat': alamat,
+          if (latitude != null) 'latitude': latitude,
+          if (longitude != null) 'longitude': longitude,
         }),
       );
 
@@ -131,14 +136,57 @@ class ApiService {
     final bytes = await xfile.readAsBytes();
 
     var name = xfile.name;
-    if (!name.contains('.')) {
-      name = '$field.jpg';
+    String ext = 'jpg';
+    MediaType mediaType = MediaType('image', 'jpeg');
+
+    // Cek ekstensi dari filename atau path
+    final dotIndex = name.lastIndexOf('.');
+    if (dotIndex != -1 && dotIndex < name.length - 1) {
+      ext = name.substring(dotIndex + 1).toLowerCase();
+    } else {
+      final pathDotIndex = path.lastIndexOf('.');
+      if (pathDotIndex != -1 && pathDotIndex < path.length - 1) {
+        ext = path.substring(pathDotIndex + 1).toLowerCase();
+      } else {
+        // Cek magic bytes jika nama file tidak punya ekstensi (seperti cache UUID dari picker Android)
+        if (bytes.length >= 4) {
+          if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+            ext = 'jpg';
+          } else if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) {
+            ext = 'png';
+          } else if (bytes[0] == 0x25 && bytes[1] == 0x50 && bytes[2] == 0x44 && bytes[3] == 0x46) {
+            ext = 'pdf';
+          }
+        }
+      }
     }
 
-    return http.MultipartFile.fromBytes(field, bytes, filename: name);
+    if (ext == 'png') {
+      mediaType = MediaType('image', 'png');
+    } else if (ext == 'pdf') {
+      mediaType = MediaType('application', 'pdf');
+    } else if (ext == 'webp') {
+      mediaType = MediaType('image', 'webp');
+    } else if (ext == 'heic' || ext == 'heif') {
+      mediaType = MediaType('image', 'heic');
+    } else {
+      ext = 'jpg';
+      mediaType = MediaType('image', 'jpeg');
+    }
+
+    if (!name.contains('.')) {
+      name = '$field.$ext';
+    }
+
+    return http.MultipartFile.fromBytes(
+      field,
+      bytes,
+      filename: name,
+      contentType: mediaType,
+    );
   }
 
-  static Future<bool> setDocuments({
+  static Future<Map<String, dynamic>> setDocuments({
     required String phoneNumber,
     required String ktpPath,
     String? npwpPath,
@@ -165,11 +213,25 @@ class ApiService {
 
       var streamedResponse = await request.send();
       var response = await http.Response.fromStream(streamedResponse);
+      debugPrint('Set Documents response [${response.statusCode}]: ${response.body}');
 
-      return response.statusCode == 200 || response.statusCode == 201;
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return {'success': true};
+      }
+
+      try {
+        final body = jsonDecode(response.body);
+        final msg = body['message'] ?? 'Gagal mengunggah dokumen (Kode ${response.statusCode})';
+        return {'success': false, 'message': msg};
+      } catch (_) {
+        return {
+          'success': false,
+          'message': 'Gagal mengunggah dokumen (Kode ${response.statusCode})',
+        };
+      }
     } catch (e) {
       debugPrint('Error Set Documents: $e');
-      return false;
+      return {'success': false, 'message': 'Gagal koneksi: $e'};
     }
   }
 

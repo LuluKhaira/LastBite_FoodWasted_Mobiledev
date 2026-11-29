@@ -8,6 +8,7 @@ use App\Models\Mitra;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 
 class MitraRegisterController extends Controller
 {
@@ -210,29 +211,68 @@ class MitraRegisterController extends Controller
 
     public function setDocuments(Request $request)
     {
-        $request->validate([
-            'phone' => 'required|string',
-            'foto_ktp' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
-            'foto_npwp' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
-            'sertifikat_halal' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        Log::info('Data set-documents diterima:', [
+            'phone' => $request->phone,
+            'has_foto_ktp' => $request->hasFile('foto_ktp'),
+            'has_foto_npwp' => $request->hasFile('foto_npwp'),
+            'has_sertifikat_halal' => $request->hasFile('sertifikat_halal'),
+            'files' => array_keys($request->allFiles()),
         ]);
 
-        $mitra = Mitra::where('no_whatsapp', $this->formatToLocal($request->phone))->first();
+        $validator = Validator::make($request->all(), [
+            'phone' => 'required|string',
+            'foto_ktp' => 'required|file|mimes:jpg,jpeg,png,pdf,heic,heif,webp|max:20480',
+            'foto_npwp' => 'nullable|file|mimes:jpg,jpeg,png,pdf,heic,heif,webp|max:20480',
+            'sertifikat_halal' => 'nullable|file|mimes:jpg,jpeg,png,pdf,heic,heif,webp|max:20480',
+        ]);
+
+        if ($validator->fails()) {
+            Log::warning('Validasi set-documents gagal:', $validator->errors()->toArray());
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $cleanPhone = $this->formatToLocal($request->phone);
+        $mitra = Mitra::where('no_whatsapp', $cleanPhone)
+            ->orWhere('no_whatsapp', $request->phone)
+            ->orWhere('no_whatsapp', $this->formatToInternational($request->phone))
+            ->first();
 
         if (!$mitra) {
+            Log::warning('Data mitra tidak ditemukan untuk nomor:', [
+                'phone' => $request->phone,
+                'cleanPhone' => $cleanPhone,
+            ]);
             return response()->json(['success' => false, 'message' => 'Data mitra tidak ditemukan.'], 404);
         }
 
-        $folders = ['foto_ktp' => 'ktp', 'foto_npwp' => 'npwp', 'sertifikat_halal' => 'halal'];
-        $data = ['status_verifikasi' => 'menunggu_verifikasi'];
-        foreach ($folders as $field => $folder) {
-            if ($request->hasFile($field)) {
-                $data[$field] = $request->file($field)->store('documents/' . $folder, 'public');
+        try {
+            $folders = ['foto_ktp' => 'ktp', 'foto_npwp' => 'npwp', 'sertifikat_halal' => 'halal'];
+            $data = [
+                'status_verifikasi' => 'menunggu_verifikasi',
+                'updated_at' => now(),
+            ];
+            foreach ($folders as $field => $folder) {
+                if ($request->hasFile($field)) {
+                    $data[$field] = $request->file($field)->store('documents/' . $folder, 'public');
+                }
             }
+
+            $mitra->forceFill($data)->save();
+
+            Log::info('Dokumen mitra berhasil disimpan untuk ID: ' . $mitra->id);
+            return response()->json(['success' => true, 'message' => 'Dokumen berhasil diunggah!'], 200);
+        } catch (\Throwable $e) {
+            Log::error('Error saat menyimpan dokumen mitra: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menyimpan dokumen di server: ' . $e->getMessage(),
+            ], 500);
         }
-
-        $mitra->forceFill($data)->save();
-
-        return response()->json(['success' => true, 'message' => 'Dokumen berhasil diunggah!'], 200);
     }
 }

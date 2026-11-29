@@ -110,7 +110,7 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
 
     setState(() => _isLoading = true);
 
-    bool sukses = await ApiService.setDocuments(
+    final res = await ApiService.setDocuments(
       phoneNumber: widget.phoneNumber,
       ktpPath: _ktpFile!.path,
       npwpPath: _npwpFile?.path,
@@ -119,7 +119,7 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
 
     setState(() => _isLoading = false);
 
-    if (sukses) {
+    if (res['success'] == true) {
       if (mounted) {
         Navigator.pushReplacement(
           context,
@@ -132,7 +132,9 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
       }
     } else {
       if (mounted) {
-        _showError('Gagal mengunggah dokumen ke server.');
+        _showError(
+          res['message']?.toString() ?? 'Gagal mengunggah dokumen ke server.',
+        );
       }
     }
   }

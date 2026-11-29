@@ -339,13 +339,6 @@ class _MitraMenungguVerifikasiScreenState
                                   boldValue: true,
                                 ),
                                 const SizedBox(height: 12),
-                                _SummaryRow(
-                                  icon: Icons.bakery_dining_outlined,
-                                  label: 'Kategori',
-                                  value: _kategori,
-                                  boldValue: true,
-                                ),
-                                const SizedBox(height: 12),
                                 Row(
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,

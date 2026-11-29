@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../core/komponen/animasi_lb.dart';
 import '../../../core/komponen/navbar_bawah.dart';
 import '../../../core/tema/tema_lb.dart';
+import 'api_service.dart';
 import 'model_bahan.dart';
 import 'model_toko.dart';
 import 'widgets/header_beranda.dart';
@@ -59,6 +60,9 @@ class _BerandaLayoutState extends State<BerandaLayout> {
   static bool _sudahMasuk = false;
   late final bool _animasi;
 
+  // Nama pengguna untuk sapaan "Halo, [Nama]!"
+  String _namaUser = 'Lulu';
+
   // Status alamat lokasi pengguna (default: Batam Center)
   String _lokasiTeks = 'Batam Center • Jl. Ahmad Yani';
 
@@ -73,6 +77,20 @@ class _BerandaLayoutState extends State<BerandaLayout> {
     super.initState();
     _animasi = !_sudahMasuk;
     _sudahMasuk = true;
+    _muatNamaUser();
+  }
+
+  void _muatNamaUser() async {
+    try {
+      final p = await ApiService.getProfil();
+      final n = (p['name'] ?? '').toString().trim();
+      if (n.isNotEmpty && mounted) {
+        final depan = n.split(' ').first;
+        setState(() {
+          _namaUser = depan;
+        });
+      }
+    } catch (_) {}
   }
 
   void _resetFilter() {
@@ -191,13 +209,14 @@ class _BerandaLayoutState extends State<BerandaLayout> {
         body: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
-            // ---------- HEADER HIJAU (Tanpa Baris Lokasi Lama) ----------
+            // ---------- HEADER HIJAU DENGAN PROFIL PENGGUNA ----------
             SliverToBoxAdapter(
               child: LbMuncul(
                 aktif: _animasi,
                 dari: const Offset(0, -30),
                 durasi: const Duration(milliseconds: 650),
                 child: LbHeaderHijau(
+                  namaUser: _namaUser,
                   children: [
                     LbMuncul(
                       aktif: _animasi,

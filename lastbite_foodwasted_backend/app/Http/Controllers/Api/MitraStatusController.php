@@ -35,8 +35,8 @@ class MitraStatusController extends Controller
                 'nama_usaha' => $mitra->nama_usaha,
                 'kategori' => $mitra->kategori_usaha ?? null,
                 'alasan_penolakan' => $mitra->alasan_penolakan ?? null,
-                'diajukan' => $mitra->created_at
-                    ? Carbon::parse($mitra->created_at)->locale('id')->translatedFormat('d M Y, H:i')
+                'diajukan' => ($mitra->updated_at ?? $mitra->created_at)
+                    ? Carbon::parse($mitra->updated_at ?? $mitra->created_at)->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y, H:i')
                     : null,
             ],
         ], 200);
