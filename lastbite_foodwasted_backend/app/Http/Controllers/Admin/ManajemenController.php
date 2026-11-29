@@ -82,11 +82,52 @@ class ManajemenController extends Controller
         );
     }
 
-    public function pesanan()
+    public function pesanan(Request $request)
     {
-        $pesanans = Pesanan::with(['user', 'mitra'])->latest()->paginate(20);
+        $statusFilter = $request->get('filter', 'semua');
+        $q = $request->get('q');
 
-        return view('pages.admin.pesanan', compact('pesanans'));
+        $query = Mitra::with(['pesanan' => function ($pq) {
+            $pq->with('user')->latest();
+        }])
+        ->whereIn('status_verifikasi', ['disetujui', 'approved']);
+
+        if (!empty($q)) {
+            $query->where(function ($w) use ($q) {
+                $w->where('nama_usaha', 'like', "%$q%")
+                    ->orWhere('no_whatsapp', 'like', "%$q%")
+                    ->orWhere('alamat', 'like', "%$q%")
+                    ->orWhereHas('pesanan', function ($pq) use ($q) {
+                        $pq->where('kode', 'like', "%$q%")
+                            ->orWhere('produk', 'like', "%$q%")
+                            ->orWhereHas('user', function ($uq) use ($q) {
+                                $uq->where('name', 'like', "%$q%");
+                            });
+                    });
+            });
+        }
+
+        $allMitras = $query->get()->sortByDesc(function ($m) {
+            $hasOrders = $m->pesanan->count() > 0;
+            $latestOrderTime = $m->pesanan->first()?->created_at?->timestamp ?? 0;
+            return $hasOrders ? (10000000000 + $latestOrderTime) : ($m->created_at?->timestamp ?? 0);
+        })->values();
+
+        $counts = [
+            'semua' => $allMitras->count(),
+            'ada_pesanan' => $allMitras->filter(fn ($m) => $m->pesanan->count() > 0)->count(),
+            'tanpa_pesanan' => $allMitras->filter(fn ($m) => $m->pesanan->count() === 0)->count(),
+        ];
+
+        if ($statusFilter === 'ada_pesanan') {
+            $mitras = $allMitras->filter(fn ($m) => $m->pesanan->count() > 0)->values();
+        } elseif ($statusFilter === 'tanpa_pesanan') {
+            $mitras = $allMitras->filter(fn ($m) => $m->pesanan->count() === 0)->values();
+        } else {
+            $mitras = $allMitras;
+        }
+
+        return view('pages.admin.pesanan', compact('mitras', 'statusFilter', 'counts'));
     }
 
     public function laporan()
