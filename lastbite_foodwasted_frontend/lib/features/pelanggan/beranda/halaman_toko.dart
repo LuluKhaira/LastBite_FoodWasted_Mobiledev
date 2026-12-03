@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../../core/tema/tema_lb.dart';
+import 'api_service.dart';
 import 'detail_paket.dart';
 import 'filter_preferensi.dart';
 import 'model_bahan.dart';
+import 'model_kategori.dart';
 import 'model_toko.dart';
+import 'widgets/dialog_peringatan_olahan.dart';
 import 'widgets/kartu_paket.dart';
 import '../../../core/komponen/animasi_lb.dart';
 
@@ -20,7 +23,31 @@ class TokoScreen extends StatefulWidget {
 
 class _TokoScreenState extends State<TokoScreen> {
   static const _semua = 'Semua';
+  static const _olahanDapur = 'Olahan Dapur';
+  static const _bahanOlahanLama = 'Bahan & Olahan Dapur';
   String _kategori = _semua;
+  bool _sedangTampilDialog = false;
+  List<KategoriInfo> _daftarKategori = const [];
+  late Future<List<KategoriInfo>> _kategoriFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _kategoriFuture = _muatKategori();
+  }
+
+  Future<List<KategoriInfo>> _muatKategori() async {
+    try {
+      final rows = await ApiService.getKategori();
+      final list = rows.map(KategoriInfo.fromJson).toList();
+      if (mounted) {
+        setState(() => _daftarKategori = list);
+      }
+      return list;
+    } catch (_) {
+      return const [];
+    }
+  }
 
   /// Hasil dari FilterPreferensiScreen (urutan, tersedia, harga).
   /// null = belum ada filter.
@@ -28,12 +55,25 @@ class _TokoScreenState extends State<TokoScreen> {
 
   TokoGroup get toko => widget.toko;
 
-  /// "Semua" + kategori unik yang benar-benar ada di toko ini.
+  /// "Semua" + kategori unik dari toko ini + "Olahan Dapur" (bila aktif di DB, tanpa duplikat).
   List<String> get _tabs {
     final unik = <String>[];
+    final kunciUnik = <String>{};
     for (final it in toko.items) {
-      final k = it.kategori.trim();
-      if (k.isNotEmpty && !unik.contains(k)) unik.add(k);
+      var k = it.kategori.trim();
+      if (k.toLowerCase() == _bahanOlahanLama.toLowerCase()) {
+        k = _olahanDapur;
+      }
+      final kunci = k.toLowerCase();
+      if (k.isNotEmpty && kunciUnik.add(kunci)) {
+        unik.add(k);
+      }
+    }
+    final olahanAktifDiDb = _daftarKategori.isEmpty ||
+        _daftarKategori
+            .any((k) => k.nama.toLowerCase() == _olahanDapur.toLowerCase());
+    if (olahanAktifDiDb && kunciUnik.add(_olahanDapur.toLowerCase())) {
+      unik.add(_olahanDapur);
     }
     return [_semua, ...unik];
   }
@@ -71,7 +111,13 @@ class _TokoScreenState extends State<TokoScreen> {
   List<BahanItem> get _tampil {
     var hasil = _kategori == _semua
         ? List<BahanItem>.of(toko.items)
-        : toko.items.where((e) => e.kategori.trim() == _kategori).toList();
+        : toko.items.where((e) {
+            final k = e.kategori.trim();
+            if (_kategori == _olahanDapur) {
+              return k == _olahanDapur || k == _bahanOlahanLama;
+            }
+            return k == _kategori;
+          }).toList();
 
     final f = _filter;
     if (f != null) {
@@ -89,6 +135,29 @@ class _TokoScreenState extends State<TokoScreen> {
       }
     }
     return hasil;
+  }
+
+  Future<void> _pilihTab(String k) async {
+    if (k == _kategori || _sedangTampilDialog) return;
+    if (k != _semua) {
+      _sedangTampilDialog = true;
+      try {
+        final daftar = await _kategoriFuture;
+        if (!mounted) return;
+        final info = KategoriInfo.cariUntukTabToko(daftar, k);
+        if (info != null && info.peringatanSensitif) {
+          final setuju = await DialogPeringatanOlahan.tampilkan(
+            context,
+            namaKategori: k,
+            pesanPeringatan: info.pesanPeringatan,
+          );
+          if (!mounted || !setuju) return;
+        }
+      } finally {
+        _sedangTampilDialog = false;
+      }
+    }
+    setState(() => _kategori = k);
   }
 
   Future<void> _bukaFilter() async {
@@ -182,14 +251,14 @@ class _TokoScreenState extends State<TokoScreen> {
             ),
           ),
 
-          // ---------- TAB KATEGORI (menempel) ----------
+          // ---------- TAB KATEGORI (menempel, tanpa emoji di dalam toko) ----------
           if (tabs.length > 2)
             SliverPersistentHeader(
               pinned: true,
               delegate: _TabKategoriDelegate(
                 tabs: tabs,
                 selected: _kategori,
-                onSelected: (k) => setState(() => _kategori = k),
+                onSelected: _pilihTab,
               ),
             ),
 

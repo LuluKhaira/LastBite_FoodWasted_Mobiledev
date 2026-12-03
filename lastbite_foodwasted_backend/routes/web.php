@@ -49,6 +49,7 @@ Route::middleware(AdminAuth::class)->group(function () {
     Route::put('/admin/kategori/{id}', [KategoriController::class, 'update'])->name('admin.kategori.update');
     Route::delete('/admin/kategori/{id}', [KategoriController::class, 'destroy'])->name('admin.kategori.hapus');
     Route::post('/admin/kategori/{id}/toggle', [KategoriController::class, 'toggle'])->name('admin.kategori.toggle');
+    Route::post('/admin/kategori/{id}/toggle-sensitif', [KategoriController::class, 'toggleSensitif'])->name('admin.kategori.toggleSensitif');
 
     // Logout
     Route::post('/logout', [AuthController::class, 'adminLogout'])->name('admin.logout');

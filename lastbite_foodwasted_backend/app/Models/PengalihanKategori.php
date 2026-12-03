@@ -15,6 +15,7 @@ class PengalihanKategori
         'Sayur & Buah'         => ['tipe' => 'kompos', 'kategori' => 'Bahan Kompos & Pupuk'],
         'Bahan Olahan'         => ['tipe' => 'kompos', 'kategori' => 'Limbah Organik'],
         'Bahan & Olahan Dapur' => ['tipe' => 'kompos', 'kategori' => 'Limbah Organik'],
+        'Olahan Dapur'         => ['tipe' => 'kompos', 'kategori' => 'Limbah Organik'],
     ];
 
     /** Cari tujuan berdasarkan kategori asal (fallback ke default pakan). */

@@ -219,6 +219,13 @@ class ApiService {
     return List<Map<String, dynamic>>.from(d['data']);
   }
 
+  // ---------- KATEGORI ----------
+  static Future<List<Map<String, dynamic>>> getKategori() async {
+    final d = _handle(await _kirim(
+        http.get(Uri.parse('$baseUrl/kategori'), headers: await _headers())));
+    return List<Map<String, dynamic>>.from(d['data']);
+  }
+
   // ---------- PESANAN ----------
   static Future<List<Map<String, dynamic>>> getPesanan() async {
     final d = _handle(await _kirim(http.get(Uri.parse('$baseUrl/pesanan'),

@@ -5,7 +5,9 @@ import '../../../core/komponen/navbar_bawah.dart';
 import '../../../core/tema/tema_lb.dart';
 import 'api_service.dart';
 import 'model_bahan.dart';
+import 'model_kategori.dart';
 import 'model_toko.dart';
+import 'widgets/dialog_peringatan_olahan.dart';
 import 'widgets/header_beranda.dart';
 import 'widgets/bilah_pencarian.dart';
 import 'widgets/baris_alamat_pengguna.dart';
@@ -71,13 +73,30 @@ class _BerandaLayoutState extends State<BerandaLayout> {
   bool _filterTerdekat = false;
   bool _filterRating = false;
   bool _filterDiskon = false;
+  bool _sedangTampilDialog = false;
+  List<KategoriInfo> _daftarKategori = const [];
+  late Future<List<KategoriInfo>> _kategoriFuture;
 
   @override
   void initState() {
     super.initState();
     _animasi = !_sudahMasuk;
     _sudahMasuk = true;
+    _kategoriFuture = _muatKategori();
     _muatNamaUser();
+  }
+
+  Future<List<KategoriInfo>> _muatKategori() async {
+    try {
+      final rows = await ApiService.getKategori();
+      final list = rows.map(KategoriInfo.fromJson).toList();
+      if (mounted) {
+        setState(() => _daftarKategori = list);
+      }
+      return list;
+    } catch (_) {
+      return const [];
+    }
   }
 
   void _muatNamaUser() async {
@@ -99,8 +118,32 @@ class _BerandaLayoutState extends State<BerandaLayout> {
       _filterTerdekat = false;
       _filterRating = false;
       _filterDiskon = false;
+      _kategoriFuture = _muatKategori();
     });
     widget.onRetry?.call();
+  }
+
+  Future<void> _pilihKategori(String k) async {
+    if (k == _selectedKategori || _sedangTampilDialog) return;
+    if (k.toLowerCase() != 'semua') {
+      _sedangTampilDialog = true;
+      try {
+        final daftar = await _kategoriFuture;
+        if (!mounted) return;
+        final info = KategoriInfo.cariUntukChipBeranda(daftar, k);
+        if (info != null && info.peringatanSensitif) {
+          final setuju = await DialogPeringatanOlahan.tampilkan(
+            context,
+            namaKategori: k,
+            pesanPeringatan: info.pesanPeringatan,
+          );
+          if (!mounted || !setuju) return;
+        }
+      } finally {
+        _sedangTampilDialog = false;
+      }
+    }
+    setState(() => _selectedKategori = k);
   }
 
   void _bukaDialogUbahLokasi(BuildContext context) async {
@@ -118,54 +161,15 @@ class _BerandaLayoutState extends State<BerandaLayout> {
   List<BahanItem> get _filteredItems {
     var list = widget.items;
 
-    // Filter Kategori
-    final activeKat = _selectedKategori.toLowerCase();
+    // Filter Kategori (terhubung ke nama kategori dari database)
+    final activeKat = _selectedKategori.trim().toLowerCase();
     if (activeKat != 'semua') {
       list = list.where((it) {
-        final k = it.kategori.toLowerCase();
-        final tag = it.tag.toLowerCase();
-        final nama = it.nama.toLowerCase();
-
-        if (activeKat == 'roti & kue') {
-          return k.contains('roti') ||
-              k.contains('kue') ||
-              k.contains('pastry') ||
-              k.contains('bakery') ||
-              tag.contains('roti') ||
-              tag.contains('kue') ||
-              nama.contains('roti') ||
-              nama.contains('kue');
-        } else if (activeKat == 'makanan') {
-          return k.contains('makan') ||
-              k.contains('santap') ||
-              k.contains('siap') ||
-              k.contains('nasi') ||
-              tag.contains('makan') ||
-              nama.contains('nasi') ||
-              nama.contains('ayam') ||
-              nama.contains('mie');
-        } else if (activeKat == 'bahan dapur') {
-          return k.contains('bahan') ||
-              k.contains('dapur') ||
-              k.contains('olahan') ||
-              k.contains('sayur') ||
-              k.contains('buah') ||
-              tag.contains('bahan') ||
-              tag.contains('dapur');
-        } else if (activeKat == 'minuman') {
-          return k.contains('minum') ||
-              k.contains('kopi') ||
-              k.contains('jus') ||
-              k.contains('tea') ||
-              k.contains('teh') ||
-              tag.contains('minum') ||
-              nama.contains('kopi') ||
-              nama.contains('jus') ||
-              nama.contains('teh');
+        final k = it.kategori.trim().toLowerCase();
+        if (activeKat == 'olahan dapur') {
+          return k == 'olahan dapur' || k == 'bahan & olahan dapur';
         }
-        return k.contains(activeKat) ||
-            tag.contains(activeKat) ||
-            nama.contains(activeKat);
+        return k == activeKat;
       }).toList();
     }
 
@@ -275,14 +279,14 @@ class _BerandaLayoutState extends State<BerandaLayout> {
                     ),
                     const SizedBox(height: 18),
 
-                    // 3. Baris Kategori Squircle (Semua, Roti & Kue, Makanan, Bahan Dapur, Minuman)
+                    // 3. Baris Kategori Squircle (Semua, Roti & Kue, Makanan, Olahan Dapur, Minuman)
                     LbMuncul(
                       aktif: _animasi,
                       urutan: 6,
                       child: BarisKategoriPelanggan(
                         selected: _selectedKategori,
-                        onSelected: (k) =>
-                            setState(() => _selectedKategori = k),
+                        kategoriApi: _daftarKategori,
+                        onSelected: _pilihKategori,
                       ),
                     ),
                     const SizedBox(height: 20),

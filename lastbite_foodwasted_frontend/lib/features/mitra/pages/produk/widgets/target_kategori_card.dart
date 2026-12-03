@@ -16,7 +16,7 @@ const _kategoriManusia = [
   _Kategori('Roti Tawar', 'Loaf & gandum', Icons.breakfast_dining),
   _Kategori('Siap Santap', 'Bento, lauk hangat', Icons.rice_bowl),
   _Kategori('Sayur & Buah', 'Surplus segar', Icons.eco),
-  _Kategori('Bahan & Olahan Dapur', 'Saus, selai, sisa produksi aman', Icons.soup_kitchen),
+  _Kategori('Olahan Dapur', 'Saus, selai, sisa produksi aman', Icons.soup_kitchen),
 ];
 
 const _kategoriPakan = [

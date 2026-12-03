@@ -11,8 +11,9 @@ class Kategori extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'aktif'        => 'boolean',
-        'harga_per_kg' => 'integer',
+        'aktif'               => 'boolean',
+        'peringatan_sensitif' => 'boolean',
+        'harga_per_kg'        => 'integer',
     ];
 
     /** Kategori tujuan pengalihan (untuk kategori bertipe dimakan). */

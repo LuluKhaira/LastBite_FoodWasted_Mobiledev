@@ -23,12 +23,14 @@ class KategoriController extends Controller
         $data = $q->orderBy('urutan')->orderBy('nama')
             ->get()
             ->map(fn ($k) => [
-                'id'     => $k->id,
-                'nama'   => $k->nama,
-                'tipe'   => $k->tipe,
-                'icon'   => $k->icon,
-                'urutan' => (int) $k->urutan,
-                'tujuan' => $k->tujuan?->nama,
+                'id'                  => $k->id,
+                'nama'                => $k->nama,
+                'tipe'                => $k->tipe,
+                'icon'                => $k->icon,
+                'urutan'              => (int) $k->urutan,
+                'tujuan'              => $k->tujuan?->nama,
+                'peringatan_sensitif' => (bool) $k->peringatan_sensitif,
+                'pesan_peringatan'    => $k->pesan_peringatan,
             ]);
 
         return response()->json(['data' => $data]);

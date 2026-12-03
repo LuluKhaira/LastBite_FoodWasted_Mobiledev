@@ -17,7 +17,7 @@ class MitraProdukController extends Controller
     // Cadangan bila tabel kategoris belum ada. Sumber utama: tabel kategoris (diatur admin).
     private const KATEGORI = [
         // Kategori Manusia
-        'Roti & Pastry', 'Roti Tawar', 'Siap Santap', 'Sayur & Buah', 'Bahan & Olahan Dapur',
+        'Roti & Pastry', 'Roti Tawar', 'Siap Santap', 'Sayur & Buah', 'Olahan Dapur',
         // Kategori Pakan/Kompos
         'Bahan Kompos & Pupuk', 'Pakan Ternak & Ikan', 'Ampas Kelapa & Kopi', 'Limbah Organik'
     ];
