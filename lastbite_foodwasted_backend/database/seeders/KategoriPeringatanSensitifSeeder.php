@@ -16,6 +16,7 @@ class KategoriPeringatanSensitifSeeder extends Seeder
         if ($lama && ! $olahan) {
             $lama->update([
                 'nama'                => 'Olahan Dapur',
+                'tipe'                => 'olahan_dapur',
                 'icon'                => $lama->icon ?: '🧺',
                 'peringatan_sensitif' => true,
                 'aktif'               => true,
@@ -26,7 +27,7 @@ class KategoriPeringatanSensitifSeeder extends Seeder
         Kategori::updateOrCreate(
             ['nama' => 'Olahan Dapur'],
             [
-                'tipe'                => 'dimakan',
+                'tipe'                => 'olahan_dapur',
                 'icon'                => $olahan?->icon ?: ($lama?->icon ?: '🧺'),
                 'urutan'              => $olahan?->urutan ?? (((int) Kategori::max('urutan')) + 1),
                 'aktif'               => true,

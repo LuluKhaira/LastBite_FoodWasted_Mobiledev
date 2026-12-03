@@ -12,18 +12,10 @@ class _Kategori {
 }
 
 const _kategoriManusia = [
-  _Kategori('Roti & Pastry', 'Croissant, ish', Icons.bakery_dining),
+  _Kategori('Roti & Pastry', 'Croissant, kue, bakery', Icons.bakery_dining),
   _Kategori('Roti Tawar', 'Loaf & gandum', Icons.breakfast_dining),
   _Kategori('Siap Santap', 'Bento, lauk hangat', Icons.rice_bowl),
   _Kategori('Sayur & Buah', 'Surplus segar', Icons.eco),
-  _Kategori('Olahan Dapur', 'Saus, selai, sisa produksi aman', Icons.soup_kitchen),
-];
-
-const _kategoriPakan = [
-  _Kategori('Bahan Kompos & Pupuk', 'Sisa sayur, buah, daun', Icons.compost),
-  _Kategori('Pakan Ternak & Ikan', 'Ampas tahu, dedak, roti', Icons.pets),
-  _Kategori('Ampas Kelapa & Kopi', 'Limbah barista & pertanian', Icons.coffee),
-  _Kategori('Limbah Organik', 'Kulit buah, sayur sortir', Icons.grass),
 ];
 
 class TargetKategoriCard extends StatelessWidget {
@@ -42,7 +34,7 @@ class TargetKategoriCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final listKategori = target == TargetSurplus.manusia ? _kategoriManusia : _kategoriPakan;
+    final isManusia = target == TargetSurplus.manusia;
 
     return BaseCard(
       child: Column(
@@ -55,16 +47,16 @@ class TargetKategoriCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: WarnaLokal.accent.withValues(alpha: 0.15), 
-                  borderRadius: BorderRadius.circular(8)
+                  color: WarnaLokal.accent.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text('Langkah 1', style: AppColors.body(fontSize: 11, fontWeight: FontWeight.w700, color: WarnaLokal.accent)),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          
-          // Toggle Target
+
+          // Toggle Kategori Utama: Konsumsi Manusia vs Olahan Dapur
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(color: WarnaLokal.mint, borderRadius: BorderRadius.circular(12)),
@@ -77,18 +69,35 @@ class TargetKategoriCard extends StatelessWidget {
                       duration: const Duration(milliseconds: 200),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        color: target == TargetSurplus.manusia ? Colors.white : Colors.transparent,
+                        color: isManusia ? Colors.white : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
-                        boxShadow: target == TargetSurplus.manusia ? [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2))
-                        ] : [],
+                        boxShadow: isManusia
+                            ? [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.05),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
+                            : [],
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.restaurant, size: 16, color: target == TargetSurplus.manusia ? WarnaLokal.primaryDark : WarnaLokal.textSoft),
+                          Icon(
+                            Icons.restaurant,
+                            size: 16,
+                            color: isManusia ? WarnaLokal.primaryDark : WarnaLokal.textSoft,
+                          ),
                           const SizedBox(width: 6),
-                          Text('Konsumsi Manusia', style: AppColors.body(fontSize: 12, fontWeight: FontWeight.w700, color: target == TargetSurplus.manusia ? WarnaLokal.textDark : WarnaLokal.textSoft)),
+                          Text(
+                            'Konsumsi Manusia',
+                            style: AppColors.body(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: isManusia ? WarnaLokal.textDark : WarnaLokal.textSoft,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -96,20 +105,31 @@ class TargetKategoriCard extends StatelessWidget {
                 ),
                 Expanded(
                   child: GestureDetector(
-                    onTap: () => onTargetChanged(TargetSurplus.pakan),
+                    onTap: () => onTargetChanged(TargetSurplus.olahanDapur),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        color: target == TargetSurplus.pakan ? WarnaLokal.primary : Colors.transparent,
+                        color: !isManusia ? WarnaLokal.primary : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.eco, size: 16, color: target == TargetSurplus.pakan ? Colors.white : WarnaLokal.textSoft),
+                          Icon(
+                            Icons.soup_kitchen_rounded,
+                            size: 16,
+                            color: !isManusia ? Colors.white : WarnaLokal.textSoft,
+                          ),
                           const SizedBox(width: 6),
-                          Text('Pakan / Kompos', style: AppColors.body(fontSize: 12, fontWeight: FontWeight.w700, color: target == TargetSurplus.pakan ? Colors.white : WarnaLokal.textSoft)),
+                          Text(
+                            'Olahan Dapur',
+                            style: AppColors.body(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: !isManusia ? Colors.white : WarnaLokal.textSoft,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -118,68 +138,121 @@ class TargetKategoriCard extends StatelessWidget {
               ],
             ),
           ),
-          
-          const SizedBox(height: 16),
-          Text('PILIH KATEGORI PAKET', style: AppColors.body(fontSize: 11, fontWeight: FontWeight.w700, color: WarnaLokal.textSoft)),
-          const SizedBox(height: 12),
-          
-          // Grid Kategori menggunakan LayoutBuilder agar presisi 2 kolom
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final double spacing = 10.0;
-              // Hitung lebar: (Total Lebar - Jarak) dibagi 2
-              final double itemWidth = (constraints.maxWidth - spacing) / 2;
 
-              return Wrap(
-                spacing: spacing,
-                runSpacing: spacing,
-                children: listKategori.asMap().entries.map((entry) {
-                  final int index = entry.key;
-                  final _Kategori k = entry.value;
-                  final bool dipilih = kategori == k.nama;
-                  
-                  // Cek apakah ini item terakhir DAN jumlah item ganjil
-                  final bool isLastOddItem = (index == listKategori.length - 1) && (listKategori.length % 2 != 0);
-                  // Jika iya, lebarnya penuh. Jika tidak, setengah.
-                  final double currentWidth = isLastOddItem ? constraints.maxWidth : itemWidth;
+          if (isManusia) ...[
+            const SizedBox(height: 16),
+            Text('PILIH KATEGORI PAKET', style: AppColors.body(fontSize: 11, fontWeight: FontWeight.w700, color: WarnaLokal.textSoft)),
+            const SizedBox(height: 12),
 
-                  return GestureDetector(
-                    onTap: () => onKategoriChanged(k.nama),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: currentWidth,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: dipilih ? WarnaLokal.mintDeep : Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: dipilih ? WarnaLokal.primary : WarnaLokal.border, 
-                          width: dipilih ? 1.5 : 1
+            // Grid Kategori Konsumsi Manusia (2 kolom)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const double spacing = 10.0;
+                final double itemWidth = (constraints.maxWidth - spacing) / 2;
+
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: _kategoriManusia.asMap().entries.map((entry) {
+                    final int index = entry.key;
+                    final _Kategori k = entry.value;
+                    final bool dipilih = kategori == k.nama;
+
+                    final bool isLastOddItem =
+                        (index == _kategoriManusia.length - 1) && (_kategoriManusia.length % 2 != 0);
+                    final double currentWidth = isLastOddItem ? constraints.maxWidth : itemWidth;
+
+                    return GestureDetector(
+                      onTap: () => onKategoriChanged(k.nama),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: currentWidth,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: dipilih ? WarnaLokal.mintDeep : Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: dipilih ? WarnaLokal.primary : WarnaLokal.border,
+                            width: dipilih ? 1.5 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(k.ikon, size: 20, color: dipilih ? WarnaLokal.primaryDark : WarnaLokal.textSoft),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    k.nama,
+                                    style: AppColors.body(fontSize: 12, fontWeight: FontWeight.w700, color: WarnaLokal.textDark),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    k.sub,
+                                    style: AppColors.body(fontSize: 10, color: WarnaLokal.textSoft),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(k.ikon, size: 20, color: dipilih ? WarnaLokal.primaryDark : WarnaLokal.textSoft),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(k.nama, style: AppColors.body(fontSize: 12, fontWeight: FontWeight.w700, color: WarnaLokal.textDark), maxLines: 2, overflow: TextOverflow.ellipsis),
-                                const SizedBox(height: 2),
-                                Text(k.sub, style: AppColors.body(fontSize: 10, color: WarnaLokal.textSoft), maxLines: 2, overflow: TextOverflow.ellipsis),
-                              ],
-                            ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+          ] else ...[
+            // Untuk Olahan Dapur tidak perlu pilih sub-kategori paket; langsung bebas Olahan Dapur
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: WarnaLokal.mintDeep,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: WarnaLokal.primary, width: 1.2),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.soup_kitchen_rounded, size: 22, color: WarnaLokal.primaryDark),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Olahan Dapur (Bebas)',
+                          style: AppColors.body(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: WarnaLokal.textDark,
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Bebas unggah aneka olahan atau bahan sisa dapur (saus, selai, adonan, bumbu, atau sisa produksi aman) tanpa perlu pilih sub-kategori.',
+                          style: AppColors.body(
+                            fontSize: 11,
+                            color: WarnaLokal.textSoft,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
                     ),
-                  );
-                }).toList(),
-              );
-            },
-          ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

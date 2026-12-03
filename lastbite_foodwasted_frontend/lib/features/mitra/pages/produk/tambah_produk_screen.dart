@@ -12,7 +12,6 @@
   import 'widgets/jadwal_card.dart';
   import 'widgets/bottom_action_bar.dart';
   import 'widgets/warna_lokal.dart';
-  import 'widgets/pengalihan_section_card.dart';
 
   class TambahProdukScreen extends StatefulWidget {
     final String phoneNumber;
@@ -48,34 +47,12 @@
 
     bool _saving = false;
 
-    // Konfigurasi Pengalihan Sisa ke Pakan/Kompos (Default NONAKTIF)
-    bool _bersediaDialihkan = false;
-    String? _targetKategoriPengalihan;
-    List<Map<String, dynamic>> _opsiPengalihan = [];
-
     @override
     void initState() {
       super.initState();
       _asliCtrl.addListener(() => setState(() {}));
       _diskonCtrl.addListener(() => setState(() {}));
       _muatJamToko();
-      _muatOpsiPengalihan();
-    }
-
-    Future<void> _muatOpsiPengalihan() async {
-      final res = await ApiService.getOpsiPengalihan();
-      if (res != null && mounted) {
-        final list = (res['opsi_tujuan'] as List?)
-                ?.map((e) => Map<String, dynamic>.from(e as Map))
-                .toList() ??
-            [];
-        setState(() {
-          _opsiPengalihan = list;
-          if (_targetKategoriPengalihan == null && list.isNotEmpty) {
-            _targetKategoriPengalihan = list.first['kategori'];
-          }
-        });
-      }
     }
 
     int _menit(TimeOfDay t) => t.hour * 60 + t.minute;
@@ -238,14 +215,16 @@
         return _snack('Nama produk wajib diisi.');
       }
       if (_kategori == null) return _snack('Pilih kategori produk.');
-      if (_asliCtrl.text.isEmpty) return _snack('Harga asli wajib diisi.');
-      final hargaAsliInt = int.tryParse(_asliCtrl.text.replaceAll('.', '')) ?? 0;
-      if (hargaAsliInt <= 0) return _snack('Harga asli harus lebih dari Rp 0.');
 
+      int hargaAsliInt = 0;
       int hargaDiskonInt = 0;
       if (_skemaHarga == 'sedekah') {
+        hargaAsliInt = 0;
         hargaDiskonInt = 0;
       } else {
+        if (_asliCtrl.text.isEmpty) return _snack('Harga asli wajib diisi.');
+        hargaAsliInt = int.tryParse(_asliCtrl.text.replaceAll('.', '')) ?? 0;
+        if (hargaAsliInt <= 0) return _snack('Harga asli harus lebih dari Rp 0.');
         if (_diskonCtrl.text.isEmpty) return _snack('Harga diskon wajib diisi.');
         hargaDiskonInt = int.tryParse(_diskonCtrl.text.replaceAll('.', '')) ?? 0;
         if (hargaDiskonInt <= 0) return _snack('Harga diskon harus lebih dari Rp 0.');
@@ -289,12 +268,6 @@
         );
       }
 
-      if (_target == TargetSurplus.manusia && _bersediaDialihkan) {
-        if (_targetKategoriPengalihan == null || _targetKategoriPengalihan!.isEmpty) {
-          return _snack('Pilih kategori tujuan pengalihan Pakan/Kompos.');
-        }
-      }
-
       setState(() => _saving = true);
 
       // Panggil API Asli
@@ -302,8 +275,8 @@
         phoneNumber: widget.phoneNumber,
         nama: _namaCtrl.text.trim(),
         deskripsi: _catatanCtrl.text.trim(),
-        tipe: _target == TargetSurplus.manusia ? 'dimakan' : 'kompos',
-        kategori: _kategori!,
+        tipe: _target == TargetSurplus.manusia ? 'dimakan' : 'olahan_dapur',
+        kategori: _target == TargetSurplus.olahanDapur ? 'Olahan Dapur' : _kategori!,
         skemaHarga: _skemaHarga,
         hargaAsli: hargaAsliInt,
         harga: hargaDiskonInt,
@@ -316,10 +289,7 @@
             ? _kadaluarsa.toIso8601String()
             : '',
         terbit: terbit,
-        bersediaDialihkan: _target == TargetSurplus.manusia && _bersediaDialihkan,
-        targetKategoriPengalihan: _target == TargetSurplus.manusia && _bersediaDialihkan
-            ? _targetKategoriPengalihan
-            : null,
+        bersediaDialihkan: false,
         fotoBytes: _fotoBytes,
         fotoNama: _fotoNama,
       );
@@ -362,7 +332,7 @@
                         kategori: _kategori,
                         onTargetChanged: (val) => setState(() {
                           _target = val;
-                          _kategori = null;
+                          _kategori = val == TargetSurplus.olahanDapur ? 'Olahan Dapur' : null;
                         }),
                         onKategoriChanged: (val) =>
                             setState(() => _kategori = val),
@@ -390,9 +360,7 @@
                           }
                         }),
                         stok: _stok,
-                        satuanLabel: _target == TargetSurplus.manusia
-                            ? 'Satuan: Paket'
-                            : 'Satuan: Karung (15 Kg)',
+                        satuanLabel: 'Satuan: Paket',
                         onStokChanged: (val) => setState(() => _stok = val),
                       ),
                       const SizedBox(height: 16),
@@ -407,18 +375,6 @@
                         onPilihBatas: () => _pilihWaktu(false),
                         onPilihKadaluarsa: _pilihKadaluarsa,
                       ),
-                      if (_target == TargetSurplus.manusia) ...[
-                        const SizedBox(height: 16),
-                        PengalihanSectionCard(
-                          bersedia: _bersediaDialihkan,
-                          onBersediaChanged: (val) =>
-                              setState(() => _bersediaDialihkan = val),
-                          targetKategori: _targetKategoriPengalihan,
-                          onTargetKategoriChanged: (val) =>
-                              setState(() => _targetKategoriPengalihan = val),
-                          opsiKategori: _opsiPengalihan,
-                        ),
-                      ],
                     ],
                   ),
                 ),

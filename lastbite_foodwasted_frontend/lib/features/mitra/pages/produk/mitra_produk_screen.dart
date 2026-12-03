@@ -11,7 +11,6 @@ import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/pesanan/widge
 
 import 'detail_produk_screen.dart';
 import 'models/produk_model.dart';
-import 'widgets/dialog_konfirmasi_pengalihan.dart';
 
 class _UI {
   static Color get primary => AppColors.primary;
@@ -364,6 +363,25 @@ class _MitraProdukScreenState extends State<MitraProdukScreen> {
     );
   }
 
+  IconData _ikonKategori(String kategori) {
+    final k = kategori.toLowerCase();
+    if (k == 'semua paket') return Icons.grid_view_rounded;
+    if (k.contains('olahan') || k.contains('dapur')) {
+      return Icons.soup_kitchen_rounded;
+    }
+    if (k.contains('pastry')) return Icons.bakery_dining;
+    if (k.contains('roti tawar')) return Icons.breakfast_dining;
+    if (k.contains('roti')) return Icons.bakery_dining;
+    if (k.contains('siap santap') || k.contains('makan')) {
+      return Icons.rice_bowl;
+    }
+    if (k.contains('sayur') || k.contains('buah')) return Icons.eco;
+    if (k.contains('minum') || k.contains('kopi')) {
+      return Icons.local_cafe_outlined;
+    }
+    return Icons.category_outlined;
+  }
+
   Widget _buildKategoriFilter() {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -394,14 +412,12 @@ class _MitraProdukScreenState extends State<MitraProdukScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (i == 0) ...[
-                      Icon(
-                        Icons.grid_view_rounded,
-                        size: 16,
-                        color: isActive ? AppColors.textDark : _UI.textSoft,
-                      ),
-                      const SizedBox(width: 6),
-                    ],
+                    Icon(
+                      _ikonKategori(k),
+                      size: 16,
+                      color: isActive ? AppColors.textDark : _UI.textSoft,
+                    ),
+                    const SizedBox(width: 6),
                     Text(
                       k,
                       style: AppColors.body(

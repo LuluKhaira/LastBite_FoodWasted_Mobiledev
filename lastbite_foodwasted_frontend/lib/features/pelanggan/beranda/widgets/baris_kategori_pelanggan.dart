@@ -82,7 +82,9 @@ class BarisKategoriPelanggan extends StatelessWidget {
       ),
     ];
 
-    final dariDb = kategoriApi.where((k) => k.tipe == 'dimakan').toList();
+    final dariDb = kategoriApi
+        .where((k) => k.tipe == 'dimakan' || k.tipe == 'olahan_dapur')
+        .toList();
     if (dariDb.isEmpty) {
       hasil.addAll(_cadangan);
       return hasil;

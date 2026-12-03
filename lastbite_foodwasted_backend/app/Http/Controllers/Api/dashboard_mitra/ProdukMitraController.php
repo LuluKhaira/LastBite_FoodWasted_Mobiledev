@@ -108,7 +108,9 @@ class ProdukMitraController extends Controller
                 'tipe'                       => $p->tipe,
                 'kategori'                   => $p->kategori,
                 'kategori_asli'              => $p->kategori_asli,
-                'satuan'                     => $p->satuan ?? '/paket',
+                'satuan'                     => in_array(strtolower((string) $p->satuan), ['/kg', 'kg', '/karung', 'karung', ''])
+                    ? '/paket'
+                    : $p->satuan,
                 'kadaluarsa'                 => $p->kadaluarsa,
                 'dialihkan_pada'             => $p->dialihkan_pada,
                 'skema_harga'                => $p->skema_harga ?? 'diskon',
@@ -226,7 +228,7 @@ class ProdukMitraController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Sisa produk ditandai sebagai tidak layak dan dibuang. Produk tidak diterbitkan ke Pakan/Kompos.',
+                'message' => 'Sisa produk ditandai sebagai tidak layak dan dibuang. Produk tidak diterbitkan ke Olahan Dapur.',
                 'data'    => $produk->fresh()->toApi(),
             ]);
         }
@@ -235,7 +237,7 @@ class ProdukMitraController extends Controller
         $targetKategoriNama = trim($request->target_kategori);
         $kategori = Kategori::where('nama', $targetKategoriNama)
             ->where('aktif', true)
-            ->whereIn('tipe', ['pakan', 'kompos'])
+            ->whereIn('tipe', ['olahan_dapur', 'pakan', 'kompos'])
             ->first();
 
         if (!$kategori) {

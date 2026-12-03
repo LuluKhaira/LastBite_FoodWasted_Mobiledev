@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-enum TargetSurplus { manusia, pakan }
+enum TargetSurplus { manusia, olahanDapur }
 enum TipeProduk { paketKejutan, satuan }
 
 class SurplusDraft {

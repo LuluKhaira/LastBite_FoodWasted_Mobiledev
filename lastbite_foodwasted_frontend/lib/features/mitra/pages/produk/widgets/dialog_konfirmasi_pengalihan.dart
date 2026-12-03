@@ -54,10 +54,7 @@ class _DialogKonfirmasiPengalihanState extends State<DialogKonfirmasiPengalihan>
         return (opt['harga_per_kg'] as num?)?.toInt() ?? 5000;
       }
     }
-    if (target == 'Pakan Ternak & Ikan') return 5000;
-    if (target == 'Bahan Kompos & Pupuk') return 3000;
-    if (target == 'Ampas Kelapa & Kopi') return 2500;
-    if (target == 'Limbah Organik') return 2000;
+    if (target == 'Olahan Dapur') return 5000;
     return 5000;
   }
 
@@ -65,7 +62,7 @@ class _DialogKonfirmasiPengalihanState extends State<DialogKonfirmasiPengalihan>
   void initState() {
     super.initState();
     // Pre-fill kategori tujuan dari konfigurasi awal produk
-    _targetKategori = widget.produk.targetKategoriPengalihan ?? 'Pakan Ternak & Ikan';
+    _targetKategori = widget.produk.targetKategoriPengalihan ?? 'Olahan Dapur';
 
     // Pre-fill estimasi berat jika ada
     final est = widget.produk.totalPerkiraanBerat;
@@ -177,7 +174,7 @@ class _DialogKonfirmasiPengalihanState extends State<DialogKonfirmasiPengalihan>
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text('Konfirmasi Pembuangan', style: AppColors.heading(fontSize: 16)),
           content: Text(
-            'Apakah Anda yakin sisa produk ini tidak layak dialihkan dan akan dibuang?\n\nProduk TIDAK akan diterbitkan ke Pakan/Kompos.',
+            'Apakah Anda yakin sisa produk ini tidak layak dialihkan dan akan dibuang?\n\nProduk TIDAK akan diterbitkan ke Olahan Dapur.',
             style: AppColors.body(fontSize: 13),
           ),
           actions: [
@@ -271,7 +268,7 @@ class _DialogKonfirmasiPengalihanState extends State<DialogKonfirmasiPengalihan>
                     children: [
                       Text('Konfirmasi Pengalihan Sisa', style: AppColors.heading(fontSize: 16)),
                       Text(
-                        'Timbang sisa stok sebelum dialihkan ke Pakan/Kompos',
+                        'Timbang sisa stok sebelum dialihkan ke Olahan Dapur',
                         style: AppColors.body(fontSize: 11, color: WarnaLokal.textSoft),
                       ),
                     ],
@@ -301,7 +298,7 @@ class _DialogKonfirmasiPengalihanState extends State<DialogKonfirmasiPengalihan>
                   _rowInfo('Total Perkiraan Sisa', '${p.totalPerkiraanBerat} kg', isBold: true),
                   _rowInfo(
                     'Kategori Pilihan Awal',
-                    p.targetKategoriPengalihan ?? 'Pakan Ternak & Ikan',
+                    p.targetKategoriPengalihan ?? 'Olahan Dapur',
                     textColor: WarnaLokal.primaryDark,
                   ),
                 ],

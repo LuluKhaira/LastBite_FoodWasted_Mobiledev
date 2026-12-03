@@ -3,8 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 import 'models/produk_model.dart';
-import 'widgets/pengalihan_section_card.dart';
-import 'widgets/dialog_konfirmasi_pengalihan.dart';
 
 class _UI {
   static Color get primary => AppColors.primary;
@@ -44,11 +42,6 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
   late TextEditingController _hargaCtrl;
   late TextEditingController _hargaAsliCtrl;
   late TextEditingController _stokCtrl;
-  late TextEditingController _perkiraanBeratCtrl;
-
-  bool _bersediaDialihkan = false;
-  String? _targetKategoriPengalihan;
-  List<Map<String, dynamic>> _opsiPengalihan = [];
 
   @override
   void initState() {
@@ -60,30 +53,6 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     _hargaAsliCtrl =
         TextEditingController(text: _dataProduk!.hargaAsli.toString());
     _stokCtrl = TextEditingController(text: _dataProduk!.stok.toString());
-    _bersediaDialihkan = _dataProduk!.bersediaDialihkan;
-    _targetKategoriPengalihan = _dataProduk!.targetKategoriPengalihan;
-    _perkiraanBeratCtrl = TextEditingController(
-      text: _dataProduk!.perkiraanBeratPerPaket > 0
-          ? _dataProduk!.perkiraanBeratPerPaket.toString()
-          : '0.5',
-    );
-    _muatOpsiPengalihan();
-  }
-
-  Future<void> _muatOpsiPengalihan() async {
-    final res = await ApiService.getOpsiPengalihan();
-    if (res != null && mounted) {
-      final list = (res['opsi_tujuan'] as List?)
-              ?.map((e) => Map<String, dynamic>.from(e as Map))
-              .toList() ??
-          [];
-      setState(() {
-        _opsiPengalihan = list;
-        if (_targetKategoriPengalihan == null && list.isNotEmpty) {
-          _targetKategoriPengalihan = list.first['kategori'];
-        }
-      });
-    }
   }
 
   @override
@@ -93,11 +62,11 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     _hargaCtrl.dispose();
     _hargaAsliCtrl.dispose();
     _stokCtrl.dispose();
-    _perkiraanBeratCtrl.dispose();
     super.dispose();
   }
 
   String _rp(int v) {
+    if (v == 0) return 'Gratis (Sedekah)';
     final s = v.toString();
     final buf = StringBuffer();
     for (int i = 0; i < s.length; i++) {
@@ -113,40 +82,29 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
       return;
     }
 
-    if (_dataProduk!.tipe == 'dimakan' && _bersediaDialihkan) {
-      if (_targetKategoriPengalihan == null || _targetKategoriPengalihan!.isEmpty) {
-        _tampilkanPesan('Pilih kategori tujuan pengalihan Pakan/Kompos!', isError: true);
-        return;
-      }
-      final berat = double.tryParse(_perkiraanBeratCtrl.text.trim().replaceAll(',', '.'));
-      if (berat == null || berat <= 0) {
-        _tampilkanPesan('Perkiraan berat per paket harus angka positif (> 0 kg)!', isError: true);
-        return;
-      }
-    }
-
-    final hargaAsliInput = int.tryParse(_hargaAsliCtrl.text.replaceAll('.', '')) ?? 0;
-    final hargaInput = int.tryParse(_hargaCtrl.text.replaceAll('.', '')) ?? 0;
-    if (hargaAsliInput > 0 && hargaInput > hargaAsliInput) {
+    final isSedekah = _dataProduk!.isSedekah;
+    final hargaAsliInput =
+        isSedekah ? 0 : (int.tryParse(_hargaAsliCtrl.text.replaceAll('.', '')) ?? 0);
+    final hargaInput =
+        isSedekah ? 0 : (int.tryParse(_hargaCtrl.text.replaceAll('.', '')) ?? 0);
+    if (!isSedekah && hargaAsliInput > 0 && hargaInput > hargaAsliInput) {
       _tampilkanPesan('Harga jual tidak boleh lebih mahal dari harga asli!', isError: true);
       return;
     }
 
     setState(() => _isSaving = true);
 
-    final beratVal = double.tryParse(_perkiraanBeratCtrl.text.trim().replaceAll(',', '.'));
-
     final hasil = await ApiService.updateProdukLengkap(
       phoneNumber: widget.phoneNumber,
       idProduk: _dataProduk!.id,
       nama: _namaCtrl.text.trim(),
       deskripsi: _deskripsiCtrl.text.trim(),
-      hargaAsli: int.tryParse(_hargaAsliCtrl.text) ?? 0,
-      harga: int.tryParse(_hargaCtrl.text) ?? 0,
+      hargaAsli: hargaAsliInput,
+      harga: hargaInput,
       stok: int.tryParse(_stokCtrl.text) ?? 0,
-      bersediaDialihkan: _bersediaDialihkan,
-      targetKategoriPengalihan: _bersediaDialihkan ? _targetKategoriPengalihan : null,
-      perkiraanBeratPerPaket: _bersediaDialihkan ? beratVal : null,
+      bersediaDialihkan: false,
+      targetKategoriPengalihan: null,
+      perkiraanBeratPerPaket: null,
     );
 
     if (!mounted) return;
@@ -159,12 +117,12 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
           id: _dataProduk!.id,
           nama: _namaCtrl.text,
           deskripsi: _deskripsiCtrl.text,
-          harga: int.tryParse(_hargaCtrl.text) ?? _dataProduk!.harga,
-          hargaAsli:
-              int.tryParse(_hargaAsliCtrl.text) ?? _dataProduk!.hargaAsli,
+          harga: hargaInput,
+          hargaAsli: hargaAsliInput,
           stok: int.tryParse(_stokCtrl.text) ?? _dataProduk!.stok,
           tipe: _dataProduk!.tipe,
           kategori: _dataProduk!.kategori,
+          skemaHarga: _dataProduk!.skemaHarga,
           gambar: _dataProduk!.gambar,
           satuan: _dataProduk!.satuan,
           kuota: _dataProduk!.kuota,
@@ -175,15 +133,15 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
           kadaluarsa: _dataProduk!.kadaluarsa,
           kategoriAsli: _dataProduk!.kategoriAsli,
           dialihkanPada: _dataProduk!.dialihkanPada,
-          bersediaDialihkan: _bersediaDialihkan,
-          targetKategoriPengalihan: _bersediaDialihkan ? _targetKategoriPengalihan : null,
-          perkiraanBeratPerPaket: _bersediaDialihkan ? (beratVal ?? 0.0) : 0.0,
-          statusPengalihan: _dataProduk!.statusPengalihan,
+          bersediaDialihkan: false,
+          targetKategoriPengalihan: null,
+          perkiraanBeratPerPaket: 0.0,
+          statusPengalihan: 'tidak_dialihkan',
           beratAktual: _dataProduk!.beratAktual,
           produkSurplusId: _dataProduk!.produkSurplusId,
           dikonfirmasiPada: _dataProduk!.dikonfirmasiPada,
           catatanPengalihan: _dataProduk!.catatanPengalihan,
-          totalPerkiraanBerat: _bersediaDialihkan ? ((int.tryParse(_stokCtrl.text) ?? _dataProduk!.stok) * (beratVal ?? 0.0)) : 0.0,
+          totalPerkiraanBerat: 0.0,
         );
       });
       _tampilkanPesan('Produk berhasil diperbarui!');
@@ -344,7 +302,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                       _buildBadge(
                         _dataProduk!.tipe == 'dimakan'
                             ? 'Konsumsi Manusia'
-                            : 'Pakan / Kompos',
+                            : 'Olahan Dapur',
                         _dataProduk!.tipe == 'dimakan'
                             ? _UI.primaryText
                             : _UI.orangeText,
@@ -372,19 +330,48 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                             fontSize: 14, color: _UI.textSoft, height: 1.5)),
                   const SizedBox(height: 20),
                   if (_isEditMode) ...[
-                    Row(
-                      children: [
-                        Expanded(
-                            child: _buildTextField(
-                                _hargaAsliCtrl, 'Harga Asli',
-                                isNumber: true)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                            child: _buildTextField(
-                                _hargaCtrl, 'Harga Rescue',
-                                isNumber: true, textColor: _UI.primaryText)),
-                      ],
-                    ),
+                    if (_dataProduk!.isSedekah)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFA7F3D0)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.volunteer_activism_rounded,
+                                color: Color(0xFF059669), size: 20),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Produk Sedekah • Rp 0 (Gratis)',
+                                style: AppColors.body(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF065F46),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      Row(
+                        children: [
+                          Expanded(
+                              child: _buildTextField(
+                                  _hargaAsliCtrl, 'Harga Asli',
+                                  isNumber: true)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                              child: _buildTextField(
+                                  _hargaCtrl, 'Harga Rescue',
+                                  isNumber: true, textColor: _UI.primaryText)),
+                        ],
+                      ),
                   ] else ...[
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -392,7 +379,10 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                       children: [
                         Text(_rp(_dataProduk!.harga),
                             style: AppColors.heading(
-                                fontSize: 28, color: _UI.primaryText)),
+                                fontSize: 28,
+                                color: _dataProduk!.isSedekah
+                                    ? const Color(0xFF059669)
+                                    : _UI.primaryText)),
                         const SizedBox(width: 10),
                         if (_dataProduk!.adaDiskon) ...[
                           Text(_rp(_dataProduk!.hargaAsli),
@@ -435,7 +425,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                           _buildInfoRow(
                               Icons.inventory_2_outlined,
                               'Kuota Tersedia',
-                              '${_dataProduk!.stok} ${_dataProduk!.satuan.replaceAll('/', '')}'),
+                              '${_dataProduk!.stok} ${_satuanBersih(_dataProduk!.satuan)}'),
                         const Divider(height: 24),
                         _buildInfoRow(Icons.access_time, 'Jadwal Ambil',
                             _dataProduk!.jamAmbil),
@@ -456,119 +446,6 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-
-                  // Bagian Konfirmasi / Pengaturan Pengalihan Pakan & Kompos
-                  if (_isEditMode && _dataProduk!.tipe == 'dimakan') ...[
-                    PengalihanSectionCard(
-                      bersedia: _bersediaDialihkan,
-                      onBersediaChanged: (val) =>
-                          setState(() => _bersediaDialihkan = val),
-                      targetKategori: _targetKategoriPengalihan,
-                      onTargetKategoriChanged: (val) =>
-                          setState(() => _targetKategoriPengalihan = val),
-                      opsiKategori: _opsiPengalihan,
-                    ),
-                    const SizedBox(height: 24),
-                  ] else if (!_isEditMode && _dataProduk!.isMenungguKonfirmasi) ...[
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.orange.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.orange.withValues(alpha: 0.3)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.autorenew_rounded, color: AppColors.orange),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Perlu Konfirmasi Pengalihan',
-                                  style: AppColors.heading(fontSize: 14, color: AppColors.textDark),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Produk ini telah melewati batas penjualan dan masih memiliki sisa ${_dataProduk!.stok} paket. Segera timbang dan konfirmasi untuk menerbitkan ke Pakan/Kompos.',
-                            style: AppColors.body(fontSize: 12, height: 1.3),
-                          ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _UI.primaryText,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              ),
-                              onPressed: () {
-                                DialogKonfirmasiPengalihan.show(
-                                  context,
-                                  produk: _dataProduk!,
-                                  phoneNumber: widget.phoneNumber,
-                                  onBerhasil: () {
-                                    Navigator.pop(context, true);
-                                  },
-                                );
-                              },
-                              child: Text(
-                                'Konfirmasi Pengalihan Sekarang',
-                                style: AppColors.body(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ] else if (!_isEditMode && _dataProduk!.tipe == 'dimakan') ...[
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: _UI.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Pengalihan Pakan / Kompos', style: AppColors.heading(fontSize: 14)),
-                          const SizedBox(height: 10),
-                          _buildInfoRow(
-                            Icons.check_circle_outline,
-                            'Persetujuan Pengalihan',
-                            _dataProduk!.bersediaDialihkan ? 'Bersedia (Aktif)' : 'Tidak Bersedia',
-                            iconColor: _dataProduk!.bersediaDialihkan ? _UI.primaryText : Colors.grey,
-                          ),
-                          if (_dataProduk!.bersediaDialihkan) ...[
-                            const Divider(height: 20),
-                            _buildInfoRow(
-                              Icons.category_outlined,
-                              'Kategori Tujuan',
-                              _dataProduk!.targetKategoriPengalihan ?? 'Pakan Ternak & Ikan',
-                            ),
-                            const Divider(height: 20),
-                            _buildInfoRow(
-                              Icons.scale_outlined,
-                              'Perkiraan Berat / Paket',
-                              '${_dataProduk!.perkiraanBeratPerPaket} kg',
-                            ),
-                            const Divider(height: 20),
-                            _buildInfoRow(
-                              Icons.info_outline,
-                              'Status Pengalihan',
-                              _dataProduk!.statusPengalihan,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
 
                   Text('Sisa Kuota', style: AppColors.heading(fontSize: 16)),
                   const SizedBox(height: 8),
@@ -739,6 +616,12 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                 color: AppColors.textDark)),
       ],
     );
+  }
+
+  String _satuanBersih(String satuan) {
+    final s = satuan.replaceAll('/', '').trim().toLowerCase();
+    if (s.isEmpty || s == 'kg' || s == 'karung') return 'paket';
+    return satuan.replaceAll('/', '');
   }
 
   Widget _fotoKosong() {

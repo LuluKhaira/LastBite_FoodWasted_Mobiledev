@@ -9,16 +9,16 @@ class PengalihanKategori
      * Sumber utama sekarang tabel kategoris (diatur admin).
      */
     public const MAP = [
-        'Roti & Pastry'        => ['tipe' => 'pakan',  'kategori' => 'Pakan Ternak & Ikan'],
-        'Roti Tawar'           => ['tipe' => 'pakan',  'kategori' => 'Pakan Ternak & Ikan'],
-        'Siap Santap'          => ['tipe' => 'pakan',  'kategori' => 'Pakan Ternak & Ikan'],
-        'Sayur & Buah'         => ['tipe' => 'kompos', 'kategori' => 'Bahan Kompos & Pupuk'],
-        'Bahan Olahan'         => ['tipe' => 'kompos', 'kategori' => 'Limbah Organik'],
-        'Bahan & Olahan Dapur' => ['tipe' => 'kompos', 'kategori' => 'Limbah Organik'],
-        'Olahan Dapur'         => ['tipe' => 'kompos', 'kategori' => 'Limbah Organik'],
+        'Roti & Pastry'        => ['tipe' => 'olahan_dapur', 'kategori' => 'Olahan Dapur'],
+        'Roti Tawar'           => ['tipe' => 'olahan_dapur', 'kategori' => 'Olahan Dapur'],
+        'Siap Santap'          => ['tipe' => 'olahan_dapur', 'kategori' => 'Olahan Dapur'],
+        'Sayur & Buah'         => ['tipe' => 'olahan_dapur', 'kategori' => 'Olahan Dapur'],
+        'Bahan Olahan'         => ['tipe' => 'olahan_dapur', 'kategori' => 'Olahan Dapur'],
+        'Bahan & Olahan Dapur' => ['tipe' => 'olahan_dapur', 'kategori' => 'Olahan Dapur'],
+        'Olahan Dapur'         => ['tipe' => 'olahan_dapur', 'kategori' => 'Olahan Dapur'],
     ];
 
-    /** Cari tujuan berdasarkan kategori asal (fallback ke default pakan). */
+    /** Cari tujuan berdasarkan kategori asal (fallback ke default Olahan Dapur). */
     public static function cariTujuan(string $kategoriAsal): array
     {
         try {
@@ -34,7 +34,7 @@ class PengalihanKategori
             // tabel kategoris belum dimigrasi: pakai cadangan di bawah
         }
 
-        $fallback = self::MAP[$kategoriAsal] ?? ['tipe' => 'pakan', 'kategori' => Produk::KATEGORI_EXPIRED];
+        $fallback = self::MAP[$kategoriAsal] ?? ['tipe' => 'olahan_dapur', 'kategori' => Produk::KATEGORI_EXPIRED];
         return array_merge($fallback, ['harga_per_kg' => 5000]);
     }
 
@@ -58,12 +58,12 @@ class PengalihanKategori
         return null;
     }
 
-    /** Daftar semua kategori tujuan pakan/kompos untuk dropdown Flutter. */
+    /** Daftar semua kategori tujuan olahan dapur untuk dropdown Flutter. */
     public static function semuaTujuan(): array
     {
         try {
             $rows = Kategori::aktif()
-                ->whereIn('tipe', ['pakan', 'kompos'])
+                ->where('tipe', 'olahan_dapur')
                 ->orderBy('urutan')->orderBy('nama')
                 ->get(['id', 'nama', 'tipe', 'harga_per_kg']);
 
@@ -79,10 +79,7 @@ class PengalihanKategori
         }
 
         return [
-            ['id' => 1, 'tipe' => 'pakan',  'kategori' => 'Pakan Ternak & Ikan',  'harga_per_kg' => 5000],
-            ['id' => 2, 'tipe' => 'kompos', 'kategori' => 'Bahan Kompos & Pupuk', 'harga_per_kg' => 3000],
-            ['id' => 3, 'tipe' => 'kompos', 'kategori' => 'Ampas Kelapa & Kopi',  'harga_per_kg' => 2500],
-            ['id' => 4, 'tipe' => 'kompos', 'kategori' => 'Limbah Organik',       'harga_per_kg' => 2000],
+            ['id' => 9, 'tipe' => 'olahan_dapur', 'kategori' => 'Olahan Dapur', 'harga_per_kg' => 5000],
         ];
     }
 }

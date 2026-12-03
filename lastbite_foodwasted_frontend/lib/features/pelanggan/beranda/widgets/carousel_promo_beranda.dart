@@ -84,10 +84,10 @@ class _CarouselPromoBerandaState extends State<CarouselPromoBeranda> {
       warnaTeksTombol: Color(0xFF256029),
     ),
     _DataPromo(
-      badge: 'Pakan & Bahan Dapur',
+      badge: 'Olahan Dapur',
       badgeIcon: Icons.recycling_rounded,
-      judul: 'Selamatkan Pakan\nTernak & Bahan Dapur',
-      subjudul: 'Dukung peternak & olahan lokal',
+      judul: 'Selamatkan Surplus\n& Olahan Dapur',
+      subjudul: 'Dukung UMKM & olahan lokal',
       teksTombol: 'Cek Paket',
       gambarAsset: 'assets/images/pakan_ternak.jpg',
       ikonCadangan: Icons.grass_rounded,

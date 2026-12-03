@@ -45,7 +45,7 @@ class FotoInformasiCard extends StatelessWidget {
 
     final overlayText = target == TargetSurplus.manusia
         ? 'Foto Sampul Otomatis'
-        : 'Foto Sampul Bawaan: Kompos & Pupuk Organik';
+        : 'Foto Sampul Bawaan: Olahan Dapur';
 
     return BaseCard(
       child: Column(
@@ -201,8 +201,9 @@ class FotoInformasiCard extends StatelessWidget {
               decoration: InputDecoration(
                 border: InputBorder.none,
                 counterText: '',
-                hintText:
-                    'Contoh: Karung Sisa Sayur & Bahan Pupuk Organik (15 kg)',
+                hintText: target == TargetSurplus.manusia
+                    ? 'Contoh: Paket Kejutan Roti Manis & Pastry'
+                    : 'Contoh: Saus Tomat / Selai / Sisa Olahan Dapur',
                 hintStyle: AppColors.body(
                   fontSize: 13,
                   color: WarnaLokal.textSoft,

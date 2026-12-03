@@ -79,7 +79,7 @@ class _LbSearchBarState extends State<LbSearchBar> {
               decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
-                hintText: 'Cari makanan, resto, atau pakan ternak...',
+                hintText: 'Cari makanan, resto, atau olahan dapur...',
                 hintStyle: LbText.body(14, color: LbColors.textGrey),
               ),
             ),

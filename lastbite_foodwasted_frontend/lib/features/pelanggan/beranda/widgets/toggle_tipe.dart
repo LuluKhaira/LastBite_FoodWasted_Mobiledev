@@ -70,7 +70,7 @@ class LbTypeToggle extends StatelessWidget {
                 ),
                 Expanded(
                   child: _Segment(
-                    label: 'Untuk Ternak & Pupuk',
+                    label: 'Olahan Dapur',
                     icon: Icons.pets_rounded,
                     active: isTernak,
                     onTap: () => onChanged(true),

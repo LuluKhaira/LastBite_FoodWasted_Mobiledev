@@ -224,11 +224,12 @@ class JadwalCard extends StatelessWidget {
 
             Row(
               children: [
-                Icon(Icons.autorenew, size: 16, color: WarnaLokal.primaryDark),
+                Icon(Icons.schedule_outlined,
+                    size: 16, color: WarnaLokal.primaryDark),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Setelah lewat waktu ini, produk otomatis pindah ke kategori Pakan Ternak & Ikan.',
+                    'Setelah lewat waktu ini, produk otomatis tidak tayang lagi.',
                     style: AppColors.body(
                       fontSize: 11,
                       color: WarnaLokal.textSoft,

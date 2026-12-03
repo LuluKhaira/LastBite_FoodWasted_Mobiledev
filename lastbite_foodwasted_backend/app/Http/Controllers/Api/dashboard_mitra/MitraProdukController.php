@@ -17,9 +17,9 @@ class MitraProdukController extends Controller
     // Cadangan bila tabel kategoris belum ada. Sumber utama: tabel kategoris (diatur admin).
     private const KATEGORI = [
         // Kategori Manusia
-        'Roti & Pastry', 'Roti Tawar', 'Siap Santap', 'Sayur & Buah', 'Olahan Dapur',
-        // Kategori Pakan/Kompos
-        'Bahan Kompos & Pupuk', 'Pakan Ternak & Ikan', 'Ampas Kelapa & Kopi', 'Limbah Organik'
+        'Roti & Pastry', 'Roti Tawar', 'Siap Santap', 'Sayur & Buah',
+        // Kategori Olahan Dapur
+        'Olahan Dapur',
     ];
 
     /** POST /api/mitra/produk : simpan produk (terbit) atau draf */
@@ -45,14 +45,18 @@ class MitraProdukController extends Controller
             ? 'nullable|integer|in:0'
             : 'required|integer|min:1|lt:harga_asli';
 
+        if ($request->input('tipe') === 'olahan dapur' || $request->input('tipe') === 'kompos' || $request->input('tipe') === 'pakan') {
+            $request->merge(['tipe' => 'olahan_dapur']);
+        }
+
         $data = $request->validate([
             'phone'         => 'required|string',
             'nama'          => 'required|string|max:255',
             'deskripsi'     => 'nullable|string',
-            'tipe'          => 'required|string|in:dimakan,kompos',
+            'tipe'          => 'required|string|in:dimakan,olahan_dapur',
             'kategori'      => ['required', Rule::in($this->namaKategori())],
             'skema_harga'   => 'nullable|string|in:diskon,sedekah',
-            'harga_asli'    => 'required|integer|min:1|max:99999999',
+            'harga_asli'    => $isSedekah ? 'nullable|integer|min:0|max:99999999' : 'required|integer|min:1|max:99999999',
             'harga'         => $hargaRule,
             'stok'          => 'required|integer|min:1|max:999',
             'kuota'         => 'required|integer|min:1|max:999',
@@ -88,9 +92,9 @@ class MitraProdukController extends Controller
         // Validasi Aturan Harga Platform
         $aturan = \App\Models\AturanHarga::aktif();
         $hargaVal = $isSedekah ? 0 : (int) $data['harga'];
-        $hargaAsliVal = (int) $data['harga_asli'];
+        $hargaAsliVal = $isSedekah ? (int) ($data['harga_asli'] ?? 0) : (int) $data['harga_asli'];
 
-        if ($hargaVal > $hargaAsliVal) {
+        if (!$isSedekah && $hargaVal > $hargaAsliVal) {
             throw ValidationException::withMessages([
                 'harga' => ['Harga jual tidak boleh lebih mahal dari harga asli.'],
             ]);
@@ -179,7 +183,7 @@ class MitraProdukController extends Controller
             if (!empty($data['target_kategori_pengalihan'])) {
                 $targetModel = Kategori::aktif()
                     ->where('nama', $data['target_kategori_pengalihan'])
-                    ->whereIn('tipe', ['pakan', 'kompos'])
+                    ->whereIn('tipe', ['olahan_dapur', 'pakan', 'kompos'])
                     ->first();
                 if ($targetModel) {
                     $targetKategoriId = $targetModel->id;
@@ -208,7 +212,7 @@ class MitraProdukController extends Controller
             'skema_harga'                => $skemaHarga,
             'gambar'                     => $gambar,
             'harga'                      => $hargaFinal,
-            'harga_asli'                 => (int) $data['harga_asli'],
+            'harga_asli'                 => $hargaAsliVal,
             'satuan'                     => '/paket',
             'stok'                       => (int) $data['stok'],
             'kuota'                      => (int) $data['kuota'],

@@ -157,12 +157,12 @@ class Produk {
 
   String get labelBadgePakan {
     if (isMenungguKonfirmasi) return 'Menunggu Konfirmasi Pengalihan';
-    if (isSudahDialihkan) return 'Dialihkan â†’ Pakan/Kompos';
+    if (isSudahDialihkan) return 'Dialihkan → Olahan Dapur';
     if (isDibuang) return 'Tidak Layak (Dibuang)';
     if (bersediaDialihkan) {
-      return 'Siap Dialihkan → ${targetKategoriPengalihan ?? "Pakan/Kompos"}';
+      return 'Siap Dialihkan → ${targetKategoriPengalihan ?? "Olahan Dapur"}';
     }
-    return 'Pakan / Kompos';
+    return 'Olahan Dapur';
   }
 
   StatusProduk get statusUI {

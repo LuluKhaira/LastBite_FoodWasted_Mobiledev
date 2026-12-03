@@ -5,9 +5,9 @@
 @section('content')
 @php
     $baris = $kategoris
-        ->filter(fn ($k) => $k->tipe === 'dimakan' || $k->nama === 'Olahan Dapur')
+        ->filter(fn ($k) => in_array($k->tipe, ['dimakan', 'olahan_dapur']) || $k->nama === 'Olahan Dapur')
         ->unique(fn ($k) => mb_strtolower(trim($k->nama)));
-    $daftarIkon = ['🥐','🍞','🥪','🥗','🥣','🍎','🍱','🧋','🧃','☕','🍰','🍜','🍛','🍗','🍟','🥟'];
+    $daftarIkon = ['🥐','🍞','🥪','🥗','🥣','🍎','🍱','🧋','🧃','☕','🍰','🍜','🍛','🍗','🍟','🥟','🧺'];
 @endphp
 <div class="space-y-6"
      x-data="{
@@ -50,6 +50,7 @@
                 <thead class="bg-[#A7C957]/20 text-xs font-bold uppercase tracking-wide text-[#4E7554]">
                     <tr>
                         <th class="px-6 py-4">Nama</th>
+                        <th class="px-4 py-4">Tipe</th>
                         <th class="px-4 py-4">Produk</th>
                         <th class="px-4 py-4 text-center">Notifikasi Sensitif</th>
                         <th class="px-4 py-4 text-center">Status</th>
@@ -65,6 +66,13 @@
                                     <p class="mt-0.5 text-[11px] font-normal text-[#4E7554] line-clamp-1">
                                         Pesan khusus: {{ $k->pesan_peringatan }}
                                     </p>
+                                @endif
+                            </td>
+                            <td class="px-4 py-4">
+                                @if ($k->tipe === 'olahan_dapur')
+                                    <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Olahan Dapur</span>
+                                @else
+                                    <span class="rounded-full bg-[#A7C957]/25 px-3 py-1 text-xs font-bold text-[#2F5D34]">Konsumsi Manusia</span>
                                 @endif
                             </td>
                             <td class="px-4 py-4">{{ $jumlahProduk[$k->id] ?? 0 }}</td>
@@ -113,7 +121,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-6 py-8 text-center text-[#4E7554]">Belum ada kategori.</td></tr>
+                        <tr><td colspan="6" class="px-6 py-8 text-center text-[#4E7554]">Belum ada kategori.</td></tr>
                     @endforelse
                 </tbody>
             </table>

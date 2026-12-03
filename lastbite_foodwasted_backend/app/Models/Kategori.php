@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Kategori extends Model
 {
-    public const TIPE = ['dimakan', 'pakan', 'kompos'];
+    public const TIPE = ['dimakan', 'olahan_dapur'];
 
     protected $guarded = [];
 
@@ -35,7 +35,7 @@ class Kategori extends Model
     public function scopeTujuanPengalihan($query)
     {
         return $query->where('aktif', true)
-            ->whereIn('tipe', ['pakan', 'kompos']);
+            ->where('tipe', 'olahan_dapur');
     }
 
     public function hasValidHarga(): bool

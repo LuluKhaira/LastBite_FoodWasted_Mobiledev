@@ -15,7 +15,7 @@ class KategoriController extends Controller
     public function index()
     {
         $kategoris = Kategori::with('tujuan')
-            ->orderByRaw("FIELD(tipe, 'dimakan', 'pakan', 'kompos')")
+            ->orderByRaw("FIELD(tipe, 'dimakan', 'olahan_dapur')")
             ->orderBy('urutan')
             ->orderBy('nama')
             ->get();
@@ -30,7 +30,7 @@ class KategoriController extends Controller
             ->all();
 
         $opsiTujuan = Kategori::aktif()
-            ->whereIn('tipe', ['pakan', 'kompos'])
+            ->where('tipe', 'olahan_dapur')
             ->orderBy('urutan')->orderBy('nama')
             ->get();
 
@@ -58,7 +58,7 @@ class KategoriController extends Controller
             'nama'                => ['required', 'string', 'max:100', 'unique:kategoris,nama', $this->aturanNamaUnik()],
             'tipe'                => ['required', Rule::in(Kategori::TIPE)],
             'icon'                => ['nullable', 'string', 'max:16'],
-            'tujuan_id'           => ['nullable', 'integer', Rule::exists('kategoris', 'id')->whereIn('tipe', ['pakan', 'kompos'])],
+            'tujuan_id'           => ['nullable', 'integer', Rule::exists('kategoris', 'id')->where('tipe', 'olahan_dapur')],
             'harga_per_kg'        => ['nullable', 'integer', 'min:0', 'max:99999999'],
             'peringatan_sensitif' => ['nullable', 'boolean'],
             'pesan_peringatan'    => ['nullable', 'string', 'max:500'],
@@ -67,18 +67,18 @@ class KategoriController extends Controller
             'nama.unique'      => 'Nama kategori sudah dipakai.',
             'tipe.required'    => 'Pilih tipe kategori.',
             'icon.max'         => 'Ikon terlalu panjang, cukup satu emoji.',
-            'tujuan_id.exists' => 'Tujuan pengalihan harus kategori pakan atau kompos.',
+            'tujuan_id.exists' => 'Tujuan pengalihan harus kategori olahan dapur.',
             'harga_per_kg.min' => 'Harga per kg minimal Rp 0.',
             'pesan_peringatan.max' => 'Pesan peringatan maksimal 500 karakter.',
         ]);
 
-        $isPengalihan = in_array($data['tipe'], ['pakan', 'kompos']);
+        $isPengalihan = $data['tipe'] === 'olahan_dapur';
         $hargaPerKg = $isPengalihan ? (int) ($request->harga_per_kg ?? 0) : 0;
 
         Kategori::create([
             'nama'                => trim($data['nama']),
             'tipe'                => $data['tipe'],
-            'icon'                => $data['tipe'] === 'dimakan' ? (trim((string) ($data['icon'] ?? '')) ?: null) : null,
+            'icon'                => trim((string) ($data['icon'] ?? '')) ?: null,
             'tujuan_id'           => $data['tipe'] === 'dimakan' ? ($data['tujuan_id'] ?? null) : null,
             'harga_per_kg'        => $hargaPerKg,
             'urutan'              => ((int) Kategori::max('urutan')) + 1,
@@ -98,21 +98,21 @@ class KategoriController extends Controller
             'nama'                => ['required', 'string', 'max:100', Rule::unique('kategoris', 'nama')->ignore($kategori->id), $this->aturanNamaUnik($kategori->id)],
             'urutan'              => ['nullable', 'integer', 'min:0', 'max:999'],
             'icon'                => ['nullable', 'string', 'max:16'],
-            'tujuan_id'           => ['nullable', 'integer', Rule::exists('kategoris', 'id')->whereIn('tipe', ['pakan', 'kompos'])],
+            'tujuan_id'           => ['nullable', 'integer', Rule::exists('kategoris', 'id')->where('tipe', 'olahan_dapur')],
             'harga_per_kg'        => ['nullable', 'integer', 'min:0', 'max:99999999'],
             'peringatan_sensitif' => ['nullable', 'boolean'],
             'pesan_peringatan'    => ['nullable', 'string', 'max:500'],
         ], [
             'nama.unique'          => 'Nama kategori sudah dipakai.',
             'icon.max'             => 'Ikon terlalu panjang, cukup satu emoji.',
-            'tujuan_id.exists'     => 'Tujuan pengalihan harus kategori pakan atau kompos.',
+            'tujuan_id.exists'     => 'Tujuan pengalihan harus kategori olahan dapur.',
             'harga_per_kg.min'     => 'Harga per kg minimal Rp 0.',
             'pesan_peringatan.max' => 'Pesan peringatan maksimal 500 karakter.',
         ]);
 
         $lama = $kategori->nama;
         $baru = trim($data['nama']);
-        $hargaPerKg = in_array($kategori->tipe, ['pakan', 'kompos'])
+        $hargaPerKg = $kategori->tipe === 'olahan_dapur'
             ? (int) ($request->harga_per_kg ?? $kategori->harga_per_kg ?? 0)
             : 0;
 
@@ -120,7 +120,7 @@ class KategoriController extends Controller
             $kategori->update([
                 'nama'                => $baru,
                 'urutan'              => $data['urutan'] ?? $kategori->urutan,
-                'icon'                => $kategori->tipe === 'dimakan' ? (trim((string) ($data['icon'] ?? '')) ?: null) : null,
+                'icon'                => trim((string) ($data['icon'] ?? '')) ?: null,
                 'tujuan_id'           => $kategori->tipe === 'dimakan' ? ($data['tujuan_id'] ?? null) : null,
                 'harga_per_kg'        => $hargaPerKg,
                 'peringatan_sensitif' => $request->boolean('peringatan_sensitif'),
@@ -168,8 +168,8 @@ class KategoriController extends Controller
     {
         $kategori = Kategori::findOrFail($id);
 
-        // Kategori tujuan (pakan/kompos) tidak boleh dinonaktifkan selama masih dipakai kategori makanan aktif
-        if ($kategori->aktif && in_array($kategori->tipe, ['pakan', 'kompos'])) {
+        // Kategori tujuan (olahan_dapur) tidak boleh dinonaktifkan selama masih dipakai kategori makanan aktif
+        if ($kategori->aktif && $kategori->tipe === 'olahan_dapur') {
             $dipakai = Kategori::aktif()->where('tujuan_id', $kategori->id)->pluck('nama');
             if ($dipakai->isNotEmpty()) {
                 return back()->with('error', "Kategori \"{$kategori->nama}\" masih menjadi tujuan pengalihan dari: "

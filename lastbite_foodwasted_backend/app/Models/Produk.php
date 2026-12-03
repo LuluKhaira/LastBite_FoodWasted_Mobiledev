@@ -8,11 +8,12 @@ use Illuminate\Support\Carbon;
 class Produk extends Model
 {
     /** Kategori tujuan default saat produk konsumsi manusia sudah lewat kadaluarsa. */
-    public const KATEGORI_EXPIRED = 'Pakan Ternak & Ikan';
+    public const KATEGORI_EXPIRED = 'Olahan Dapur';
 
-    public const TIPE_DIMAKAN = 'dimakan';
-    public const TIPE_PAKAN   = 'pakan';
-    public const TIPE_KOMPOS  = 'kompos';
+    public const TIPE_DIMAKAN       = 'dimakan';
+    public const TIPE_OLAHAN_DAPUR  = 'olahan_dapur';
+    public const TIPE_PAKAN         = 'pakan';
+    public const TIPE_KOMPOS        = 'kompos';
 
     public const SKEMA_DISKON  = 'diskon';
     public const SKEMA_SEDEKAH = 'sedekah';
@@ -140,7 +141,7 @@ class Produk extends Model
             'gambar'                     => $this->gambar,
             'harga'                      => (int) $hargaFinal,
             'harga_asli'                 => (int) $hargaFinal,
-            'satuan'                     => '/kg',
+            'satuan'                     => '/paket',
             'stok'                       => max(1, (int) floor($beratAktual)),
             'kuota'                      => max(1, (int) floor($beratAktual)),
             'berat_kg'                   => $beratAktual,
@@ -188,7 +189,7 @@ class Produk extends Model
             $katModel = Kategori::aktif()->where('nama', $kategoriTujuanNama)->first();
         }
 
-        $tipe = $tipeTujuan ?? $katModel?->tipe ?? self::TIPE_PAKAN;
+        $tipe = $tipeTujuan ?? $katModel?->tipe ?? self::TIPE_OLAHAN_DAPUR;
         $kategoriId = $katModel?->id;
 
         $this->update([
@@ -262,7 +263,9 @@ class Produk extends Model
             'tag'                       => $this->tag,
             'harga'                     => $this->harga,
             'harga_asli'                => $this->harga_asli,
-            'satuan'                    => $this->satuan,
+            'satuan'                    => in_array(strtolower((string) $this->satuan), ['/kg', 'kg', '/karung', 'karung', ''])
+                ? '/paket'
+                : $this->satuan,
             'stok'                      => $this->stok,
             'berat_kg'                  => $this->berat_kg,
             'rating'                    => $this->rating,

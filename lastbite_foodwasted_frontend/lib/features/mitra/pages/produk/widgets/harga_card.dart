@@ -169,7 +169,6 @@ class HargaCard extends StatelessWidget {
 
           if (_isSedekah)
             Container(
-              margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: const Color(0xFFECFDF5),
@@ -190,7 +189,7 @@ class HargaCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Produk ini disalurkan secara cuma-cuma (Rp 0) untuk yang membutuhkan. Nilai asli toko tetap dicatat sebagai kontribusi kebaikan tokomu.',
+                      'Produk ini disalurkan secara cuma-cuma (Rp 0) untuk yang membutuhkan.',
                       style: GoogleFonts.nunito(
                         fontSize: 11.5,
                         color: const Color(0xFF065F46),
@@ -201,9 +200,9 @@ class HargaCard extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-
-          Row(
+            )
+          else
+            Row(
             children: [
               Expanded(
                 child: Column(

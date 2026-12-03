@@ -362,8 +362,8 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
         : (it.gratis
             ? 'Gratis'
             : (_hematPct > 0 ? 'Hemat $_hematPct%' : 'Harga Terjangkau'));
-    final String stok = _ternak
-        ? 'Tersedia ${it.badge}'
+    final String stok = it.badge == 'Habis'
+        ? 'Stok habis'
         : 'Tersisa ${_num(it.badge)} paket lagi!';
 
     return Container(
@@ -936,7 +936,7 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
   Widget _notesCard() {
     final chips = _ternak
         ? const [
-            '+ Bawa karung sendiri',
+            '+ Bawa wadah sendiri',
             '+ Ambil lebih awal',
             '+ Butuh jumlah lebih',
           ]
@@ -983,7 +983,7 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
               decoration: InputDecoration(
                 border: InputBorder.none,
                 hintText: _ternak
-                    ? 'Contoh: Saya bawa karung sendiri...'
+                    ? 'Contoh: Saya bawa wadah/kantong sendiri...'
                     : 'Contoh: Tidak ada kacang tanah / bawa kantong belanja sendiri...',
                 hintStyle: LbText.body(13.5),
               ),

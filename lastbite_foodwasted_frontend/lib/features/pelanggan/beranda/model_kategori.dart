@@ -74,9 +74,9 @@ class KategoriInfo {
       if (k.nama.toLowerCase() == chip) return k;
     }
 
-    // 2. Cocokkan ke kategori bertipe 'dimakan' sesuai pengelompokan chip beranda
+    // 2. Cocokkan ke kategori bertipe 'dimakan' atau 'olahan_dapur' sesuai pengelompokan chip beranda
     final cocok = daftar.where((k) {
-      if (k.tipe != 'dimakan') return false;
+      if (k.tipe != 'dimakan' && k.tipe != 'olahan_dapur') return false;
       final n = k.nama.toLowerCase();
       if (chip == 'roti & kue') {
         return n.contains('roti') || n.contains('kue') || n.contains('pastry');

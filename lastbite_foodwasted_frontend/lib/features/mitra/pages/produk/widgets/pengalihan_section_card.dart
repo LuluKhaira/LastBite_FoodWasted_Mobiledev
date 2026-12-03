@@ -22,10 +22,7 @@ class PengalihanSectionCard extends StatelessWidget {
   });
 
   static const List<Map<String, dynamic>> _opsiDefault = [
-    {'kategori': 'Pakan Ternak & Ikan', 'tipe': 'pakan', 'harga_per_kg': 5000},
-    {'kategori': 'Bahan Kompos & Pupuk', 'tipe': 'kompos', 'harga_per_kg': 3000},
-    {'kategori': 'Ampas Kelapa & Kopi', 'tipe': 'kompos', 'harga_per_kg': 2500},
-    {'kategori': 'Limbah Organik', 'tipe': 'kompos', 'harga_per_kg': 2000},
+    {'kategori': 'Olahan Dapur', 'tipe': 'olahan_dapur', 'harga_per_kg': 5000},
   ];
 
   List<Map<String, dynamic>> get _listOpsi =>
@@ -45,7 +42,7 @@ class PengalihanSectionCard extends StatelessWidget {
                   Icon(Icons.autorenew_rounded, size: 18, color: WarnaLokal.primaryDark),
                   const SizedBox(width: 8),
                   Text(
-                    'PENGALIHAN PAKAN / KOMPOS',
+                    'PENGALIHAN OLAHAN DAPUR',
                     style: AppColors.heading(fontSize: 12, color: WarnaLokal.textSoft),
                   ),
                 ],
@@ -73,7 +70,7 @@ class PengalihanSectionCard extends StatelessWidget {
 
           // Pertanyaan persetujuan mitra
           Text(
-            'Apakah Anda bersedia mengalihkan sisa produk ke kategori Pakan/Kompos jika tidak terjual?',
+            'Apakah Anda bersedia mengalihkan sisa produk ke kategori Olahan Dapur jika tidak terjual?',
             style: AppColors.heading(fontSize: 13, height: 1.4),
           ),
           const SizedBox(height: 10),

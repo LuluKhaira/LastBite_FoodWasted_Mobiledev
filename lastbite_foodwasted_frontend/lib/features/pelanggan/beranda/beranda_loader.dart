@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'api_service.dart';
 import 'beranda_widgets.dart';
@@ -39,11 +39,6 @@ mixin BerandaLoader<T extends StatefulWidget> on State<T> {
     super.dispose();
   }
 
-  static String _kunciToko(BahanItem it) {
-    final p = it.penjual.trim();
-    return p.isEmpty ? 'Toko' : p;
-  }
-
   Future<List<BahanItem>> _ambil(String tipe, {required bool polos}) async {
     final data = await ApiService.getProduk(
       tipe: tipe,
@@ -65,49 +60,22 @@ mixin BerandaLoader<T extends StatefulWidget> on State<T> {
     try {
       final adaSaringan = query.trim().isNotEmpty;
 
-      // Daftar lengkap (untuk menghitung kategori utama toko) dan daftar
-      // hasil pencarian. Tanpa pencarian keduanya sama.
+      // Daftar lengkap dan hasil pencarian untuk tipe 'dimakan' & 'olahan_dapur'.
       final lengkap = await Future.wait([
         _ambil('dimakan', polos: true),
-        _ambil('ternak', polos: true),
+        _ambil('olahan_dapur', polos: true),
       ]);
       final hasil = adaSaringan
           ? await Future.wait([
               _ambil('dimakan', polos: false),
-              _ambil('ternak', polos: false),
+              _ambil('olahan_dapur', polos: false),
             ])
           : lengkap;
 
-      // Hitung jumlah produk per toko per jenis.
-      final nDimakan = <String, int>{};
-      final nTernak = <String, int>{};
-      for (final it in lengkap[0]) {
-        nDimakan[_kunciToko(it)] = (nDimakan[_kunciToko(it)] ?? 0) + 1;
-      }
-      for (final it in lengkap[1]) {
-        // Produk dimakan yang kedaluwarsa lalu dialihkan ke pakan/kompos
-        // tetap dihitung sebagai produk "dimakan" (jenis aslinya).
-        final m = it.sudahDialihkan ? nDimakan : nTernak;
-        m[_kunciToko(it)] = (m[_kunciToko(it)] ?? 0) + 1;
-      }
-
-      // DIAGNOSA: lihat di terminal flutter run
-      debugPrint('[Beranda] dimakan=$nDimakan | ternak=$nTernak '
-          '| beranda=${isTernak ? "ternak" : "dimakan"}');
-      debugPrint('[Beranda] produk ternak dari API: '
-          '${lengkap[1].map((e) => "${e.nama} (penjual: ${e.penjual})").toList()}');
-
-      bool tokoUtamaTernak(String kunci) =>
-          (nTernak[kunci] ?? 0) > (nDimakan[kunci] ?? 0);
-
-      // Jenis sendiri dulu, lalu jenis lain; hanya toko yang kategori
-      // utamanya cocok dengan beranda ini.
-      final urut = isTernak
-          ? [...hasil[1], ...hasil[0]]
+      // Pada beranda utama (!isTernak), tampilkan produk 'dimakan' dan 'olahan_dapur'.
+      final List<BahanItem> tampil = isTernak
+          ? hasil[1]
           : [...hasil[0], ...hasil[1]];
-      final tampil = urut
-          .where((it) => tokoUtamaTernak(_kunciToko(it)) == isTernak)
-          .toList();
 
       if (!mounted || id != _reqId) return;
       setState(() {

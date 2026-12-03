@@ -21,11 +21,9 @@ class ProdukController extends Controller
                 ->orWhere('kadaluarsa', '>', now('Asia/Jakarta'));
         });
 
-        // PERBAIKAN: aplikasi mengirim tipe=ternak, sedangkan di database
-        // produk ternak disimpan sebagai 'pakan' atau 'kompos'.
         if ($r->filled('tipe')) {
-            if ($r->tipe === 'ternak') {
-                $q->whereIn('tipe', [Produk::TIPE_PAKAN, Produk::TIPE_KOMPOS]);
+            if ($r->tipe === 'ternak' || $r->tipe === 'olahan_dapur' || $r->tipe === 'olahan dapur') {
+                $q->whereIn('tipe', [Produk::TIPE_OLAHAN_DAPUR, Produk::TIPE_PAKAN, Produk::TIPE_KOMPOS]);
             } else {
                 $q->where('tipe', $r->tipe);
             }
@@ -106,7 +104,7 @@ class ProdukController extends Controller
         $request->validate([
             'id'                         => 'required|numeric',
             'target_kategori_pengalihan' => 'required|string',
-            'tipe_tujuan'                => 'nullable|in:pakan,kompos',
+            'tipe_tujuan'                => 'nullable|in:olahan_dapur,pakan,kompos',
         ]);
 
         $produk = Produk::find($request->id);
@@ -132,12 +130,15 @@ class ProdukController extends Controller
     // --- TAMBAH PRODUK ---
     public function tambah(Request $request)
     {
+        $skemaHarga = $request->skema_harga ?? (((int) $request->harga === 0) ? 'sedekah' : 'diskon');
+        $isSedekah = ($skemaHarga === 'sedekah') || ((int) $request->harga === 0);
+
         $request->validate([
             'phone' => 'required',
             'nama' => 'required|string',
             'kategori' => 'required|string',
-            'harga'      => 'required|numeric|min:0|lte:harga_asli',
-            'harga_asli' => 'required|numeric|min:0',
+            'harga'      => $isSedekah ? 'nullable|numeric|in:0' : 'required|numeric|min:1|lte:harga_asli',
+            'harga_asli' => $isSedekah ? 'nullable|numeric|min:0' : 'required|numeric|min:1',
             'stok' => 'required|numeric',
             'kadaluarsa' => 'nullable|date',
             'target_kategori_pengalihan' => 'nullable|string',
@@ -178,12 +179,10 @@ class ProdukController extends Controller
             }
         }
 
-        $skemaHarga = $request->skema_harga ?? (((int)$request->harga === 0) ? 'sedekah' : 'diskon');
-        $isSedekah = ($skemaHarga === 'sedekah') || ((int)$request->harga === 0);
         $hargaFinal = $isSedekah ? 0 : (int)$request->harga;
-        $hargaAsliVal = (int)$request->harga_asli;
+        $hargaAsliVal = $isSedekah ? (int)($request->harga_asli ?? 0) : (int)$request->harga_asli;
 
-        if ($hargaFinal > $hargaAsliVal) {
+        if (!$isSedekah && $hargaFinal > $hargaAsliVal) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'harga' => ['Harga jual tidak boleh lebih mahal dari harga asli.'],
             ]);
@@ -219,7 +218,8 @@ class ProdukController extends Controller
             'skema_harga'                => $skemaHarga,
             'gambar'                     => $gambarPath,
             'harga'                      => $hargaFinal,
-            'harga_asli'                 => $request->harga_asli,
+            'harga_asli'                 => $hargaAsliVal,
+            'satuan'                     => '/paket',
             'stok'                       => $request->stok,
             'kuota'                      => $request->kuota ?? $request->stok,
             'waktu_mulai'                => $request->waktu_mulai ?? '00:00',
@@ -239,8 +239,8 @@ class ProdukController extends Controller
         $request->validate([
             'id'                         => 'required|numeric',
             'nama'                       => 'required|string',
-            'harga'                      => 'required|numeric|min:0|lte:harga_asli',
-            'harga_asli'                 => 'required|numeric|min:0',
+            'harga'                      => 'required|numeric|min:0',
+            'harga_asli'                 => 'nullable|numeric|min:0',
             'stok'                       => 'required|numeric',
             'kadaluarsa'                 => 'nullable|date',
             'bersedia_dialihkan'         => 'nullable|boolean',
@@ -254,10 +254,11 @@ class ProdukController extends Controller
         }
 
         $hargaVal = (int) $request->harga;
-        $hargaAsliVal = (int) $request->harga_asli;
+        $hargaAsliVal = (int) ($request->harga_asli ?? 0);
         $isSedekah = ($produk->skema_harga === 'sedekah') || ($hargaVal === 0);
-
-        if ($hargaVal > $hargaAsliVal) {
+        if ($isSedekah) {
+            $hargaVal = 0;
+        } elseif ($hargaAsliVal > 0 && $hargaVal > $hargaAsliVal) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'harga' => ['Harga jual tidak boleh lebih mahal dari harga asli.'],
             ]);
@@ -307,7 +308,7 @@ class ProdukController extends Controller
             if ($targetInput) {
                 $targetModel = Kategori::aktif()
                     ->where('nama', $targetInput)
-                    ->whereIn('tipe', ['pakan', 'kompos'])
+                    ->whereIn('tipe', ['olahan_dapur', 'pakan', 'kompos'])
                     ->first();
                 $targetKategoriId = $targetModel?->id ?? $produk->target_kategori_id;
                 $targetKategoriNama = $targetModel?->nama ?? $targetInput;
@@ -320,8 +321,9 @@ class ProdukController extends Controller
             'tipe'                       => $tipe,
             'nama'                       => $request->nama,
             'deskripsi'                  => $request->deskripsi ?? $produk->deskripsi,
-            'harga_asli'                 => $request->harga_asli,
-            'harga'                      => $request->harga,
+            'harga_asli'                 => $hargaAsliVal,
+            'harga'                      => $hargaVal,
+            'satuan'                     => '/paket',
             'stok'                       => $request->stok,
             'kadaluarsa'                 => $request->kadaluarsa ?? $produk->kadaluarsa,
             'bersedia_dialihkan'         => $bersedia,

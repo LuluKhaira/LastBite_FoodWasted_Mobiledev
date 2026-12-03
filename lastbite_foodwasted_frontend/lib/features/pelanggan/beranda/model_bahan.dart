@@ -15,15 +15,15 @@ class BahanItem {
   final String jarak;
   final String kategori;
   final String gambar;
-  final String badge; // contoh: "20 kg" / "3 tersisa"
+  final String badge; // contoh: "3 tersisa" / "Habis"
   final String rating;
   final String tag;
   final IconData tagIcon;
   final String harga;
-  final String satuan; // "Gratis" / "/paket" / "/karung"
+  final String satuan; // "Gratis" / "/paket"
   final String? hargaAsli; // harga coret (opsional)
   final String alamat;
-  final String tipe; // 'dimakan' / 'ternak' (kategori utama produk)
+  final String tipe; // 'dimakan' / 'olahan_dapur' (kategori utama produk)
   final String skemaHarga; // 'diskon' / 'sedekah'
   final bool sudahDialihkan; // produk dimakan yang kedaluwarsa -> dialihkan
 
@@ -63,10 +63,17 @@ class BahanItem {
     final harga = (j['harga'] as num?)?.toInt() ?? 0;
     final asli = (j['harga_asli'] as num?)?.toInt();
     final stok = (j['stok'] as num?)?.toInt() ?? 0;
-    final berat = (j['berat_kg'] as num?)?.toDouble() ?? 0;
     final jarak = (j['jarak_km'] as num?)?.toDouble();
     final penjual = (j['penjual'] ?? '').toString();
     final inisial = (j['inisial'] ?? '').toString();
+    final rawSatuan = (j['satuan'] ?? '/paket').toString().trim();
+    final satuanBersih = (rawSatuan.isEmpty ||
+            rawSatuan.toLowerCase() == '/kg' ||
+            rawSatuan.toLowerCase() == 'kg' ||
+            rawSatuan.toLowerCase() == '/karung' ||
+            rawSatuan.toLowerCase() == 'karung')
+        ? '/paket'
+        : rawSatuan;
 
     return BahanItem(
       id: (j['id'] as num?)?.toInt(),
@@ -82,14 +89,12 @@ class BahanItem {
       jarak: jarak == null ? '-' : '${fmt(jarak)} km',
       kategori: (j['kategori'] ?? '').toString(),
       gambar: ApiConfig.resolveImageUrl(j['gambar'] ?? j['image_url']),
-      badge: stok <= 0
-          ? 'Habis'
-          : (tipe == 'ternak' ? '${fmt(berat)} kg' : '$stok tersisa'),
+      badge: stok <= 0 ? 'Habis' : '$stok tersisa',
       rating: ((j['rating'] as num?)?.toDouble() ?? 0).toStringAsFixed(1),
       tag: (j['tag'] ?? j['kategori'] ?? '').toString(),
       tagIcon: tipe == 'ternak' ? Icons.eco_rounded : Icons.local_offer_outlined,
       harga: lbRp(harga),
-      satuan: harga == 0 ? 'Gratis' : (j['satuan'] ?? '/paket').toString(),
+      satuan: harga == 0 ? 'Gratis' : satuanBersih,
       hargaAsli: (asli != null && asli > harga) ? lbRp(asli) : null,
       alamat: (j['alamat'] ?? 'Batam Center, Kepulauan Riau').toString(),
     );
