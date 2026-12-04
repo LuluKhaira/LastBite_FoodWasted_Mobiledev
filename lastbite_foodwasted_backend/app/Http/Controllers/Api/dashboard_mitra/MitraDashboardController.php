@@ -31,9 +31,17 @@ class MitraDashboardController extends Controller
         // Status toko buka/tutup
         $buka = Schema::hasColumn($mitra->getTable(), 'status_buka') ? (bool) $mitra->status_buka : true;
 
-        $jamLengkap = Schema::hasTable('jam_operasional')
-            && Schema::hasColumn('jam_operasional', 'id_mitra')
-            && DB::table('jam_operasional')->where('id_mitra', $idMitra)->exists();
+        $jamRaw = Schema::hasColumn($mitra->getTable(), 'jam_operasional')
+            ? $mitra->jam_operasional
+            : null;
+        if (is_string($jamRaw)) {
+            $jamDecoded = json_decode($jamRaw, true);
+        } elseif (is_array($jamRaw)) {
+            $jamDecoded = $jamRaw;
+        } else {
+            $jamDecoded = [];
+        }
+        $jamLengkap = is_array($jamDecoded) && count($jamDecoded) > 0;
 
         $dasar = DB::table('pesanans')->where('id_mitra', $idMitra);
 

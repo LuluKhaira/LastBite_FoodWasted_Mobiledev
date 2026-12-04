@@ -54,6 +54,7 @@ class _MitraProdukScreenState extends State<MitraProdukScreen> {
   String _kategori = 'Semua Paket';
   String _query = '';
   final _searchFocus = FocusNode();
+  final _searchCtrl = TextEditingController();
 
   bool _isLoading = true;
   bool _isTokoBuka = true;
@@ -78,6 +79,7 @@ class _MitraProdukScreenState extends State<MitraProdukScreen> {
   @override
   void dispose() {
     _searchFocus.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -275,6 +277,47 @@ class _MitraProdukScreenState extends State<MitraProdukScreen> {
             ),
           ),
           const SizedBox(height: 14),
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: TextField(
+              controller: _searchCtrl,
+              focusNode: _searchFocus,
+              onChanged: (val) => setState(() => _query = val),
+              style: AppColors.body(fontSize: 13.5, color: AppColors.textDark),
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                icon: const Icon(Icons.search, color: AppColors.textSoft),
+                hintText: 'Cari produk surplusmu...',
+                hintStyle: AppColors.body(
+                  color: AppColors.textSoft,
+                  fontSize: 13.5,
+                ),
+                suffixIcon: _query.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close,
+                            size: 18, color: AppColors.textSoft),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                      )
+                    : null,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             padding: const EdgeInsets.all(4),

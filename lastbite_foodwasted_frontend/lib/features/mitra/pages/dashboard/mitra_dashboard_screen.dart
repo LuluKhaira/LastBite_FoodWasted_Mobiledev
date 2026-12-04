@@ -7,6 +7,7 @@ import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/produk/mitra_
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/produk/draf_produk_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/widgets/shimmer_loading/app_shimmer_loading.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/mitra_profil_screen.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/jam_buka_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/pesanan/mitra_pesanan_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/pesanan/widgets/scan_pesanan_bottomsheet.dart';
 
@@ -200,39 +201,6 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
           ),
           const SizedBox(height: 18),
 
-          // Search Bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: TextField(
-              onTap: () => _navigateTo(MitraProdukScreen(
-                phoneNumber: widget.phoneNumber,
-                namaToko: _namaToko,
-              )),
-              readOnly: true,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                icon: const Icon(Icons.search, color: AppColors.textSoft),
-                hintText: 'Cari produk surplusmu...',
-                hintStyle: AppColors.body(
-                  color: AppColors.textSoft,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-
           // KARTU PESANAN HARI INI
           Container(
             width: double.infinity,
@@ -356,26 +324,13 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
           ],
 
           // Grid Menu Cepat
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Menu Cepat',
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textDark,
-                ),
-              ),
-              Text(
-                'Lihat semua',
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          Text(
+            'Menu Cepat',
+            style: GoogleFonts.poppins(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textDark,
+            ),
           ),
           const SizedBox(height: 12),
           GridView.count(
@@ -390,11 +345,6 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
                 icon: Icons.qr_code_scanner,
                 title: 'Scan QR',
                 onTap: _showScanBottomsheet,
-              ),
-              _menuKategori(
-                icon: Icons.history,
-                title: 'Riwayat',
-                onTap: () => _showSnackBar('Fitur segera hadir'),
               ),
               _menuKategori(
                 icon: Icons.drafts_outlined,
@@ -412,14 +362,6 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
                   );
                   _muatDashboard();
                 },
-              ),
-              _menuKategori(
-                icon: Icons.inventory_2,
-                title: 'Stok',
-                onTap: () => _navigateTo(MitraProdukScreen(
-                  phoneNumber: widget.phoneNumber,
-                  namaToko: _namaToko,
-                )),
               ),
             ],
           ),
@@ -581,7 +523,18 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
           Padding(
             padding: const EdgeInsets.only(left: 44),
             child: ElevatedButton.icon(
-              onPressed: () {},
+              onPressed: () async {
+                final tersimpan = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        JamBukaScreen(phoneNumber: widget.phoneNumber),
+                  ),
+                );
+                if (tersimpan == true && mounted) {
+                  await _muatDashboard();
+                }
+              },
               icon: const Icon(Icons.arrow_forward_rounded, size: 16),
               label: Text(
                 'Isi Sekarang',

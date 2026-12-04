@@ -5,8 +5,6 @@ import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 import 'models/produk_model.dart';
 
 class _UI {
-  static Color get primary => AppColors.primary;
-  static Color get orange => AppColors.orange;
   static Color get primaryText =>
       HSLColor.fromColor(AppColors.primary).withLightness(0.28).toColor();
   static Color get orangeText =>
