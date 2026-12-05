@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../beranda/api_service.dart';
 import '../beranda/beranda_widgets.dart';
@@ -79,7 +79,7 @@ class _FavoritScreenState extends State<FavoritScreen> {
 
   void _buka(TokoFavorit t) {
     _snack('Pilih paket ${t.nama} di Beranda untuk memesan');
-    LbNav.go(context, from: 2, to: 0);
+    LbNav.go(context, from: 3, to: 0);
   }
 
   void _ingatkan(TokoFavorit t) {
@@ -100,8 +100,8 @@ class _FavoritScreenState extends State<FavoritScreen> {
     return Scaffold(
       backgroundColor: LbColors.offWhite,
       bottomNavigationBar: LbBottomNav(
-        currentIndex: 2,
-        onTap: (i) => LbNav.go(context, from: 2, to: i),
+        currentIndex: 3,
+        onTap: (i) => LbNav.go(context, from: 3, to: i),
       ),
       body: SafeArea(
         bottom: false,

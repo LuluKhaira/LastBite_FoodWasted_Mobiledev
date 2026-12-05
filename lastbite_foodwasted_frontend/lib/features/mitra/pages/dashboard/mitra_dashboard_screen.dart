@@ -8,6 +8,7 @@ import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/produk/draf_p
 import 'package:lastbite_foodwasted_mobiledev/core/widgets/shimmer_loading/app_shimmer_loading.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/mitra_profil_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/jam_buka_screen.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/atur_lokasi_toko_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/pesanan/mitra_pesanan_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/pesanan/widgets/scan_pesanan_bottomsheet.dart';
 
@@ -25,8 +26,12 @@ class MitraDashboardScreen extends StatefulWidget {
 
 class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
   bool _showWarningBanner = false;
+  bool _showLokasiBanner = false;
   bool _isLoading = true;
   String _namaToko = 'Mitra Dashboard';
+  String _alamatToko = '';
+  double? _tokoLat;
+  double? _tokoLng;
   int _pesananAktif = 0;
   int _pesananHariIni = 0;
   int _drafCount = 0;
@@ -62,7 +67,11 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
     setState(() {
       _isLoading = false;
       _namaToko = (toko['nama'] ?? 'Mitra Dashboard').toString();
+      _alamatToko = (toko['alamat'] ?? '').toString();
+      _tokoLat = (toko['latitude'] as num?)?.toDouble();
+      _tokoLng = (toko['longitude'] as num?)?.toDouble();
       _showWarningBanner = data['jam_operasional_lengkap'] != true;
+      _showLokasiBanner = data['lokasi_lengkap'] != true;
       _pesananAktif = int.tryParse('${data['pesanan_aktif']}') ?? 0;
       _pesananHariIni =
           int.tryParse('${data['ringkasan']?['pesanan_hari_ini']}') ?? 0;
@@ -180,24 +189,27 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
             ),
           ),
           const SizedBox(height: 2),
-          Row(
-            children: [
-              const Icon(Icons.location_on,
-                  color: AppColors.textDark, size: 18),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  _namaToko,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppColors.heading(
-                    fontSize: 16,
-                    color: AppColors.textDark,
+          GestureDetector(
+            onTap: _bukaAturLokasi,
+            child: Row(
+              children: [
+                const Icon(Icons.location_on,
+                    color: AppColors.textDark, size: 18),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    _namaToko,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppColors.heading(
+                      fontSize: 16,
+                      color: AppColors.textDark,
+                    ),
                   ),
                 ),
-              ),
-              const Icon(Icons.keyboard_arrow_down,
-                  color: AppColors.textDark, size: 20),
-            ],
+                const Icon(Icons.keyboard_arrow_down,
+                    color: AppColors.textDark, size: 20),
+              ],
+            ),
           ),
           const SizedBox(height: 18),
 
@@ -320,6 +332,10 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
         children: [
           if (_showWarningBanner) ...[
             _buildWarningBanner(),
+            const SizedBox(height: 16),
+          ],
+          if (_showLokasiBanner) ...[
+            _buildLokasiBanner(),
             const SizedBox(height: 16),
           ],
 
@@ -453,6 +469,119 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
                 size: 16, color: AppColors.textSoft),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _bukaAturLokasi() async {
+    final tersimpan = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AturLokasiTokoScreen(
+          phoneNumber: widget.phoneNumber,
+          initialLat: _tokoLat,
+          initialLng: _tokoLng,
+          initialAlamat: _alamatToko,
+        ),
+      ),
+    );
+    if (tersimpan == true && mounted) {
+      await _muatDashboard();
+    }
+  }
+
+  Widget _buildLokasiBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.orange.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppColors.orange.withValues(alpha: 0.38),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.orange.withValues(alpha: 0.25),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.location_on_outlined,
+                  color: AppColors.textDark,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Atur Lokasi Toko Dulu, Yuk',
+                      style: GoogleFonts.poppins(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Tandai pin lokasi tokomu di peta supaya pembeli sekitar bisa menemukan dan berjalan kaki ke tokomu.',
+                      style: GoogleFonts.nunito(
+                        fontSize: 12,
+                        color: AppColors.textSoft,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: () => setState(() => _showLokasiBanner = false),
+                child: const Icon(
+                  Icons.close,
+                  color: AppColors.textSoft,
+                  size: 18,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.only(left: 44),
+            child: ElevatedButton.icon(
+              onPressed: _bukaAturLokasi,
+              icon: const Icon(Icons.pin_drop_outlined, size: 16),
+              label: Text(
+                'Atur Lokasi',
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.orange,
+                foregroundColor: AppColors.textDark,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

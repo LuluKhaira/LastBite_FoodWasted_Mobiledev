@@ -27,7 +27,14 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Aplikasi LastBite membutuhkan akses lokasi Anda untuk menentukan titik penjemputan makanan mitra secara akurat.</string>
+	<string>LastBite membutuhkan akses lokasi untuk menampilkan makanan surplus terdekat dan menentukan titik penjemputan toko.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>geo</string>
+		<string>comgooglemaps</string>
+		<string>maps</string>
+		<string>https</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

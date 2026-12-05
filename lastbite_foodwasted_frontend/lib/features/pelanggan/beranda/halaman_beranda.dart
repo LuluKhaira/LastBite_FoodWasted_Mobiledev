@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'beranda_widgets.dart';
 import 'beranda_loader.dart';
 import 'detail_paket.dart';
@@ -28,6 +28,7 @@ class _BerandaScreenState extends State<BerandaScreen>
       onRetry: muatData,
       sectionTitle: 'Toko dengan Paket Kejutan',
       items: items,
+      onLihatPeta: () => LbNav.go(context, from: 0, to: 1),
       onNavTap: (i) => LbNav.go(context, from: 0, to: i),
       onTokoTap: (toko) => Navigator.push(
         context,

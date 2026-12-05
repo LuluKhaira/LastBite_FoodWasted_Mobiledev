@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../beranda/api_service.dart';
 import '../beranda/beranda_widgets.dart';
 import 'halaman_bantuan.dart';
@@ -263,8 +263,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
     return Scaffold(
       backgroundColor: LbColors.offWhite,
       bottomNavigationBar: LbBottomNav(
-        currentIndex: 3,
-        onTap: (i) => LbNav.go(context, from: 3, to: i),
+        currentIndex: 4,
+        onTap: (i) => LbNav.go(context, from: 4, to: i),
       ),
       body: SafeArea(
         bottom: false,

@@ -10,6 +10,7 @@ import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/pesanan/widge
 import 'package:lastbite_foodwasted_mobiledev/features/welcome_screen.dart';
 
 import 'jam_buka_screen.dart';
+import 'atur_lokasi_toko_screen.dart';
 import 'rekening_screen.dart';
 import 'ulasan_screen.dart';
 import 'edit_profil_toko_screen.dart';
@@ -45,6 +46,9 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
   String _ulasan = '180+ Ulasan';
   int _paketTerselamatkan = 142;
   int _pesananAktif = 0;
+  bool _lokasiLengkap = false;
+  double? _tokoLat;
+  double? _tokoLng;
 
   @override
   void initState() {
@@ -64,7 +68,13 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
         if (toko['nama'] != null && toko['nama'].toString().isNotEmpty) {
           _namaToko = toko['nama'].toString();
         }
+        if (toko['alamat'] != null && toko['alamat'].toString().trim().isNotEmpty) {
+          _alamat = toko['alamat'].toString().trim();
+        }
         _isTokoBuka = toko['buka'] == true;
+        _lokasiLengkap = data['lokasi_lengkap'] == true;
+        _tokoLat = (toko['latitude'] as num?)?.toDouble();
+        _tokoLng = (toko['longitude'] as num?)?.toDouble();
       });
     }
 
@@ -593,6 +603,28 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
           ),
           _buildDivider(),
           _buildMenuItem(
+            icon: Icons.location_on_outlined,
+            title: 'Atur Lokasi Toko',
+            badge: _lokasiLengkap ? null : 'Belum diatur',
+            onTap: () async {
+              final ok = await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AturLokasiTokoScreen(
+                    phoneNumber: widget.phoneNumber,
+                    initialLat: _tokoLat,
+                    initialLng: _tokoLng,
+                    initialAlamat: _alamat,
+                  ),
+                ),
+              );
+              if (ok == true && mounted) {
+                _muatProfil();
+              }
+            },
+          ),
+          _buildDivider(),
+          _buildMenuItem(
             icon: Icons.lock_outline,
             title: 'PIN & Kata Sandi',
             onTap: () => _buka(const PinSandiScreen()),
@@ -624,6 +656,7 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
     required IconData icon,
     required String title,
     required VoidCallback onTap,
+    String? badge,
   }) {
     return InkWell(
       onTap: onTap,
@@ -639,6 +672,25 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
                 style: AppColors.body(fontSize: 14, fontWeight: FontWeight.w600),
               ),
             ),
+            if (badge != null) ...[
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.orange.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  badge,
+                  style: AppColors.body(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textDark,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
             Icon(Icons.chevron_right, color: _UI.textSoft, size: 20),
           ],
         ),

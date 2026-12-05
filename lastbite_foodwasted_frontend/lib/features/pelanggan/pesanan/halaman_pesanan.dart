@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../beranda/api_service.dart';
@@ -98,9 +98,9 @@ class _PesananScreenState extends State<PesananScreen> {
       backgroundColor: LbColors.offWhite,
       bottomNavigationBar: widget.denganNavbar
           ? LbBottomNav(
-              currentIndex: 1,
+              currentIndex: 2,
               onTap: (i) {
-                if (i != 1) LbNav.go(context, from: 1, to: i);
+                if (i != 2) LbNav.go(context, from: 2, to: i);
               },
             )
           : null,

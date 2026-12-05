@@ -43,6 +43,14 @@ class MitraDashboardController extends Controller
         }
         $jamLengkap = is_array($jamDecoded) && count($jamDecoded) > 0;
 
+        $lat = Schema::hasColumn($mitra->getTable(), 'latitude') && $mitra->latitude !== null
+            ? (float) $mitra->latitude
+            : null;
+        $lng = Schema::hasColumn($mitra->getTable(), 'longitude') && $mitra->longitude !== null
+            ? (float) $mitra->longitude
+            : null;
+        $lokasiLengkap = $lat !== null && $lng !== null && $lat != 0.0 && $lng != 0.0;
+
         $dasar = DB::table('pesanans')->where('id_mitra', $idMitra);
 
         // Aktif = belum selesai/dibatalkan (sesuaikan nama status dengan yang dipakai aplikasi)
@@ -89,11 +97,14 @@ class MitraDashboardController extends Controller
             'success' => true,
             'data' => [
                 'toko' => [
-                    'nama'   => $mitra->nama_usaha ?? 'Toko Mitra',
-                    'alamat' => $mitra->alamat ?? '',
-                    'buka'   => $buka,
+                    'nama'      => $mitra->nama_usaha ?? 'Toko Mitra',
+                    'alamat'    => $mitra->alamat ?? '',
+                    'buka'      => $buka,
+                    'latitude'  => $lat,
+                    'longitude' => $lng,
                 ],
                 'jam_operasional_lengkap' => $jamLengkap,
+                'lokasi_lengkap'          => $lokasiLengkap,
                 'pesanan_aktif' => $pesananAktif,
                 'ringkasan' => [
                     'pesanan_hari_ini'    => $pesananHariIni,
@@ -135,6 +146,59 @@ class MitraDashboardController extends Controller
         Mitra::where('id_mitra', $mitra->id_mitra)->update(['status_buka' => $request->boolean('buka')]);
 
         return response()->json(['success' => true, 'buka' => $request->boolean('buka')], 200);
+    }
+
+    public function updateLokasi(Request $request)
+    {
+        $rawPhone = $request->phone ?? $request->phoneNumber;
+        $request->merge(['phone' => $rawPhone]);
+
+        $request->validate([
+            'phone'     => 'required|string',
+            'latitude'  => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'alamat'    => 'required|string|max:500',
+        ], [
+            'latitude.required'  => 'Koordinat latitude wajib ditentukan.',
+            'longitude.required' => 'Koordinat longitude wajib ditentukan.',
+            'alamat.required'    => 'Alamat toko wajib diisi.',
+        ]);
+
+        $mitra = $this->mitraDariRequest($request);
+        if (! $mitra) {
+            return response()->json(['success' => false, 'message' => 'Data mitra tidak ditemukan.'], 404);
+        }
+
+        $lat = round((float) $request->latitude, 7);
+        $lng = round((float) $request->longitude, 7);
+        if ($lat == 0.0 && $lng == 0.0) {
+            return response()->json(['success' => false, 'message' => 'Titik koordinat lokasi tidak valid.'], 422);
+        }
+
+        $update = [
+            'alamat'     => trim($request->alamat),
+            'latitude'   => $lat,
+            'longitude'  => $lng,
+            'updated_at' => now(),
+        ];
+
+        if (Schema::hasColumn($mitra->getTable(), 'lokasi_diperbarui_pada')) {
+            $update['lokasi_diperbarui_pada'] = now();
+        }
+
+        DB::table($mitra->getTable())
+            ->where('id_mitra', $mitra->id_mitra)
+            ->update($update);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Lokasi toko berhasil disimpan.',
+            'data'    => [
+                'latitude'  => $lat,
+                'longitude' => $lng,
+                'alamat'    => trim($request->alamat),
+            ],
+        ], 200);
     }
 
     private function mitraDariRequest(Request $request): ?Mitra

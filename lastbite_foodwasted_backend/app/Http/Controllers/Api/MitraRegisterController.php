@@ -186,6 +186,8 @@ class MitraRegisterController extends Controller
             'phone' => 'required|string',
             'nama_usaha' => 'required|string',
             'alamat' => 'required|string',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
         $cleanPhone = $this->formatToLocal($request->phone);
@@ -198,10 +200,23 @@ class MitraRegisterController extends Controller
             ], 404);
         }
 
-        $mitra->forceFill([
+        $updateData = [
             'nama_usaha' => $request->nama_usaha,
             'alamat' => $request->alamat,
-        ])->save();
+        ];
+        if ($request->filled('latitude') && $request->filled('longitude')) {
+            if (Schema::hasColumn($mitra->getTable(), 'latitude')) {
+                $updateData['latitude'] = (float) $request->latitude;
+            }
+            if (Schema::hasColumn($mitra->getTable(), 'longitude')) {
+                $updateData['longitude'] = (float) $request->longitude;
+            }
+            if (Schema::hasColumn($mitra->getTable(), 'lokasi_diperbarui_pada')) {
+                $updateData['lokasi_diperbarui_pada'] = now();
+            }
+        }
+
+        $mitra->forceFill($updateData)->save();
 
         return response()->json([
             'success' => true,

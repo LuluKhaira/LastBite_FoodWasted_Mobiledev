@@ -1,11 +1,12 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'halaman_beranda.dart';
+import '../peta/halaman_peta.dart';
 import '../pesanan/halaman_pesanan.dart';
 import '../favorit/halaman_favorit.dart';
 import '../profil/halaman_profil.dart';
 
 /// Navigasi antar tab bottom nav.
-/// 0 = Beranda, 1 = Pesanan, 2 = Favorit, 3 = Profil
+/// 0 = Beranda, 1 = Peta, 2 = Pesanan, 3 = Favorit, 4 = Profil
 class LbNav {
   LbNav._();
 
@@ -22,8 +23,9 @@ class LbNav {
         transitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (ctx, __, ___) {
           if (to == 0) return const BerandaScreen();
-          if (to == 1) return const PesananScreen();
-          if (to == 2) return const FavoritScreen();
+          if (to == 1) return const HalamanPeta();
+          if (to == 2) return const PesananScreen();
+          if (to == 3) return const FavoritScreen();
           return ProfilScreen(
             // setelah logout: buang semua halaman, kembali ke halaman awal
             // aplikasi (route '/' = home di MaterialApp)

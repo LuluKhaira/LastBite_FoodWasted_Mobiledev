@@ -219,6 +219,22 @@ class ApiService {
     return List<Map<String, dynamic>>.from(d['data']);
   }
 
+  /// Daftar toko dengan lokasi valid dan produk surplus aktif untuk halaman Peta.
+  static Future<List<Map<String, dynamic>>> getPetaToko({
+    required double lat,
+    required double lng,
+    int? radiusMeter,
+  }) async {
+    final params = <String, String>{
+      'lat': lat.toStringAsFixed(6),
+      'lng': lng.toStringAsFixed(6),
+      if (radiusMeter != null && radiusMeter > 0) 'radius_m': '$radiusMeter',
+    };
+    final uri = Uri.parse('$baseUrl/peta/toko').replace(queryParameters: params);
+    final d = _handle(await _kirim(http.get(uri, headers: await _headers())));
+    return List<Map<String, dynamic>>.from(d['data'] ?? []);
+  }
+
   // ---------- KATEGORI ----------
   static Future<List<Map<String, dynamic>>> getKategori() async {
     final d = _handle(await _kirim(

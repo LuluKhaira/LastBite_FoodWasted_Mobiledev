@@ -131,6 +131,48 @@ class ApiService {
     }
   }
 
+  static Future<Map<String, dynamic>> updateLokasiToko({
+    required String phoneNumber,
+    required double latitude,
+    required double longitude,
+    required String alamat,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/mitra/lokasi'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'phone': phoneNumber,
+          'latitude': latitude,
+          'longitude': longitude,
+          'alamat': alamat,
+        }),
+      );
+
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map && decoded['success'] == true) {
+        return {
+          'ok': true,
+          'message': decoded['message'] ?? 'Lokasi toko berhasil disimpan.',
+          'data': decoded['data'],
+        };
+      }
+      return {
+        'ok': false,
+        'message': (decoded is Map ? decoded['message'] : null) ?? _pesanError(response),
+      };
+    } catch (e) {
+      debugPrint('Error updateLokasiToko: $e');
+      return {
+        'ok': false,
+        'message': 'Gagal terhubung ke server saat menyimpan lokasi.',
+      };
+    }
+  }
+
   static Future<http.MultipartFile> _filePart(String field, String path) async {
     final xfile = XFile(path);
     final bytes = await xfile.readAsBytes();

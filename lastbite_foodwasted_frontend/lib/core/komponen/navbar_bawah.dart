@@ -14,6 +14,7 @@ class LbBottomNav extends StatelessWidget {
 
   static const _items = [
     (Icons.home_outlined, Icons.home_rounded, 'Beranda'),
+    (Icons.map_outlined, Icons.map_rounded, 'Peta'),
     (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Pesanan'),
     (Icons.favorite_border_rounded, Icons.favorite_rounded, 'Favorit'),
     (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
@@ -68,8 +69,10 @@ class LbBottomNav extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           item.$3,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: LbText.body(
-                            11,
+                            10.5,
                             weight: active ? FontWeight.w800 : FontWeight.w600,
                             color: active ? LbColors.forest : LbColors.textGrey,
                           ),

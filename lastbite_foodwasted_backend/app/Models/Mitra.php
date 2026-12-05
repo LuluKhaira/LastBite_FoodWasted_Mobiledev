@@ -16,15 +16,26 @@ class Mitra extends Model
     protected $hidden = ['password', 'otp'];
 
     protected $fillable = [
+        'nama_usaha',
         'no_whatsapp',
         'otp',
         'alamat',
+        'latitude',
+        'longitude',
+        'lokasi_diperbarui_pada',
         'foto_ktp',
         'foto_npwp',
         'sertifikat_halal',
         'no_rekening',
         'status_verifikasi',
         'saldo',
+    ];
+
+    protected $casts = [
+        'latitude'               => 'float',
+        'longitude'              => 'float',
+        'status_buka'            => 'boolean',
+        'lokasi_diperbarui_pada' => 'datetime',
     ];
 
     public function pesanan()
