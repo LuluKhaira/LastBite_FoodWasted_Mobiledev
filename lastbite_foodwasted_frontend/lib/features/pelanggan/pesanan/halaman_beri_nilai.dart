@@ -6,6 +6,7 @@ import 'pesanan_model.dart';
 import 'widgets/kartu_bintang_nilai.dart';
 import 'widgets/kartu_catatan_ulasan.dart';
 import 'widgets/kartu_foto_ulasan.dart';
+import 'widgets/kartu_privasi_ulasan.dart';
 import 'widgets/kartu_toko_nilai.dart';
 
 /// Halaman "Beri Nilai" (satu layar penuh, menggantikan dialog lama).
@@ -68,7 +69,10 @@ class _HalamanBeriNilaiState extends State<HalamanBeriNilai> {
   final Set<String> _tag = {};
   final TextEditingController _ulasan = TextEditingController();
   final List<XFile> _foto = [];
+  bool _tampilkanNama = false;
   bool _mengirim = false;
+
+  static const int _maksUkuranFoto = 2 * 1024 * 1024; // 2 MB
 
   @override
   void dispose() {
@@ -95,7 +99,31 @@ class _HalamanBeriNilaiState extends State<HalamanBeriNilai> {
         imageQuality: 80,
         maxWidth: 1280,
       );
-      if (x != null && mounted) setState(() => _foto.add(x));
+      if (x == null || !mounted) return;
+
+      final nama = x.name.toLowerCase();
+      final ekstensiValid = nama.endsWith('.jpg') ||
+          nama.endsWith('.jpeg') ||
+          nama.endsWith('.png') ||
+          nama.endsWith('.webp') ||
+          !nama.contains('.');
+      if (!ekstensiValid) {
+        _snack('Format foto harus JPG, PNG, atau WEBP.');
+        return;
+      }
+
+      final ukuran = await x.length();
+      if (ukuran > _maksUkuranFoto) {
+        _snack('Ukuran foto maksimal 2 MB.');
+        return;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _foto
+          ..clear()
+          ..add(x);
+      });
     } catch (_) {
       _snack('Tidak bisa membuka galeri.');
     }
@@ -109,19 +137,38 @@ class _HalamanBeriNilaiState extends State<HalamanBeriNilai> {
     }
     setState(() => _mengirim = true);
     try {
-      await ApiService.beriNilaiLengkap(
-        kode: widget.kode,
+      final res = await ApiService.kirimUlasan(
+        kodePesanan: widget.kode,
         rating: _bintang,
-        ulasan: _ulasan.text.trim(),
+        komentar: _ulasan.text.trim(),
         tag: _tag.toList(),
-        foto: _foto,
+        tampilkanNama: _tampilkanNama,
+        foto: _foto.isNotEmpty ? _foto.first : null,
       );
       if (!mounted) return;
+      final pesan = (res['message'] ?? 'Terima kasih! Penilaianmu berhasil disimpan.')
+          .toString();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: LbColors.sageDeep,
+          content: Text(pesan, style: LbText.body(13, color: Colors.white)),
+        ));
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _mengirim = false);
-      _snack(e.toString().replaceFirst('Exception: ', ''));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFFD32F2F),
+          content: Text(
+            e.toString().replaceFirst('Exception: ', ''),
+            style: LbText.body(13, color: Colors.white),
+          ),
+        ));
     }
   }
 
@@ -163,6 +210,11 @@ class _HalamanBeriNilaiState extends State<HalamanBeriNilai> {
                     foto: _foto,
                     onTambah: _pilihFoto,
                     onHapus: (i) => setState(() => _foto.removeAt(i)),
+                  ),
+                  const SizedBox(height: 14),
+                  KartuPrivasiUlasan(
+                    tampilkanNama: _tampilkanNama,
+                    onChanged: (v) => setState(() => _tampilkanNama = v),
                   ),
                 ],
               ),

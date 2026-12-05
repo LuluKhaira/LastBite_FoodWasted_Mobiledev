@@ -412,38 +412,77 @@ static Future<void> mitraAksiPesanan(String kode, String aksi,
   _handle(r);
 }
 
-  /// Beri bintang + ulasan + tag cepat + foto (maks 2) untuk pesanan selesai.
+  /// Kirim ulasan lengkap pelanggan (POST /api/ulasan).
+  static Future<Map<String, dynamic>> kirimUlasan({
+    required String kodePesanan,
+    required int rating,
+    String? komentar,
+    List<String> tag = const [],
+    bool tampilkanNama = false,
+    XFile? foto,
+  }) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/ulasan'));
+
+    final h = await _headers(auth: true);
+    h.remove('Content-Type');
+    req.headers.addAll(h);
+
+    req.fields['kode_pesanan'] = kodePesanan;
+    req.fields['rating'] = '$rating';
+    req.fields['tampilkan_nama'] = tampilkanNama ? '1' : '0';
+
+    if (komentar != null && komentar.trim().isNotEmpty) {
+      req.fields['komentar'] = komentar.trim();
+    }
+    for (var i = 0; i < tag.length; i++) {
+      req.fields['tag[$i]'] = tag[i];
+    }
+
+    if (foto != null) {
+      final bytes = await foto.readAsBytes();
+      var nama = foto.name;
+      if (!nama.contains('.')) nama = 'ulasan.jpg';
+      req.files.add(http.MultipartFile.fromBytes('foto', bytes, filename: nama));
+    }
+
+    final r = await _kirim(req.send().then((s) => http.Response.fromStream(s)));
+    return Map<String, dynamic>.from(_handle(r));
+  }
+
+  /// Daftar pesanan selesai yang menunggu penilaian (GET /api/ulasan/menunggu).
+  static Future<List<Map<String, dynamic>>> getUlasanMenunggu() async {
+    final d = _handle(await _kirim(http.get(
+      Uri.parse('$baseUrl/ulasan/menunggu'),
+      headers: await _headers(auth: true),
+    )));
+    return List<Map<String, dynamic>>.from(d['data']);
+  }
+
+  /// Daftar ulasan yang sudah dikirim pengguna (GET /api/ulasan/saya).
+  static Future<List<Map<String, dynamic>>> getUlasanSaya() async {
+    final d = _handle(await _kirim(http.get(
+      Uri.parse('$baseUrl/ulasan/saya'),
+      headers: await _headers(auth: true),
+    )));
+    return List<Map<String, dynamic>>.from(d['data']);
+  }
+
+  /// Kompatibilitas pemanggil lama: diteruskan ke endpoint ulasan baru.
   static Future<void> beriNilaiLengkap({
     required String kode,
     required int rating,
     String? ulasan,
     List<String> tag = const [],
     List<XFile> foto = const [],
+    bool tampilkanNama = false,
   }) async {
-    final req = http.MultipartRequest(
-        'POST', Uri.parse('$baseUrl/pesanan/$kode/rating'));
-
-    // Content-Type dibuang supaya http mengisi multipart + boundary sendiri
-    final h = await _headers(auth: true);
-    h.remove('Content-Type');
-    req.headers.addAll(h);
-
-    req.fields['rating'] = '$rating';
-    if (ulasan != null && ulasan.trim().isNotEmpty) {
-      req.fields['ulasan'] = ulasan.trim();
-    }
-    for (var i = 0; i < tag.length; i++) {
-      req.fields['tag[$i]'] = tag[i];
-    }
-    for (var i = 0; i < foto.length; i++) {
-      final bytes = await foto[i].readAsBytes();
-      var nama = foto[i].name;
-      if (!nama.contains('.')) nama = 'foto_$i.jpg';
-      req.files.add(
-          http.MultipartFile.fromBytes('foto[$i]', bytes, filename: nama));
-    }
-
-    final r = await _kirim(req.send().then((s) => http.Response.fromStream(s)));
-    _handle(r);
+    await kirimUlasan(
+      kodePesanan: kode,
+      rating: rating,
+      komentar: ulasan?.trim().isEmpty == true ? null : ulasan?.trim(),
+      tag: tag,
+      tampilkanNama: tampilkanNama,
+      foto: foto.isNotEmpty ? foto.first : null,
+    );
   }
 }

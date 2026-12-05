@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\MitraRegisterController;
 use App\Http\Controllers\Api\PesananController;
 use App\Http\Controllers\Api\ProdukController;
 use App\Http\Controllers\Api\ProfilController;
+use App\Http\Controllers\Api\UlasanController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\MitraStatusController;
 use App\Http\Controllers\Api\dashboard_mitra\MitraDashboardController;
@@ -102,6 +103,7 @@ Route::get('/produk/{produk}', [ProdukController::class, 'show'])->whereNumber('
 
 Route::get('/faq', [FaqController::class, 'index']);
 Route::get('/kategori', [KategoriController::class, 'index']);
+Route::get('/toko/{idMitra}/ulasan', [UlasanController::class, 'ulasanToko'])->whereNumber('idMitra');
 
 // ============================================================
 // PELANGGAN (harus login)
@@ -117,6 +119,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/pesanan/{kode}/batal', [PesananController::class, 'batal']);
     Route::post('/orders/{order_id}/cancel', [PesananController::class, 'batal']);
     Route::post('/pesanan/{kode}/rating', [PesananController::class, 'rating']);
+
+    // ulasan pelanggan
+    Route::post('/ulasan', [UlasanController::class, 'store']);
+    Route::get('/ulasan/menunggu', [UlasanController::class, 'menunggu']);
+    Route::get('/ulasan/saya', [UlasanController::class, 'saya']);
 
     // profil & akun
     Route::get('/profil', [ProfilController::class, 'show']);

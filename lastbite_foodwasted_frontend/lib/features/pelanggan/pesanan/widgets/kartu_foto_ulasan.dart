@@ -4,7 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/tema/tema_lb.dart';
 import 'kartu_nilai.dart';
 
-/// Bagian "Foto Paket (Bukti Penyelamatan)": maksimal 2 foto.
+/// Bagian "Foto Ulasan (Opsional)": maksimal 1 foto.
 class KartuFotoUlasan extends StatelessWidget {
   final List<XFile> foto;
   final VoidCallback onTambah;
@@ -17,7 +17,7 @@ class KartuFotoUlasan extends StatelessWidget {
     required this.onHapus,
   });
 
-  static const maks = 2;
+  static const maks = 1;
   static const _ukuran = 96.0;
 
   @override
@@ -26,7 +26,7 @@ class KartuFotoUlasan extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Foto Paket (Bukti Penyelamatan)',
+          Text('Foto Ulasan (Opsional)',
               style: LbText.heading(16, weight: FontWeight.w700, height: 1.25)),
           const SizedBox(height: 12),
           Wrap(
@@ -49,8 +49,12 @@ class KartuFotoUlasan extends StatelessWidget {
               const Icon(Icons.photo_library_outlined,
                   size: 16, color: LbColors.textGrey),
               const SizedBox(width: 6),
-              Text('Maks. $maks foto (${foto.length}/$maks)',
-                  style: LbText.body(12, weight: FontWeight.w600)),
+              Expanded(
+                child: Text(
+                  'Maks. $maks foto (${foto.length}/$maks) · JPG, PNG, WEBP maks. 2 MB',
+                  style: LbText.body(12, weight: FontWeight.w600),
+                ),
+              ),
             ],
           ),
         ],

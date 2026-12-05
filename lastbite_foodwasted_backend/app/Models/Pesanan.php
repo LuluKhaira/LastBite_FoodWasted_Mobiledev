@@ -38,6 +38,7 @@ class Pesanan extends Model
     public function user()   { return $this->belongsTo(User::class); }
     public function mitra()  { return $this->belongsTo(Mitra::class, 'id_mitra', 'id_mitra'); }
     public function produk() { return $this->belongsTo(Produk::class, 'produk_id'); }
+    public function ulasan() { return $this->hasOne(Ulasan::class, 'id_pesanan'); }
 
     public function getTotalAttribute(): int
     {
@@ -86,15 +87,19 @@ class Pesanan extends Model
             $gambarUrl = $path;
         }
 
+        $namaProduk = $this->getRawOriginal('produk')
+            ?: $this->getRelationValue('produk')?->nama
+            ?: '';
+
         return [
             'id'                => $this->id,
             'kode'              => $this->kode,
             'tanggal'           => $t->isToday() ? 'Hari ini' : $t->locale('id')->translatedFormat('d M Y'),
             'jam'               => $t->format('H.i'),
-            'penjual'           => $this->penjual,
+            'penjual'           => $this->penjual ?: $this->mitra?->nama_usaha,
             'inisial'           => $this->inisial,
             'alamat'            => $this->alamat,
-            'produk'            => $this->produk,
+            'produk'            => $namaProduk,
             'skema_harga'       => $this->skema_harga ?? 'diskon',
             'is_sedekah'        => ($this->skema_harga === 'sedekah') || ((int) $this->harga_satuan === 0),
             'nilai_sedekah'     => (int) ($this->nilai_sedekah ?? 0),
@@ -112,7 +117,7 @@ class Pesanan extends Model
             'status_enum'       => $statusEnum,          // PENDING_PAYMENT | WAITING_PREPARATION | READY_FOR_PICKUP | COMPLETED | CANCELLED
             'status_label'      => $statusLabel,
             'status_bayar'      => $this->status_bayar,  // 'belum' | 'menunggu' | 'lunas' | 'gagal' | 'refund'
-            'rating'            => $this->rating,
+            'rating'            => $this->ulasan?->rating ?? $this->rating,
             'catatan'           => $this->catatan,
             'estimasi_menit'    => $estMin,
             'estimasi_waktu'    => $estimasiWaktu,
@@ -122,7 +127,7 @@ class Pesanan extends Model
             'telp_toko'         => $this->mitra?->no_whatsapp,
             'lat'               => $this->mitra?->latitude,
             'lng'               => $this->mitra?->longitude,
-            'baru'              => $isSelesai && $this->rating === null,
+            'baru'              => $isSelesai && $this->ulasan === null && $this->rating === null,
             'pembeli_nama'      => $this->user?->name ?: 'Pelanggan LastBite',
             'pembeli_hp'        => $this->user?->no_hp,
             'created_at'        => $this->created_at?->toIso8601String(),

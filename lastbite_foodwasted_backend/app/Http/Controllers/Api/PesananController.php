@@ -17,7 +17,7 @@ class PesananController extends Controller
     /** GET /api/pesanan */
     public function index(Request $r)
     {
-        $data = Pesanan::with(['mitra', 'produk', 'user'])
+        $data = Pesanan::with(['mitra', 'produk', 'user', 'ulasan'])
             ->where('user_id', $r->user()->id)
             ->latest()
             ->get()
@@ -29,7 +29,7 @@ class PesananController extends Controller
     /** GET /api/pesanan/{kode} */
     public function show(Request $r, string $kode)
     {
-        $p = Pesanan::with(['mitra', 'produk', 'user'])
+        $p = Pesanan::with(['mitra', 'produk', 'user', 'ulasan'])
             ->where('user_id', $r->user()->id)
             ->where(function ($q) use ($kode) {
                 $q->where('kode', $kode)->orWhere('id', $kode);
@@ -169,32 +169,7 @@ class PesananController extends Controller
     /** POST /api/pesanan/{kode}/rating */
     public function rating(Request $r, string $kode)
     {
-        $d = $r->validate([
-            'rating' => 'required|integer|min:1|max:5',
-            'ulasan' => 'nullable|string|max:500',
-        ]);
-
-        $p = Pesanan::where('user_id', $r->user()->id)
-            ->where(function ($q) use ($kode) {
-                $q->where('kode', $kode)->orWhere('id', $kode);
-            })
-            ->firstOrFail();
-
-        if ($p->status !== 'selesai' && $p->status !== Pesanan::STATUS_COMPLETED) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Ulasan hanya dapat diberikan untuk pesanan yang telah selesai.',
-            ], 422);
-        }
-
-        $p->update([
-            'rating' => $d['rating'],
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Terima kasih atas ulasanmu!',
-            'data'    => $p->fresh(['mitra', 'produk', 'user'])->toApi(),
-        ]);
+        $r->merge(['kode_pesanan' => $kode]);
+        return app(UlasanController::class)->store($r);
     }
 }

@@ -26,11 +26,11 @@ class KartuBintangNilai extends StatelessWidget {
 
   static const _label = [
     'Ketuk bintang untuk menilai',
+    'Sangat buruk',
     'Kurang puas',
-    'Biasa saja',
-    'Lumayan',
+    'Cukup baik',
     'Puas!',
-    'Luar biasa! Sangat puas & segar.',
+    'Luar biasa!',
   ];
 
   @override
