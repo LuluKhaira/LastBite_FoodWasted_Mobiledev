@@ -20,6 +20,7 @@ class Mitra extends Model
         'no_whatsapp',
         'otp',
         'alamat',
+        'deskripsi',
         'latitude',
         'longitude',
         'lokasi_diperbarui_pada',
@@ -28,6 +29,8 @@ class Mitra extends Model
         'sertifikat_halal',
         'no_rekening',
         'status_verifikasi',
+        'jumlah_peringatan',
+        'dinonaktifkan_sampai',
         'saldo',
     ];
 
@@ -35,6 +38,8 @@ class Mitra extends Model
         'latitude'               => 'float',
         'longitude'              => 'float',
         'status_buka'            => 'boolean',
+        'jumlah_peringatan'      => 'integer',
+        'dinonaktifkan_sampai'   => 'datetime',
         'lokasi_diperbarui_pada' => 'datetime',
     ];
 

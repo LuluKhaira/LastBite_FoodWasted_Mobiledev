@@ -247,6 +247,7 @@ class Produk extends Model
 
         return [
             'id'                        => $this->id,
+            'id_mitra'                  => $this->id_mitra,
             'nama'                      => $this->nama,
             'deskripsi'                 => $this->deskripsi,
             'aktif'                     => (bool) $this->aktif,

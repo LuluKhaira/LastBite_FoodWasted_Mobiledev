@@ -21,9 +21,13 @@ class KartuRiwayat extends StatelessWidget {
     final statusStr = '${p['status']}'.toLowerCase();
     final selesai = statusStr == 'selesai' || statusStr == 'completed';
     final dibatalkan = statusStr == 'dibatalkan' || statusStr == 'cancelled';
+    final tidakDiambil =
+        statusStr == 'tidak_diambil' || statusStr == 'expired_not_picked_up';
     final label = selesai
         ? (p['baru'] == true ? 'Baru Selesai' : 'Selesai')
-        : (dibatalkan ? 'Dibatalkan' : 'Gagal');
+        : (dibatalkan
+            ? 'Dibatalkan'
+            : (tidakDiambil ? 'Tidak Diambil' : 'Gagal'));
     final metode = (p['metode'] ?? 'QRIS').toString().toUpperCase();
 
     return Container(

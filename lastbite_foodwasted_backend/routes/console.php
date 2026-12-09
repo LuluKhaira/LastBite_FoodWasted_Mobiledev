@@ -13,3 +13,8 @@ Schedule::command('produk:alihkan-expired')
     ->everyTenMinutes()
     ->withoutOverlapping()
     ->runInBackground();
+
+// Tandai pesanan tidak diambil & proses blokir pelanggan tiap 5 menit.
+Schedule::command('pesanan:cek-tidak-diambil')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

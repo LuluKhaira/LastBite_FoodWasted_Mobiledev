@@ -1206,6 +1206,22 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
     if (!mounted) return;
     setState(() => _memproses = false);
     final msg = e.toString().replaceFirst('Exception: ', '');
+    if (msg.contains('diistirahatkan')) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Akun Diistirahatkan'),
+          content: Text(msg),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Mengerti'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     _pesan(msg.contains('Unauthenticated') ? 'Masuk dulu ya untuk membuat pesanan.' : msg);
   }
 }

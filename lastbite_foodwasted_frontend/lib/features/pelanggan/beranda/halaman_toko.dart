@@ -3,6 +3,7 @@ import '../../../core/tema/tema_lb.dart';
 import 'api_service.dart';
 import 'detail_paket.dart';
 import 'filter_preferensi.dart';
+import 'halaman_detail_toko.dart';
 import 'model_bahan.dart';
 import 'model_kategori.dart';
 import 'model_toko.dart';
@@ -305,65 +306,94 @@ class _TokoScreenState extends State<TokoScreen> {
     );
   }
 
+  void _bukaDetailToko() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => HalamanDetailToko(toko: toko)),
+    );
+  }
+
   Widget _infoToko() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: LbColors.border),
+        side: const BorderSide(color: LbColors.border),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: LbColors.sageLight,
-              shape: BoxShape.circle,
-            ),
-            child: Text(toko.inisial,
-                style: LbText.heading(20, weight: FontWeight.w700)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(toko.nama,
-                    style: LbText.heading(16, weight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.star_rounded,
-                        size: 16, color: Color(0xFFF5A623)),
-                    const SizedBox(width: 3),
-                    Text(toko.rating,
-                        style: LbText.body(12.5, weight: FontWeight.w700)),
-                    Text('  •  ${toko.jarak}  •  ${toko.waktu}',
-                        style: LbText.body(12.5)),
-                  ],
+      child: InkWell(
+        onTap: _bukaDetailToko,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: LbColors.sageLight,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(height: 4),
-                Row(
+                child: Text(toko.inisial,
+                    style: LbText.heading(20, weight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.location_on_outlined,
-                        size: 14, color: LbColors.textGrey),
-                    const SizedBox(width: 3),
-                    Expanded(
-                      child: Text(toko.alamat,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: LbText.body(12)),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            toko.nama,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: LbText.heading(16, weight: FontWeight.w700),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: LbColors.forest,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.star_rounded,
+                            size: 16, color: Color(0xFFF5A623)),
+                        const SizedBox(width: 3),
+                        Text(toko.rating,
+                            style: LbText.body(12.5, weight: FontWeight.w700)),
+                        Text('  •  ${toko.jarak}  •  ${toko.waktu}',
+                            style: LbText.body(12.5)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.location_on_outlined,
+                            size: 14, color: LbColors.textGrey),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(toko.alamat,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: LbText.body(12)),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

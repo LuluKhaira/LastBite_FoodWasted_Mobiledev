@@ -64,6 +64,7 @@ class _BerandaLayoutState extends State<BerandaLayout> {
 
   // Nama pengguna untuk sapaan "Halo, [Nama]!"
   String _namaUser = 'Lulu';
+  String? _pesanBlokir;
 
   // Status alamat lokasi pengguna (default: Batam Center)
   String _lokasiTeks = 'Batam Center • Jl. Ahmad Yani';
@@ -103,12 +104,15 @@ class _BerandaLayoutState extends State<BerandaLayout> {
     try {
       final p = await ApiService.getProfil();
       final n = (p['name'] ?? '').toString().trim();
-      if (n.isNotEmpty && mounted) {
-        final depan = n.split(' ').first;
-        setState(() {
-          _namaUser = depan;
-        });
-      }
+      final diblokir = p['diblokir'] == true || p['diblokir'] == 1;
+      final pesanBlokir = (p['pesan_blokir'] ?? '').toString().trim();
+      if (!mounted) return;
+      setState(() {
+        if (n.isNotEmpty) {
+          _namaUser = n.split(' ').first;
+        }
+        _pesanBlokir = diblokir && pesanBlokir.isNotEmpty ? pesanBlokir : null;
+      });
     } catch (_) {}
   }
 
@@ -233,6 +237,41 @@ class _BerandaLayoutState extends State<BerandaLayout> {
                 ),
               ),
             ),
+
+            // ---------- SPANDUK AKUN DIISTIRAHATKAN ----------
+            if (_pesanBlokir != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDECEA),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFF3C2B8)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.block_rounded,
+                            size: 22, color: Color(0xFFC62828)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _pesanBlokir!,
+                            style: LbText.body(
+                              12.5,
+                              weight: FontWeight.w700,
+                              color: const Color(0xFF8E1C1C),
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
 
             // ---------- TAMPILAN BERANDA PELANGGAN BARU ----------
             if (!widget.isTernak)

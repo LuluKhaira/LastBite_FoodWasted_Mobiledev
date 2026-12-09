@@ -25,6 +25,8 @@ class User extends Authenticatable
         'email',
         'password',
         'no_hp',
+        'jumlah_peringatan',
+        'diblokir_sampai',
     ];
 
     /**
@@ -47,6 +49,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'jumlah_peringatan' => 'integer',
+            'diblokir_sampai' => 'datetime',
         ];
     }
 }

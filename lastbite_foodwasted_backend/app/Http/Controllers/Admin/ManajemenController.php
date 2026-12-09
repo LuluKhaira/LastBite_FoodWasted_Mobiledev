@@ -7,6 +7,7 @@ use App\Models\Mitra;
 use App\Models\User;
 use App\Models\Produk;
 use App\Models\Pesanan;
+use App\Services\ModerasiService;
 use Illuminate\Http\Request;
 
 class ManajemenController extends Controller
@@ -55,15 +56,44 @@ class ManajemenController extends Controller
         }
 
         $mitras = $query->paginate(15);
+        $batasPeringatan = ModerasiService::batasPeringatan();
 
-        return view('pages.admin.mitra', compact('mitras'));
+        foreach ($mitras as $m) {
+            ModerasiService::sinkronkanStatusMitra($m);
+        }
+
+        return view('pages.admin.mitra', compact('mitras', 'batasPeringatan'));
     }
 
     public function pengguna()
     {
+        ModerasiService::prosesPesananKedaluwarsaDenganJeda();
         $users = User::latest()->paginate(15);
+        $batasPeringatan = ModerasiService::batasPeringatan();
 
-        return view('pages.admin.pengguna', compact('users'));
+        foreach ($users as $u) {
+            ModerasiService::sinkronkanStatusPelanggan($u);
+        }
+
+        return view('pages.admin.pengguna', compact('users', 'batasPeringatan'));
+    }
+
+    public function peringatanProduk(Request $request, Produk $produk)
+    {
+        $data = $request->validate([
+            'alasan' => 'required|in:gambar_kurang_bagus,gambar_tidak_pantas',
+        ], [
+            'alasan.required' => 'Pilih alasan peringatan terlebih dahulu.',
+            'alasan.in'       => 'Alasan peringatan tidak valid.',
+        ]);
+
+        $hasil = ModerasiService::beriPeringatanProduk($produk, $data['alasan']);
+
+        if (! $hasil['ok']) {
+            return back()->with('error', $hasil['pesan']);
+        }
+
+        return back()->with('success', $hasil['pesan']);
     }
 
     public function produk()

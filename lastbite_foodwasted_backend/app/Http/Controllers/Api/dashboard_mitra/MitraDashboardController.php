@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\dashboard_mitra;
 
 use App\Http\Controllers\Controller;
 use App\Models\Mitra;
+use App\Models\Notifikasi;
+use App\Services\ModerasiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -25,6 +27,22 @@ class MitraDashboardController extends Controller
         if ($mitra->status_verifikasi !== 'disetujui') {
             return response()->json(['success' => false, 'message' => 'Akun mitra belum disetujui admin.'], 403);
         }
+
+        $mitra = ModerasiService::sinkronkanStatusMitra($mitra);
+        $nonaktif = ModerasiService::apakahMitraNonaktif($mitra);
+        $pesanNonaktif = ModerasiService::pesanNonaktifMitra($mitra);
+        $notifikasiBelumDibaca = Notifikasi::where('penerima_tipe', 'mitra')
+            ->where('penerima_id', $mitra->id_mitra)
+            ->whereNull('dibaca_pada')
+            ->count();
+        $riwayatPeringatan = Notifikasi::where('penerima_tipe', 'mitra')
+            ->where('penerima_id', $mitra->id_mitra)
+            ->where('is_peringatan', true)
+            ->latest('id')
+            ->limit(20)
+            ->get()
+            ->map->toApi()
+            ->values();
 
         $idMitra = $mitra->id_mitra;
 
@@ -115,6 +133,17 @@ class MitraDashboardController extends Controller
                     'nilai_sedekah'       => $nilaiSedekah,
                 ],
                 'surplus' => $surplus,
+                'moderasi' => [
+                    'jumlah_peringatan'       => (int) ($mitra->jumlah_peringatan ?? 0),
+                    'batas_peringatan'        => ModerasiService::batasPeringatan(),
+                    'nonaktif'                => $nonaktif,
+                    'dinonaktifkan_sampai'    => $nonaktif && $mitra->dinonaktifkan_sampai
+                        ? \Illuminate\Support\Carbon::parse($mitra->dinonaktifkan_sampai)->toIso8601String()
+                        : null,
+                    'pesan_nonaktif'          => $pesanNonaktif,
+                    'notifikasi_belum_dibaca' => (int) $notifikasiBelumDibaca,
+                    'riwayat_peringatan'      => $riwayatPeringatan,
+                ],
             ],
         ], 200);
     }
@@ -138,6 +167,22 @@ class MitraDashboardController extends Controller
         if ($mitra->status_verifikasi !== 'disetujui') {
             return response()->json(['success' => false, 'message' => 'Akun mitra belum disetujui admin.'], 403);
         }
+
+        $mitra = ModerasiService::sinkronkanStatusMitra($mitra);
+        $nonaktif = ModerasiService::apakahMitraNonaktif($mitra);
+        $pesanNonaktif = ModerasiService::pesanNonaktifMitra($mitra);
+        $notifikasiBelumDibaca = Notifikasi::where('penerima_tipe', 'mitra')
+            ->where('penerima_id', $mitra->id_mitra)
+            ->whereNull('dibaca_pada')
+            ->count();
+        $riwayatPeringatan = Notifikasi::where('penerima_tipe', 'mitra')
+            ->where('penerima_id', $mitra->id_mitra)
+            ->where('is_peringatan', true)
+            ->latest('id')
+            ->limit(20)
+            ->get()
+            ->map->toApi()
+            ->values();
 
         if (! Schema::hasColumn($mitra->getTable(), 'status_buka')) {
             return response()->json(['success' => false, 'message' => 'Kolom status_buka belum dibuat di database.'], 422);

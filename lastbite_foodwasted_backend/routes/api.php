@@ -7,10 +7,12 @@ use App\Http\Controllers\Api\FaqController;
 use App\Http\Controllers\Api\KategoriController;
 use App\Http\Controllers\Api\MitraFavoritController;
 use App\Http\Controllers\Api\MitraRegisterController;
+use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PesananController;
 use App\Http\Controllers\Api\PetaController;
 use App\Http\Controllers\Api\ProdukController;
 use App\Http\Controllers\Api\ProfilController;
+use App\Http\Controllers\Api\TokoController;
 use App\Http\Controllers\Api\UlasanController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\MitraStatusController;
@@ -64,6 +66,8 @@ Route::post('/mitra/produk', [\App\Http\Controllers\Api\dashboard_mitra\MitraPro
 Route::post('/mitra/produk/template', [\App\Http\Controllers\Api\dashboard_mitra\MitraProdukController::class, 'template']);
 Route::post('/mitra/jam-buka', [JamOperasionalController::class, 'show']);
 Route::post('/mitra/jam-buka/simpan', [JamOperasionalController::class, 'simpan']);
+Route::post('/mitra/notifikasi', [NotifikasiController::class, 'mitra']);
+Route::post('/mitra/notifikasi/baca', [NotifikasiController::class, 'bacaMitra']);
 
 // daftar & masuk via WhatsApp OTP & Email OTP
 Route::prefix('auth')->group(function () {
@@ -106,6 +110,8 @@ Route::get('/peta/toko', [PetaController::class, 'tokoTerdekat']);
 
 Route::get('/faq', [FaqController::class, 'index']);
 Route::get('/kategori', [KategoriController::class, 'index']);
+Route::get('/toko/{idMitra}', [TokoController::class, 'show'])->whereNumber('idMitra');
+Route::get('/toko/{idMitra}/sertifikat-halal', [TokoController::class, 'sertifikatHalal'])->whereNumber('idMitra');
 Route::get('/toko/{idMitra}/ulasan', [UlasanController::class, 'ulasanToko'])->whereNumber('idMitra');
 
 // ============================================================
@@ -131,6 +137,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // profil & akun
     Route::get('/profil', [ProfilController::class, 'show']);
     Route::put('/profil', [ProfilController::class, 'update']);
+    Route::get('/notifikasi', [NotifikasiController::class, 'pelanggan']);
+    Route::post('/notifikasi/baca', [NotifikasiController::class, 'bacaPelanggan']);
     Route::put('/akun/password', [AkunController::class, 'ubahPassword']);
     Route::post('/akun/logout-lainnya', [AkunController::class, 'logoutLainnya']);
 

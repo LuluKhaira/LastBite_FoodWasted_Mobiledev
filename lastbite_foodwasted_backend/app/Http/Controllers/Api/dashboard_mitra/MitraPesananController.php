@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\dashboard_mitra;
 use App\Http\Controllers\Controller;
 use App\Models\Mitra;
 use App\Models\Pesanan;
+use App\Services\ModerasiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -51,6 +52,7 @@ class MitraPesananController extends Controller
         }
 
         $q = Pesanan::where('id_mitra', $mitra->id_mitra);
+        ModerasiService::prosesPesananKedaluwarsaDenganJeda();
 
         // Terjemahkan tab Flutter -> status di database
         // DB pakai: menunggu | siap | selesai | dibatalkan | ditolak
@@ -65,7 +67,7 @@ class MitraPesananController extends Controller
 
             case 'riwayat':
             case 'selesai':
-                $q->whereIn('status', ['selesai', 'dibatalkan', 'ditolak']);
+                $q->whereIn('status', ['selesai', 'dibatalkan', 'ditolak', 'tidak_diambil']);
                 break;
 
             case 'semua':

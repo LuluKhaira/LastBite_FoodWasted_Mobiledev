@@ -299,6 +299,42 @@ class ApiService {
     }
   }
 
+  static Future<List<Map<String, dynamic>>> getNotifikasiMitra(
+    String phoneNumber,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/mitra/notifikasi'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({'phone': phoneNumber}),
+    );
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
+      final list = decoded['data'];
+      if (list is List) {
+        return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      return const [];
+    }
+    throw Exception(_pesanError(response));
+  }
+
+  static Future<void> tandaiNotifikasiMitraDibaca(String phoneNumber) async {
+    try {
+      await http.post(
+        Uri.parse('$baseUrl/mitra/notifikasi/baca'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({'phone': phoneNumber}),
+      );
+    } catch (_) {}
+  }
+
   static Future<Map<String, dynamic>?> getMitraDashboard(
     String phoneNumber,
   ) async {

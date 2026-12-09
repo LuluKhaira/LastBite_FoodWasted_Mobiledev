@@ -49,6 +49,12 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
   bool _lokasiLengkap = false;
   double? _tokoLat;
   double? _tokoLng;
+  int _jumlahPeringatan = 0;
+  int _batasPeringatan = 3;
+  bool _nonaktif = false;
+  String? _pesanNonaktif;
+  int _notifikasiBelumDibaca = 0;
+  List<Map<String, dynamic>> _riwayatPeringatan = const [];
 
   @override
   void initState() {
@@ -64,6 +70,8 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
 
     if (data != null) {
       final toko = Map<String, dynamic>.from(data['toko'] ?? {});
+      final moderasi = Map<String, dynamic>.from(data['moderasi'] ?? {});
+      final riwayatRaw = moderasi['riwayat_peringatan'];
       setState(() {
         if (toko['nama'] != null && toko['nama'].toString().isNotEmpty) {
           _namaToko = toko['nama'].toString();
@@ -75,6 +83,18 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
         _lokasiLengkap = data['lokasi_lengkap'] == true;
         _tokoLat = (toko['latitude'] as num?)?.toDouble();
         _tokoLng = (toko['longitude'] as num?)?.toDouble();
+        _jumlahPeringatan =
+            (moderasi['jumlah_peringatan'] as num?)?.toInt() ?? 0;
+        _batasPeringatan = (moderasi['batas_peringatan'] as num?)?.toInt() ?? 3;
+        _nonaktif = moderasi['nonaktif'] == true;
+        _pesanNonaktif = moderasi['pesan_nonaktif']?.toString();
+        _notifikasiBelumDibaca =
+            (moderasi['notifikasi_belum_dibaca'] as num?)?.toInt() ?? 0;
+        _riwayatPeringatan = riwayatRaw is List
+            ? riwayatRaw
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList()
+            : const [];
       });
     }
 
@@ -315,6 +335,8 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
                           children: [
                             const SizedBox(height: 60),
                             _buildStatistikKemitraan(),
+                            const SizedBox(height: 16),
+                            _buildBagianPeringatan(),
                             const SizedBox(height: 24),
                             _buildGridMenu(),
                             const SizedBox(height: 24),
@@ -417,6 +439,143 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  // --- BAGIAN PERINGATAN MITRA ---
+  Widget _buildBagianPeringatan() {
+    final adaPeringatan = _jumlahPeringatan > 0;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: _nonaktif
+              ? AppColors.merah.withValues(alpha: 0.4)
+              : _UI.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                _nonaktif ? Icons.block_rounded : Icons.warning_amber_rounded,
+                size: 20,
+                color: _nonaktif
+                    ? AppColors.merah
+                    : (adaPeringatan ? AppColors.orange : _UI.primaryText),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Peringatan',
+                  style: AppColors.heading(fontSize: 14.5),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _nonaktif
+                      ? AppColors.merah.withValues(alpha: 0.12)
+                      : (adaPeringatan
+                          ? AppColors.orange.withValues(alpha: 0.14)
+                          : AppColors.hijauMuda),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$_jumlahPeringatan dari $_batasPeringatan',
+                  style: AppColors.heading(
+                    fontSize: 12,
+                    color: _nonaktif
+                        ? AppColors.merah
+                        : (adaPeringatan
+                            ? AppColors.orange
+                            : AppColors.textDark),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_nonaktif && (_pesanNonaktif?.isNotEmpty ?? false)) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.merah.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _pesanNonaktif!,
+                style: AppColors.body(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.merah,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          if (_riwayatPeringatan.isEmpty)
+            Text(
+              'Belum ada riwayat peringatan.',
+              style: AppColors.body(fontSize: 12.5, color: _UI.textSoft),
+            )
+          else
+            Column(
+              children: [
+                for (var i = 0; i < _riwayatPeringatan.length && i < 5; i++)
+                  Padding(
+                    padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: _riwayatPeringatan[i]
+                                        ['menambah_pelanggaran'] ==
+                                    true
+                                ? AppColors.merah
+                                : AppColors.orange,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            (_riwayatPeringatan[i]['jenis_label'] ??
+                                    'Peringatan')
+                                .toString(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppColors.body(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          (_riwayatPeringatan[i]['tanggal'] ?? '').toString(),
+                          style: AppColors.body(
+                            fontSize: 11.5,
+                            color: _UI.textSoft,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 
@@ -633,7 +792,20 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
           _buildMenuItem(
             icon: Icons.notifications_none,
             title: 'Notifikasi',
-            onTap: () => _buka(const NotifikasiPengaturanScreen()),
+            badge: _notifikasiBelumDibaca > 0
+                ? '$_notifikasiBelumDibaca baru'
+                : null,
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => NotifikasiPengaturanScreen(
+                    phoneNumber: widget.phoneNumber,
+                  ),
+                ),
+              );
+              if (mounted) _muatProfil();
+            },
           ),
           _buildDivider(),
           _buildMenuItem(

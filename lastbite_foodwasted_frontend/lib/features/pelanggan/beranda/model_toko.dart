@@ -1,6 +1,7 @@
 import 'model_bahan.dart';
 
 class TokoGroup {
+  final int? idMitra;
   final String nama;
   final String inisial;
   final String jarak;
@@ -10,6 +11,7 @@ class TokoGroup {
   final List<BahanItem> items;
 
   const TokoGroup({
+    this.idMitra,
     required this.nama,
     required this.inisial,
     required this.jarak,
@@ -39,7 +41,12 @@ class TokoGroup {
       final rata =
           nilai.isEmpty ? 0.0 : nilai.reduce((a, b) => a + b) / nilai.length;
 
+      final idMitra = e.value
+          .map((x) => x.idMitra)
+          .firstWhere((id) => id != null && id > 0, orElse: () => p.idMitra);
+
       return TokoGroup(
+        idMitra: idMitra,
         nama: e.key,
         inisial: p.inisial,
         jarak: p.jarak,

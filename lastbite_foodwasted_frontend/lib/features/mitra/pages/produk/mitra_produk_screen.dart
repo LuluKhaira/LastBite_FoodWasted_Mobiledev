@@ -62,6 +62,8 @@ class _MitraProdukScreenState extends State<MitraProdukScreen> {
   String _namaToko = 'Holland Bakery – Batam Center';
 
   int _pesananAktif = 0;
+  bool _nonaktif = false;
+  String? _pesanNonaktif;
 
   List<String> get _kategoriList {
     final unik = {for (final p in _produk) p.kategori}.toList()..sort();
@@ -93,9 +95,14 @@ class _MitraProdukScreenState extends State<MitraProdukScreen> {
       _info('Gagal memuat produk.');
       return;
     }
+    final dash = await ApiService.getMitraDashboard(widget.phoneNumber);
+    if (!mounted) return;
+    final moderasi = Map<String, dynamic>.from(dash?['moderasi'] ?? {});
     setState(() {
       _isLoading = false;
       _produk = data.map(Produk.fromJson).toList();
+      _nonaktif = moderasi['nonaktif'] == true;
+      _pesanNonaktif = moderasi['pesan_nonaktif']?.toString();
     });
   }
 
@@ -152,6 +159,23 @@ class _MitraProdukScreenState extends State<MitraProdukScreen> {
   }
 
   Future<void> _bukaTambahProduk() async {
+    if (_nonaktif && (_pesanNonaktif?.isNotEmpty ?? false)) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Akun Dinonaktifkan'),
+          content: Text(_pesanNonaktif!),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Mengerti'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final berhasil = await Navigator.push<bool>(
       context,
       MaterialPageRoute(

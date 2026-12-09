@@ -9,6 +9,7 @@ import 'package:lastbite_foodwasted_mobiledev/core/widgets/shimmer_loading/app_s
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/mitra_profil_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/jam_buka_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/atur_lokasi_toko_screen.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/notifikasi_pengaturan_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/pesanan/mitra_pesanan_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/pesanan/widgets/scan_pesanan_bottomsheet.dart';
 
@@ -36,6 +37,9 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
   int _pesananHariIni = 0;
   int _drafCount = 0;
   List<Map<String, dynamic>> _surplus = [];
+  bool _nonaktif = false;
+  String? _pesanNonaktif;
+  int _notifikasiBelumDibaca = 0;
 
   @override
   void initState() {
@@ -64,6 +68,7 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
     } catch (_) {}
 
     final toko = Map<String, dynamic>.from(data['toko'] ?? {});
+    final moderasi = Map<String, dynamic>.from(data['moderasi'] ?? {});
     setState(() {
       _isLoading = false;
       _namaToko = (toko['nama'] ?? 'Mitra Dashboard').toString();
@@ -76,6 +81,10 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
       _pesananHariIni =
           int.tryParse('${data['ringkasan']?['pesanan_hari_ini']}') ?? 0;
       _drafCount = hitungDraf;
+      _nonaktif = moderasi['nonaktif'] == true;
+      _pesanNonaktif = moderasi['pesan_nonaktif']?.toString();
+      _notifikasiBelumDibaca =
+          (moderasi['notifikasi_belum_dibaca'] as num?)?.toInt() ?? 0;
       _surplus = ((data['surplus'] ?? []) as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -83,6 +92,23 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
   }
 
   Future<void> _bukaTambahProduk() async {
+    if (_nonaktif && (_pesanNonaktif?.isNotEmpty ?? false)) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Akun Dinonaktifkan'),
+          content: Text(_pesanNonaktif!),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Mengerti'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final berhasil = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -180,36 +206,89 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Lokasi Toko',
-            style: AppColors.body(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textDark.withValues(alpha: 0.65),
-            ),
-          ),
-          const SizedBox(height: 2),
-          GestureDetector(
-            onTap: _bukaAturLokasi,
-            child: Row(
-              children: [
-                const Icon(Icons.location_on,
-                    color: AppColors.textDark, size: 18),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    _namaToko,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppColors.heading(
-                      fontSize: 16,
-                      color: AppColors.textDark,
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Lokasi Toko',
+                      style: AppColors.body(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textDark.withValues(alpha: 0.65),
+                      ),
                     ),
+                    const SizedBox(height: 2),
+                    GestureDetector(
+                      onTap: _bukaAturLokasi,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.location_on,
+                              color: AppColors.textDark, size: 18),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              _namaToko,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppColors.heading(
+                                fontSize: 16,
+                                color: AppColors.textDark,
+                              ),
+                            ),
+                          ),
+                          const Icon(Icons.keyboard_arrow_down,
+                              color: AppColors.textDark, size: 20),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => NotifikasiPengaturanScreen(
+                        phoneNumber: widget.phoneNumber,
+                      ),
+                    ),
+                  );
+                  if (mounted) _muatDashboard();
+                },
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.3),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      const Icon(Icons.notifications_none_rounded,
+                          color: AppColors.textDark, size: 22),
+                      if (_notifikasiBelumDibaca > 0)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: const BoxDecoration(
+                              color: AppColors.merah,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                const Icon(Icons.keyboard_arrow_down,
-                    color: AppColors.textDark, size: 20),
-              ],
-            ),
+              ),
+            ],
           ),
           const SizedBox(height: 18),
 
@@ -330,6 +409,37 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (_nonaktif && (_pesanNonaktif?.isNotEmpty ?? false)) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.merah.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.merah.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.block_rounded,
+                      color: AppColors.merah, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _pesanNonaktif!,
+                      style: AppColors.body(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.merah,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           if (_showWarningBanner) ...[
             _buildWarningBanner(),
             const SizedBox(height: 16),

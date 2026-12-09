@@ -304,11 +304,22 @@ class ApiService {
     return _handle(r)['status_bayar'] as String;
   }
 
-  // ---------- PROFIL ----------
+  // ---------- PROFIL & NOTIFIKASI ----------
   static Future<Map<String, dynamic>> getProfil() async {
     final d = _handle(await _kirim(http.get(Uri.parse('$baseUrl/profil'),
         headers: await _headers(auth: true))));
     return Map<String, dynamic>.from(d['data']);
+  }
+
+  static Future<List<Map<String, dynamic>>> getNotifikasiPelanggan() async {
+    final d = _handle(await _kirim(http.get(Uri.parse('$baseUrl/notifikasi'),
+        headers: await _headers(auth: true))));
+    return List<Map<String, dynamic>>.from(d['data'] ?? []);
+  }
+
+  static Future<void> tandaiNotifikasiDibaca() async {
+    await _kirim(http.post(Uri.parse('$baseUrl/notifikasi/baca'),
+        headers: await _headers(auth: true)));
   }
 
   static Future<Map<String, dynamic>> updateProfil({
@@ -463,6 +474,33 @@ static Future<void> mitraAksiPesanan(String kode, String aksi,
 
     final r = await _kirim(req.send().then((s) => http.Response.fromStream(s)));
     return Map<String, dynamic>.from(_handle(r));
+  }
+
+  /// Detail publik toko untuk halaman Detail Toko (GET /api/toko/{idMitra}).
+  static Future<Map<String, dynamic>> getDetailToko(int idMitra) async {
+    final d = _handle(await _kirim(http.get(
+      Uri.parse('$baseUrl/toko/$idMitra'),
+      headers: await _headers(),
+    )));
+    return Map<String, dynamic>.from(d['data'] ?? d);
+  }
+
+  /// Ringkasan & daftar ulasan toko (GET /api/toko/{idMitra}/ulasan).
+  static Future<Map<String, dynamic>> getUlasanToko(
+    int idMitra, {
+    int? bintang,
+    int page = 1,
+    int perPage = 10,
+  }) async {
+    final params = <String, String>{
+      'page': '$page',
+      'per_page': '$perPage',
+      if (bintang != null && bintang >= 1 && bintang <= 5) 'bintang': '$bintang',
+    };
+    final uri = Uri.parse('$baseUrl/toko/$idMitra/ulasan')
+        .replace(queryParameters: params);
+    final d = _handle(await _kirim(http.get(uri, headers: await _headers())));
+    return Map<String, dynamic>.from(d);
   }
 
   /// Daftar pesanan selesai yang menunggu penilaian (GET /api/ulasan/menunggu).

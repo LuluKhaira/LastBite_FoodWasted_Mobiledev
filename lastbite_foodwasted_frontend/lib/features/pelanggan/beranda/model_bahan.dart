@@ -8,6 +8,7 @@ import 'model_toko.dart';
 // ============================================================
 class BahanItem {
   final int? id; // id produk di database (dari API)
+  final int? idMitra; // id mitra / toko di database (dari API)
   final String nama;
   final String penjual;
   final String inisial;
@@ -29,6 +30,7 @@ class BahanItem {
 
   const BahanItem({
     this.id,
+    this.idMitra,
     this.sudahDialihkan = false,
     this.tipe = 'dimakan',
     this.skemaHarga = 'diskon',
@@ -77,6 +79,7 @@ class BahanItem {
 
     return BahanItem(
       id: (j['id'] as num?)?.toInt(),
+      idMitra: (j['id_mitra'] as num?)?.toInt(),
       tipe: tipe,
       skemaHarga: (j['skema_harga'] ?? (harga == 0 ? 'sedekah' : 'diskon')).toString(),
       sudahDialihkan: j['sudah_dialihkan'] == true,

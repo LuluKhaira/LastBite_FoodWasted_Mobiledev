@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Pesanan;
 use App\Models\Produk;
+use App\Services\ModerasiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -17,6 +18,8 @@ class PesananController extends Controller
     /** GET /api/pesanan */
     public function index(Request $r)
     {
+        ModerasiService::prosesPesananKedaluwarsaDenganJeda();
+
         $data = Pesanan::with(['mitra', 'produk', 'user', 'ulasan'])
             ->where('user_id', $r->user()->id)
             ->latest()
@@ -42,6 +45,15 @@ class PesananController extends Controller
     /** POST /api/pesanan */
     public function store(Request $r)
     {
+        ModerasiService::prosesPesananKedaluwarsaDenganJeda();
+        $user = $r->user()->fresh();
+        if ($user && ModerasiService::apakahPelangganDiblokir($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => ModerasiService::pesanBlokirPelanggan($user),
+            ], 403);
+        }
+
         $data = $r->validate([
             'produk_id' => 'required|exists:produks,id',
             'qty'       => 'required|integer|min:1|max:20',

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Kategori;
 use App\Models\Mitra;
 use App\Models\Produk;
+use App\Services\ModerasiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,12 @@ class MitraProdukController extends Controller
         }
         if ($mitra->status_verifikasi !== 'disetujui') {
             return response()->json(['success' => false, 'message' => 'Akun mitra belum disetujui admin.'], 403);
+        }
+        if (ModerasiService::apakahMitraNonaktif($mitra)) {
+            return response()->json([
+                'success' => false,
+                'message' => ModerasiService::pesanNonaktifMitra($mitra),
+            ], 403);
         }
 
         // VALIDASI DIPERBARUI (Menambahkan skema_harga, deskripsi, tipe, kuota, waktu_mulai)

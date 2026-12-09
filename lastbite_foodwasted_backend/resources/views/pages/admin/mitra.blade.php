@@ -7,6 +7,9 @@
     showModal: false,
     selectedMitra: null,
     modalTab: 'produk',
+    showWarningModal: false,
+    warningProduk: null,
+    warningAlasan: 'gambar_kurang_bagus',
     openModal(mitra) {
         this.selectedMitra = mitra;
         this.modalTab = 'produk';
@@ -17,8 +20,27 @@
         this.showModal = false;
         this.selectedMitra = null;
         document.body.classList.remove('overflow-hidden');
+    },
+    openWarning(produk) {
+        this.warningProduk = produk;
+        this.warningAlasan = 'gambar_kurang_bagus';
+        this.showWarningModal = true;
+    },
+    closeWarning() {
+        this.showWarningModal = false;
+        this.warningProduk = null;
     }
 }">
+    @if(session('success'))
+        <div class="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800">
+            {{ session('success') }}
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">
+            {{ session('error') }}
+        </div>
+    @endif
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl font-extrabold text-[#2F5D34]">Data Mitra</h1>
@@ -40,6 +62,7 @@
                         <th class="px-4 py-4">Kontak</th>
                         <th class="px-4 py-4">Produk</th>
                         <th class="px-4 py-4">Saldo</th>
+                        <th class="px-4 py-4 text-center">Status &amp; Peringatan</th>
                         <th class="px-4 py-4">Bergabung</th>
                         <th class="px-4 py-4 text-center">Aksi</th>
                     </tr>
@@ -79,6 +102,12 @@
                             $ktpExt = strtolower(pathinfo($mitra->foto_ktp ?? '', PATHINFO_EXTENSION));
                             $npwpExt = strtolower(pathinfo($mitra->foto_npwp ?? '', PATHINFO_EXTENSION));
                             $halalExt = strtolower(pathinfo($mitra->sertifikat_halal ?? '', PATHINFO_EXTENSION));
+                            $peringatanMitra = (int) ($mitra->jumlah_peringatan ?? 0);
+                            $batasMitra = (int) ($batasPeringatan ?? 3);
+                            $isNonaktif = $mitra->dinonaktifkan_sampai && \Carbon\Carbon::parse($mitra->dinonaktifkan_sampai)->greaterThan(now());
+                            $nonaktifSampaiTeks = $isNonaktif
+                                ? \App\Services\ModerasiService::formatTanggalJam(\Carbon\Carbon::parse($mitra->dinonaktifkan_sampai))
+                                : null;
                         @endphp
 
                         <tr class="border-t border-[#A7C957]/15 hover:bg-[#F8F6F2] transition">
@@ -104,6 +133,20 @@
 
                             <td class="px-4 py-4 font-bold text-[#2F5D34]">
                                 Rp {{ number_format($mitra->saldo ?? 0, 0, ',', '.') }}
+                            </td>
+
+                            <td class="px-4 py-4 text-center">
+                                <div class="inline-flex flex-col items-center gap-1">
+                                    @if($isNonaktif)
+                                        <span class="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700">Nonaktif</span>
+                                        <span class="text-[11px] font-semibold text-red-600">Sampai {{ $nonaktifSampaiTeks }}</span>
+                                    @else
+                                        <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-bold text-green-700">Aktif</span>
+                                    @endif
+                                    <span class="text-[11px] font-bold {{ $peringatanMitra > 0 ? 'text-amber-700' : 'text-[#4E7554]' }}">
+                                        Peringatan: {{ $peringatanMitra }} / {{ $batasMitra }}
+                                    </span>
+                                </div>
                             </td>
 
                             <td class="px-4 py-4 text-xs text-[#4E7554]">
@@ -137,7 +180,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-10 text-center text-[#4E7554]">
+                            <td colspan="7" class="px-6 py-10 text-center text-[#4E7554]">
                                 Belum ada data mitra aktif / disetujui.
                             </td>
                         </tr>
@@ -261,6 +304,14 @@
                                         <div class="mt-2 text-xs flex items-center gap-1.5 text-amber-800 bg-amber-50 p-2 rounded-xl">
                                             <span class="material-symbols-outlined text-sm text-amber-700">timer</span>
                                             <span>Kedaluwarsa (Exp): <strong x-text="p.kadaluarsa"></strong></span>
+                                        </div>
+
+                                        <div class="mt-3 pt-2 border-t border-gray-100 flex items-center justify-end">
+                                            <button type="button" @click="openWarning(p)"
+                                                class="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition">
+                                                <span class="material-symbols-outlined text-[15px]">warning</span>
+                                                Beri Peringatan
+                                            </button>
                                         </div>
                                     </div>
                                 </div>
@@ -387,6 +438,52 @@
                     Tutup
                 </button>
             </div>
+        </div>
+    </div>
+
+    {{-- ================= MODAL BERI PERINGATAN PRODUK ================= --}}
+    <div x-cloak x-show="showWarningModal" class="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div @click="closeWarning()" class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+        <div class="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h4 class="text-lg font-extrabold text-[#2F5D34]">Beri Peringatan Produk</h4>
+                    <p class="text-xs text-[#4E7554] mt-0.5">Produk: <strong x-text="warningProduk?.nama"></strong></p>
+                </div>
+                <button type="button" @click="closeWarning()" class="text-gray-400 hover:text-gray-600">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+
+            <form method="POST" :action="'/admin/produk/' + (warningProduk?.id || 0) + '/peringatan'" class="mt-4 space-y-3">
+                @csrf
+                <label class="flex items-start gap-3 rounded-2xl border p-3 cursor-pointer transition"
+                    :class="warningAlasan === 'gambar_kurang_bagus' ? 'border-[#2F5D34] bg-[#A7C957]/15' : 'border-gray-200'">
+                    <input type="radio" name="alasan" value="gambar_kurang_bagus" x-model="warningAlasan" class="mt-1">
+                    <div>
+                        <p class="text-sm font-bold text-[#2F5D34]">Gambar kurang bagus</p>
+                        <p class="text-xs text-[#4E7554]">Kirim notifikasi perbaikan foto. Tidak menambah hitungan pelanggaran.</p>
+                    </div>
+                </label>
+
+                <label class="flex items-start gap-3 rounded-2xl border p-3 cursor-pointer transition"
+                    :class="warningAlasan === 'gambar_tidak_pantas' ? 'border-red-500 bg-red-50' : 'border-gray-200'">
+                    <input type="radio" name="alasan" value="gambar_tidak_pantas" x-model="warningAlasan" class="mt-1">
+                    <div>
+                        <p class="text-sm font-bold text-red-700">Gambar tidak pantas / tidak senonoh</p>
+                        <p class="text-xs text-red-600">Kirim peringatan keras dan tambah hitungan pelanggaran mitra (+1).</p>
+                    </div>
+                </label>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" @click="closeWarning()" class="rounded-xl border border-gray-200 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50">
+                        Batal
+                    </button>
+                    <button type="submit" class="rounded-xl bg-[#2F5D34] px-4 py-2 text-xs font-bold text-white hover:bg-[#235139]">
+                        Kirim Peringatan
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

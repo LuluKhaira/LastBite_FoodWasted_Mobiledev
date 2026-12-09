@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\ModerasiService;
 use App\Services\OtpService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -78,7 +79,8 @@ class AuthController extends Controller
 
     public function me(Request $r)
     {
-        return $r->user();
+        ModerasiService::prosesPesananKedaluwarsaDenganJeda();
+        return ModerasiService::sinkronkanStatusPelanggan($r->user()->fresh());
     }
 
     public function logout(Request $r)

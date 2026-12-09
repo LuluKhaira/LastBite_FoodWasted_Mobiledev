@@ -27,6 +27,10 @@ class PetaController extends Controller
 
         $query = Mitra::query()
             ->where('status_verifikasi', 'disetujui')
+            ->where(function ($q) use ($nowWib) {
+                $q->whereNull('dinonaktifkan_sampai')
+                    ->orWhere('dinonaktifkan_sampai', '<=', $nowWib);
+            })
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
             ->where('latitude', '!=', 0)

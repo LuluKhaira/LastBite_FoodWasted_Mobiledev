@@ -52,6 +52,7 @@ class Pesanan extends Model
         $statusEnum = match ($this->status) {
             'siap', self::STATUS_READY_FOR_PICKUP         => self::STATUS_READY_FOR_PICKUP,
             'selesai', self::STATUS_COMPLETED             => self::STATUS_COMPLETED,
+            'tidak_diambil'                               => 'EXPIRED_NOT_PICKED_UP',
             'dibatalkan', self::STATUS_CANCELLED          => self::STATUS_CANCELLED,
             default                                       => ($this->status_bayar === 'lunas' || (int) $this->total <= 0)
                 ? self::STATUS_WAITING_PREPARATION
@@ -63,6 +64,7 @@ class Pesanan extends Model
             self::STATUS_WAITING_PREPARATION => 'Menunggu Konfirmasi & Penyiapan',
             self::STATUS_READY_FOR_PICKUP    => 'Siap Diambil',
             self::STATUS_COMPLETED           => 'Selesai',
+            'EXPIRED_NOT_PICKED_UP'          => 'Tidak Diambil',
             self::STATUS_CANCELLED           => 'Dibatalkan',
         };
 

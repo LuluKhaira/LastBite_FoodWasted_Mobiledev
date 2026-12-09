@@ -14,6 +14,12 @@ class ProdukController extends Controller
     {
         $q = Produk::with(['mitra', 'kategori', 'kategoriAsli', 'targetKategori'])->where('aktif', true);
 
+        $now = now('Asia/Jakarta');
+        $q->whereHas('mitra', function ($m) use ($now) {
+            $m->whereNull('dinonaktifkan_sampai')
+                ->orWhere('dinonaktifkan_sampai', '<=', $now);
+        });
+
         // Produk konsumsi manusia yang sudah lewat kadaluarsa tidak ditampilkan.
         $q->where(function ($w) {
             $w->where('tipe', '!=', Produk::TIPE_DIMAKAN)

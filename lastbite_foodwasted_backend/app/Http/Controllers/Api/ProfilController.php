@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notifikasi;
 use App\Models\Pesanan;
 use App\Models\User;
+use App\Services\ModerasiService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,8 +25,10 @@ class ProfilController extends Controller
     public function show(Request $r): JsonResponse
     {
         abort_unless($r->user(), 401, 'Unauthenticated.');
+        ModerasiService::prosesPesananKedaluwarsaDenganJeda();
+        $user = ModerasiService::sinkronkanStatusPelanggan($r->user()->fresh());
 
-        return response()->json(['data' => $this->payload($r->user())]);
+        return response()->json(['data' => $this->payload($user)]);
     }
 
     /** PUT /api/profil  {name, phone?} */
@@ -74,6 +78,13 @@ class ProfilController extends Controller
             $inisial .= mb_strtoupper(mb_substr($k, 0, 1));
         }
 
+        $diblokir = ModerasiService::apakahPelangganDiblokir($u);
+        $pesanBlokir = ModerasiService::pesanBlokirPelanggan($u);
+        $notifikasiBelumDibaca = Notifikasi::where('penerima_tipe', 'pelanggan')
+            ->where('penerima_id', $u->id)
+            ->whereNull('dibaca_pada')
+            ->count();
+
         return [
             'name'               => $nama,
             'email'              => (string) ($u->email ?? ''),
@@ -86,6 +97,15 @@ class ProfilController extends Controller
             'hemat_rupiah'       => $hemat,
             'voucher_tersedia'   => 0,                           // belum ada tabel voucher
             'metode_bayar'       => '',                          // belum ada fitur simpan metode bayar
+
+            // moderasi & peringatan pelanggan
+            'jumlah_peringatan'        => (int) ($u->jumlah_peringatan ?? 0),
+            'batas_peringatan'         => ModerasiService::batasPeringatan(),
+            'diblokir'                 => $diblokir,
+            'diblokir_sampai'          => $diblokir && $u->diblokir_sampai ? Carbon::parse($u->diblokir_sampai)->toIso8601String() : null,
+            'diblokir_sampai_teks'     => $diblokir && $u->diblokir_sampai ? ModerasiService::formatTanggalJam(Carbon::parse($u->diblokir_sampai)) : null,
+            'pesan_blokir'             => $pesanBlokir,
+            'notifikasi_belum_dibaca'  => (int) $notifikasiBelumDibaca,
 
             // dipakai halaman Keamanan Akun
             'email_terverifikasi'  => ! empty($u->email_verified_at),

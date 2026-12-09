@@ -4,6 +4,7 @@ import '../beranda/beranda_widgets.dart';
 import 'halaman_bantuan.dart';
 import 'halaman_keamanan.dart';
 import 'halaman_lokasi_favorit.dart';
+import 'halaman_notifikasi_pelanggan.dart';
 import 'halaman_tentang.dart';
 import 'halaman_ulasan.dart';
 import '../beranda/lb_nav.dart';
@@ -23,6 +24,11 @@ class ProfilData {
   final int hemat;
   final int voucher;
   final String metodeBayar;
+  final int jumlahPeringatan;
+  final int batasPeringatan;
+  final bool diblokir;
+  final String? pesanBlokir;
+  final int notifikasiBelumDibaca;
 
   const ProfilData({
     required this.name,
@@ -36,6 +42,11 @@ class ProfilData {
     required this.hemat,
     required this.voucher,
     required this.metodeBayar,
+    this.jumlahPeringatan = 0,
+    this.batasPeringatan = 3,
+    this.diblokir = false,
+    this.pesanBlokir,
+    this.notifikasiBelumDibaca = 0,
   });
 
   factory ProfilData.fromJson(Map<String, dynamic> j) {
@@ -55,6 +66,12 @@ class ProfilData {
       hemat: (j['hemat_rupiah'] as num?)?.toInt() ?? 0,
       voucher: (j['voucher_tersedia'] as num?)?.toInt() ?? 0,
       metodeBayar: (j['metode_bayar'] ?? '').toString(),
+      jumlahPeringatan: (j['jumlah_peringatan'] as num?)?.toInt() ?? 0,
+      batasPeringatan: (j['batas_peringatan'] as num?)?.toInt() ?? 3,
+      diblokir: j['diblokir'] == true || j['diblokir'] == 1,
+      pesanBlokir: j['pesan_blokir']?.toString(),
+      notifikasiBelumDibaca:
+          (j['notifikasi_belum_dibaca'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -346,6 +363,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
           onEdit: _edit,
           onLevelTap: () => _detailLevel(d),
         ),
+        const SizedBox(height: 12),
+        _KartuStatusPeringatan(data: d),
         const _SectionLabel('PREFERENSI'),
         _MenuGroup(children: [
           _MenuTile(
@@ -368,6 +387,21 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
         const _SectionLabel('AKTIVITAS PENYELAMATAN'),
         _MenuGroup(children: [
+          _MenuTile(
+            icon: Icons.notifications_outlined,
+            title: 'Notifikasi & Peringatan',
+            trailingText: d.notifikasiBelumDibaca > 0
+                ? '${d.notifikasiBelumDibaca} baru'
+                : null,
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const HalamanNotifikasiPelanggan()),
+              );
+              if (mounted) _muat(silent: true);
+            },
+          ),
           _MenuTile(
             icon: Icons.star_border_rounded,
             title: 'Ulasan & Penilaian Resto',
@@ -565,6 +599,74 @@ class _KartuProfil extends StatelessWidget {
                       size: 22, color: LbColors.textGrey),
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KartuStatusPeringatan extends StatelessWidget {
+  final ProfilData data;
+  const _KartuStatusPeringatan({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final adaBlokir = data.diblokir && (data.pesanBlokir?.isNotEmpty ?? false);
+    final adaPeringatan = data.jumlahPeringatan > 0;
+    final bgColor = adaBlokir
+        ? const Color(0xFFFDECEA)
+        : (adaPeringatan ? const Color(0xFFFFF8E1) : Colors.white);
+    final borderColor = adaBlokir
+        ? const Color(0xFFF3C2B8)
+        : (adaPeringatan ? const Color(0xFFFFE082) : LbColors.border);
+    final iconColor = adaBlokir
+        ? const Color(0xFFC62828)
+        : (adaPeringatan ? const Color(0xFFEF6C00) : LbColors.sageDeep);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            adaBlokir ? Icons.block_rounded : Icons.warning_amber_rounded,
+            size: 22,
+            color: iconColor,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Peringatan: ${data.jumlahPeringatan} dari ${data.batasPeringatan}',
+                  style: LbText.heading(
+                    13.5,
+                    weight: FontWeight.w700,
+                    color: adaBlokir ? const Color(0xFFC62828) : LbColors.forest,
+                  ),
+                ),
+                if (adaBlokir) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    data.pesanBlokir!,
+                    style: LbText.body(
+                      12.5,
+                      weight: FontWeight.w600,
+                      color: const Color(0xFF8E1C1C),
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
