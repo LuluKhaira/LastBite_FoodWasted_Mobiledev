@@ -299,7 +299,7 @@ class ApiService {
     }
   }
 
-  static Future<List<Map<String, dynamic>>> getNotifikasiMitra(
+  static Future<Map<String, dynamic>> getNotifikasiMitraDetail(
     String phoneNumber,
   ) async {
     final response = await http.post(
@@ -314,18 +314,24 @@ class ApiService {
     if (response.statusCode == 200) {
       final decoded = jsonDecode(response.body);
       final list = decoded['data'];
-      if (list is List) {
-        return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      }
-      return const [];
+      final items = list is List
+          ? list.map((e) => Map<String, dynamic>.from(e as Map)).toList()
+          : <Map<String, dynamic>>[];
+      return {
+        'data': items,
+        'belum_dibaca': (decoded['belum_dibaca'] as num?)?.toInt() ?? 0,
+      };
     }
     throw Exception(_pesanError(response));
   }
 
-  static Future<void> tandaiNotifikasiMitraDibaca(String phoneNumber) async {
+  static Future<void> tandaiSatuNotifikasiMitraDibaca(
+    String phoneNumber,
+    int id,
+  ) async {
     try {
       await http.post(
-        Uri.parse('$baseUrl/mitra/notifikasi/baca'),
+        Uri.parse('$baseUrl/mitra/notifikasi/$id/baca'),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -333,6 +339,62 @@ class ApiService {
         body: jsonEncode({'phone': phoneNumber}),
       );
     } catch (_) {}
+  }
+
+  static Future<bool> hapusNotifikasiMitra(
+    String phoneNumber,
+    int id,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/mitra/notifikasi/$id/hapus'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({'phone': phoneNumber}),
+    );
+    if (response.statusCode == 200) {
+      final b = jsonDecode(response.body);
+      return b['success'] == true;
+    }
+    throw Exception(_pesanError(response));
+  }
+
+  static Future<void> tandaiNotifikasiMitraDibaca(String phoneNumber) async {
+    try {
+      await http.post(
+        Uri.parse('$baseUrl/mitra/notifikasi/baca-semua'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({'phone': phoneNumber}),
+      );
+    } catch (_) {}
+  }
+
+  static Future<Map<String, dynamic>> getUlasanTokoMitra(
+    int idMitra, {
+    int? bintang,
+    int page = 1,
+    int perPage = 10,
+  }) async {
+    final params = <String, String>{
+      'page': '$page',
+      'per_page': '$perPage',
+      if (bintang != null && bintang >= 1 && bintang <= 5) 'bintang': '$bintang',
+    };
+    final uri = Uri.parse('$baseUrl/toko/$idMitra/ulasan')
+        .replace(queryParameters: params);
+    final response = await http.get(
+      uri,
+      headers: {'Accept': 'application/json'},
+    );
+
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(jsonDecode(response.body));
+    }
+    throw Exception(_pesanError(response));
   }
 
   static Future<Map<String, dynamic>?> getMitraDashboard(

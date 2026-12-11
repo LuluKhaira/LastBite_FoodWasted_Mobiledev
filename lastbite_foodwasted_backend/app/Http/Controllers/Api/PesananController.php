@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notifikasi;
 use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Services\ModerasiService;
@@ -76,7 +77,7 @@ class PesananController extends Controller
             $hargaSatuan = $isSedekah ? 0 : (int) $produk->harga;
             $total = ($data['qty'] * $hargaSatuan) + $biayaLayanan;
 
-            return Pesanan::create([
+            $baru = Pesanan::create([
                 'kode'              => $this->buatKode(),
                 'user_id'           => $r->user()->id,
                 'produk_id'         => $produk->id,
@@ -101,6 +102,21 @@ class PesananController extends Controller
                 'catatan'           => $data['catatan'] ?? null,
                 'estimasi_menit'    => 20,
             ]);
+
+            if ($produk->id_mitra) {
+                Notifikasi::create([
+                    'penerima_tipe'  => 'mitra',
+                    'penerima_id'    => $produk->id_mitra,
+                    'judul'          => 'Pesanan Baru Masuk',
+                    'pesan'          => "Pesanan #{$baru->kode} ({$data['qty']}x {$produk->nama}) menunggu konfirmasi toko.",
+                    'jenis'          => 'pesanan_baru',
+                    'is_peringatan'  => false,
+                    'referensi_tipe' => 'pesanan',
+                    'referensi_id'   => $baru->id,
+                ]);
+            }
+
+            return $baru;
         });
 
         return response()->json([
@@ -167,6 +183,19 @@ class PesananController extends Controller
             // 3. Ubah status menjadi CANCELLED
             $p->status = 'dibatalkan';
             $p->save();
+
+            if ($p->id_mitra) {
+                Notifikasi::create([
+                    'penerima_tipe'  => 'mitra',
+                    'penerima_id'    => $p->id_mitra,
+                    'judul'          => 'Pesanan Dibatalkan Pelanggan',
+                    'pesan'          => "Pesanan #{$p->kode} telah dibatalkan oleh pelanggan.",
+                    'jenis'          => 'pesanan_dibatalkan',
+                    'is_peringatan'  => false,
+                    'referensi_tipe' => 'pesanan',
+                    'referensi_id'   => $p->id,
+                ]);
+            }
 
             Log::info("Pesanan {$p->kode} dibatalkan oleh user {$p->user_id}. Stok produk #{$p->produk_id} dikembalikan (+{$p->qty}).");
         });

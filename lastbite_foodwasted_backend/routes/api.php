@@ -67,7 +67,12 @@ Route::post('/mitra/produk/template', [\App\Http\Controllers\Api\dashboard_mitra
 Route::post('/mitra/jam-buka', [JamOperasionalController::class, 'show']);
 Route::post('/mitra/jam-buka/simpan', [JamOperasionalController::class, 'simpan']);
 Route::post('/mitra/notifikasi', [NotifikasiController::class, 'mitra']);
+Route::post('/mitra/notifikasi/unread-count', [NotifikasiController::class, 'unreadMitra']);
 Route::post('/mitra/notifikasi/baca', [NotifikasiController::class, 'bacaMitra']);
+Route::post('/mitra/notifikasi/baca-semua', [NotifikasiController::class, 'bacaMitra']);
+Route::post('/mitra/notifikasi/{id}/baca', [NotifikasiController::class, 'bacaSatuMitra'])->whereNumber('id');
+Route::post('/mitra/notifikasi/{id}/hapus', [NotifikasiController::class, 'hapusMitra'])->whereNumber('id');
+Route::delete('/mitra/notifikasi/{id}', [NotifikasiController::class, 'hapusMitra'])->whereNumber('id');
 
 // daftar & masuk via WhatsApp OTP & Email OTP
 Route::prefix('auth')->group(function () {
@@ -138,7 +143,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/profil', [ProfilController::class, 'show']);
     Route::put('/profil', [ProfilController::class, 'update']);
     Route::get('/notifikasi', [NotifikasiController::class, 'pelanggan']);
+    Route::get('/notifikasi/unread-count', [NotifikasiController::class, 'unreadPelanggan']);
     Route::post('/notifikasi/baca', [NotifikasiController::class, 'bacaPelanggan']);
+    Route::post('/notifikasi/baca-semua', [NotifikasiController::class, 'bacaPelanggan']);
+    Route::post('/notifikasi/{id}/baca', [NotifikasiController::class, 'bacaSatuPelanggan'])->whereNumber('id');
+    Route::delete('/notifikasi/{id}', [NotifikasiController::class, 'hapusPelanggan'])->whereNumber('id');
     Route::put('/akun/password', [AkunController::class, 'ubahPassword']);
     Route::post('/akun/logout-lainnya', [AkunController::class, 'logoutLainnya']);
 

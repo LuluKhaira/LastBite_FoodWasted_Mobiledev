@@ -59,7 +59,7 @@ class _MitraProdukScreenState extends State<MitraProdukScreen> {
   bool _isLoading = true;
   bool _isTokoBuka = true;
   List<Produk> _produk = [];
-  String _namaToko = 'Holland Bakery – Batam Center';
+  String _namaToko = 'Toko Mitra';
 
   int _pesananAktif = 0;
   bool _nonaktif = false;

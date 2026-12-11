@@ -267,20 +267,36 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
                     shape: BoxShape.circle,
                   ),
                   child: Stack(
+                    clipBehavior: Clip.none,
                     alignment: Alignment.center,
                     children: [
                       const Icon(Icons.notifications_none_rounded,
                           color: AppColors.textDark, size: 22),
                       if (_notifikasiBelumDibaca > 0)
                         Positioned(
-                          top: 8,
-                          right: 8,
+                          top: -4,
+                          right: -4,
                           child: Container(
-                            width: 9,
-                            height: 9,
-                            decoration: const BoxDecoration(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 1.5),
+                            constraints: const BoxConstraints(
+                                minWidth: 18, minHeight: 18),
+                            decoration: BoxDecoration(
                               color: AppColors.merah,
-                              shape: BoxShape.circle,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                  color: Colors.white, width: 1.5),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              _notifikasiBelumDibaca > 99
+                                  ? '99+'
+                                  : '$_notifikasiBelumDibaca',
+                              style: AppColors.body(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),

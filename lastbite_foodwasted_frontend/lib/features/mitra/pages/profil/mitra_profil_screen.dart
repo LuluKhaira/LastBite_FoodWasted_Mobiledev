@@ -11,16 +11,13 @@ import 'package:lastbite_foodwasted_mobiledev/features/welcome_screen.dart';
 
 import 'jam_buka_screen.dart';
 import 'atur_lokasi_toko_screen.dart';
-import 'rekening_screen.dart';
 import 'ulasan_screen.dart';
 import 'edit_profil_toko_screen.dart';
 import 'pin_sandi_screen.dart';
 import 'notifikasi_pengaturan_screen.dart';
 import 'riwayat_transaksi_screen.dart';
-import 'paket_terselamatkan_screen.dart';
 
 class _UI {
-  static Color get primary => AppColors.primary;
   static Color get primaryText => AppColors.zaitun;
   static Color get primaryBg => AppColors.hijauMuda;
   static Color get textSoft => const Color(0xFF6B6B6B);
@@ -38,13 +35,13 @@ class MitraProfilScreen extends StatefulWidget {
 
 class _MitraProfilScreenState extends State<MitraProfilScreen> {
   bool _isLoading = true;
-  bool _isTokoBuka = true;
+  String? _error;
 
-  String _namaToko = 'Holland Bakery';
-  String _alamat = 'Jl. Engku Putri No. 8, Batam Center';
-  String _rating = '4.9';
-  String _ulasan = '180+ Ulasan';
-  int _paketTerselamatkan = 142;
+  int? _idMitra;
+  String _namaToko = 'Toko Mitra';
+  String _alamat = '';
+  double _ratingRata = 0.0;
+  int _jumlahUlasan = 0;
   int _pesananAktif = 0;
   bool _lokasiLengkap = false;
   double? _tokoLat;
@@ -64,41 +61,55 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
   }
 
   Future<void> _muatProfil() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     final data = await ApiService.getMitraDashboard(widget.phoneNumber);
     if (!mounted) return;
 
-    if (data != null) {
-      final toko = Map<String, dynamic>.from(data['toko'] ?? {});
-      final moderasi = Map<String, dynamic>.from(data['moderasi'] ?? {});
-      final riwayatRaw = moderasi['riwayat_peringatan'];
+    if (data == null) {
       setState(() {
-        if (toko['nama'] != null && toko['nama'].toString().isNotEmpty) {
-          _namaToko = toko['nama'].toString();
-        }
-        if (toko['alamat'] != null && toko['alamat'].toString().trim().isNotEmpty) {
-          _alamat = toko['alamat'].toString().trim();
-        }
-        _isTokoBuka = toko['buka'] == true;
-        _lokasiLengkap = data['lokasi_lengkap'] == true;
-        _tokoLat = (toko['latitude'] as num?)?.toDouble();
-        _tokoLng = (toko['longitude'] as num?)?.toDouble();
-        _jumlahPeringatan =
-            (moderasi['jumlah_peringatan'] as num?)?.toInt() ?? 0;
-        _batasPeringatan = (moderasi['batas_peringatan'] as num?)?.toInt() ?? 3;
-        _nonaktif = moderasi['nonaktif'] == true;
-        _pesanNonaktif = moderasi['pesan_nonaktif']?.toString();
-        _notifikasiBelumDibaca =
-            (moderasi['notifikasi_belum_dibaca'] as num?)?.toInt() ?? 0;
-        _riwayatPeringatan = riwayatRaw is List
-            ? riwayatRaw
-                .map((e) => Map<String, dynamic>.from(e as Map))
-                .toList()
-            : const [];
+        _isLoading = false;
+        _error = 'Gagal memuat profil toko. Periksa koneksi Anda.';
       });
+      return;
     }
 
-    setState(() => _isLoading = false);
+    final toko = Map<String, dynamic>.from(data['toko'] ?? {});
+    final ringkasan = Map<String, dynamic>.from(data['ringkasan'] ?? {});
+    final moderasi = Map<String, dynamic>.from(data['moderasi'] ?? {});
+    final riwayatRaw = moderasi['riwayat_peringatan'];
+    setState(() {
+      _isLoading = false;
+      _idMitra = (toko['id_mitra'] as num?)?.toInt();
+      if (toko['nama'] != null && toko['nama'].toString().trim().isNotEmpty) {
+        _namaToko = toko['nama'].toString().trim();
+      }
+      _alamat = (toko['alamat'] ?? '').toString().trim();
+      _ratingRata = ((toko['rating_rata'] ?? ringkasan['rating_rata']) as num?)
+              ?.toDouble() ??
+          0.0;
+      _jumlahUlasan =
+          ((toko['jumlah_ulasan'] ?? ringkasan['jumlah_ulasan']) as num?)
+                  ?.toInt() ??
+              0;
+      _lokasiLengkap = data['lokasi_lengkap'] == true;
+      _tokoLat = (toko['latitude'] as num?)?.toDouble();
+      _tokoLng = (toko['longitude'] as num?)?.toDouble();
+      _jumlahPeringatan =
+          (moderasi['jumlah_peringatan'] as num?)?.toInt() ?? 0;
+      _batasPeringatan = (moderasi['batas_peringatan'] as num?)?.toInt() ?? 3;
+      _nonaktif = moderasi['nonaktif'] == true;
+      _pesanNonaktif = moderasi['pesan_nonaktif']?.toString();
+      _notifikasiBelumDibaca =
+          (moderasi['notifikasi_belum_dibaca'] as num?)?.toInt() ?? 0;
+      _riwayatPeringatan = riwayatRaw is List
+          ? riwayatRaw
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList()
+          : const [];
+    });
   }
 
   Future<void> _muatJumlahPesanan() async {
@@ -108,15 +119,6 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
         _pesananAktif = int.tryParse('${data['pesanan_aktif']}') ?? 0;
       });
     }
-  }
-
-  Future<void> _ubahStatusToko(bool buka) async {
-    setState(() => _isTokoBuka = buka);
-    final ok = await ApiService.setTokoStatus(widget.phoneNumber, buka);
-    if (!mounted || ok) return;
-
-    setState(() => _isTokoBuka = !buka);
-    _info('Gagal mengubah status toko.');
   }
 
   void _buka(Widget halaman) {
@@ -259,17 +261,6 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
     );
   }
 
-  void _info(String pesan) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(pesan, style: AppColors.body(color: Colors.white)),
-        backgroundColor: AppColors.textDark,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -321,7 +312,31 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
                   padding: EdgeInsets.all(16),
                   child: ListShimmerLoading(count: 3),
                 )
-              : SingleChildScrollView(
+              : _error != null
+                  ? SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        children: [
+                          const SizedBox(height: 80),
+                          const Icon(Icons.cloud_off_rounded,
+                              size: 48, color: AppColors.textSoft),
+                          const SizedBox(height: 12),
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: AppColors.body(
+                                fontSize: 13.5, color: _UI.textSoft),
+                          ),
+                          const SizedBox(height: 14),
+                          OutlinedButton(
+                            onPressed: _muatProfil,
+                            child: const Text('Coba lagi'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   child: Column(
                     children: [
@@ -599,110 +614,91 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
         children: [
           Text(
             _namaToko,
+            textAlign: TextAlign.center,
             style: AppColors.heading(fontSize: 18),
           ),
-          const SizedBox(height: 4),
-          Text(
-            _alamat,
-            textAlign: TextAlign.center,
-            style: AppColors.body(fontSize: 12, color: _UI.textSoft),
-          ),
+          if (_alamat.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              _alamat,
+              textAlign: TextAlign.center,
+              style: AppColors.body(fontSize: 12, color: _UI.textSoft),
+            ),
+          ],
           const SizedBox(height: 16),
           const Divider(height: 1, color: AppColors.hijauMuda),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _buildStatItem(
-                  icon: Icons.star_rounded,
-                  color: Colors.amber,
-                  value: _rating,
-                  label: _ulasan,
-                  onTap: () => _buka(
-                    UlasanScreen(rating: _rating, jumlahUlasan: _ulasan),
+          const SizedBox(height: 14),
+          // Kartu rating murni informasi (tidak bisa ditekan, tanpa onTap/ripple)
+          if (_jumlahUlasan > 0)
+            Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.star_rounded,
+                        color: Colors.amber, size: 22),
+                    const SizedBox(width: 6),
+                    Text(
+                      _ratingRata.toStringAsFixed(1),
+                      style: AppColors.heading(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$_jumlahUlasan Ulasan',
+                  style: AppColors.body(fontSize: 12, color: _UI.textSoft),
+                ),
+              ],
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.star_outline_rounded,
+                    color: _UI.textSoft, size: 20),
+                const SizedBox(width: 6),
+                Text(
+                  'Belum ada ulasan',
+                  style: AppColors.body(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _UI.textSoft,
                   ),
                 ),
-              ),
-              Container(
-                width: 1,
-                height: 40,
-                color: AppColors.hijauMuda,
-              ),
-              Expanded(
-                child: _buildStatItem(
-                  icon: Icons.eco_rounded,
-                  color: _UI.primaryText,
-                  value: '$_paketTerselamatkan',
-                  label: 'Paket Terselamatkan',
-                  onTap: () => _buka(
-                    PaketTerselamatkanScreen(total: _paketTerselamatkan),
-                  ),
-                ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildStatItem({
-    required IconData icon,
-    required Color color,
-    required String value,
-    required String label,
-    VoidCallback? onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 18),
-            const SizedBox(width: 4),
-            Text(
-              value,
-              style: AppColors.heading(fontSize: 16),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: AppColors.body(fontSize: 11, color: _UI.textSoft),
-        ),
-      ],
-      ),
-    );
-  }
-
-  // --- GRID MENU ---
+  // --- GRID MENU (Jam Buka & Ulasan seimbang tanpa ruang kosong) ---
   Widget _buildGridMenu() {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _buildGridItem(
-          icon: Icons.access_time_rounded,
-          label: 'Jam Buka',
-          onTap: () => _buka(JamBukaScreen(phoneNumber: widget.phoneNumber)),
+        Expanded(
+          child: _buildGridItem(
+            icon: Icons.access_time_rounded,
+            label: 'Jam Buka',
+            onTap: () => _buka(JamBukaScreen(phoneNumber: widget.phoneNumber)),
+          ),
         ),
-        _buildGridItem(
-          icon: Icons.account_balance_outlined,
-          label: 'Rekening',
-          onTap: () => _buka(RekeningScreen(namaToko: _namaToko)),
-        ),
-        _buildGridItem(
-          icon: Icons.chat_bubble_outline,
-          label: 'Ulasan',
-          onTap: () => _buka(UlasanScreen(rating: _rating, jumlahUlasan: _ulasan)),
-        ),
-        _buildGridItem(
-          icon: Icons.shopping_bag_outlined,
-          label: 'Wadah',
-          onTap: () => _info('Pengaturan Wadah'),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _buildGridItem(
+            icon: Icons.chat_bubble_outline,
+            label: 'Ulasan',
+            onTap: () => _buka(
+              UlasanScreen(
+                idMitra: _idMitra,
+                namaToko: _namaToko,
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -715,16 +711,16 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-        width: 70,
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: _UI.border),
         ),
-        child: Column(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
               padding: const EdgeInsets.all(8),
@@ -734,10 +730,10 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
               ),
               child: Icon(icon, color: AppColors.textDark, size: 20),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(width: 10),
             Text(
               label,
-              style: AppColors.body(fontSize: 11, fontWeight: FontWeight.w600),
+              style: AppColors.heading(fontSize: 13.5),
             ),
           ],
         ),
@@ -812,12 +808,6 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
             icon: Icons.receipt_long_outlined,
             title: 'Riwayat Transaksi',
             onTap: () => _buka(const RiwayatTransaksiScreen()),
-          ),
-          _buildDivider(),
-          _buildMenuItem(
-            icon: Icons.headset_mic_outlined,
-            title: 'Pusat Bantuan Mitra',
-            onTap: () => _info('Hubungi CS'),
           ),
         ],
       ),

@@ -311,15 +311,36 @@ class ApiService {
     return Map<String, dynamic>.from(d['data']);
   }
 
-  static Future<List<Map<String, dynamic>>> getNotifikasiPelanggan() async {
+  static Future<Map<String, dynamic>> getNotifikasiPelangganDetail() async {
     final d = _handle(await _kirim(http.get(Uri.parse('$baseUrl/notifikasi'),
         headers: await _headers(auth: true))));
+    return {
+      'data': List<Map<String, dynamic>>.from(d['data'] ?? []),
+      'belum_dibaca': (d['belum_dibaca'] as num?)?.toInt() ?? 0,
+    };
+  }
+
+  static Future<List<Map<String, dynamic>>> getNotifikasiPelanggan() async {
+    final d = await getNotifikasiPelangganDetail();
     return List<Map<String, dynamic>>.from(d['data'] ?? []);
   }
 
+  static Future<void> tandaiSatuNotifikasiDibaca(int id) async {
+    try {
+      await _kirim(http.post(Uri.parse('$baseUrl/notifikasi/$id/baca'),
+          headers: await _headers(auth: true)));
+    } catch (_) {}
+  }
+
   static Future<void> tandaiNotifikasiDibaca() async {
-    await _kirim(http.post(Uri.parse('$baseUrl/notifikasi/baca'),
+    await _kirim(http.post(Uri.parse('$baseUrl/notifikasi/baca-semua'),
         headers: await _headers(auth: true)));
+  }
+
+  static Future<void> hapusNotifikasiPelanggan(int id) async {
+    final r = await _kirim(http.delete(Uri.parse('$baseUrl/notifikasi/$id'),
+        headers: await _headers(auth: true)));
+    _handle(r);
   }
 
   static Future<Map<String, dynamic>> updateProfil({

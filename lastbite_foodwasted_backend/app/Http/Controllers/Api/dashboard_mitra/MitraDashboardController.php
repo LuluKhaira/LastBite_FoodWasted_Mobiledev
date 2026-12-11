@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\dashboard_mitra;
 use App\Http\Controllers\Controller;
 use App\Models\Mitra;
 use App\Models\Notifikasi;
+use App\Models\Ulasan;
 use App\Services\ModerasiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -85,6 +86,12 @@ class MitraDashboardController extends Controller
         $porsiSedekah      = (int)   (clone $hariIni)->where('skema_harga', 'sedekah')->sum('qty');
         $nilaiSedekah      = (float) (clone $hariIni)->where('skema_harga', 'sedekah')->sum('nilai_sedekah');
 
+        $ulasanQuery = Ulasan::where('id_mitra', $idMitra);
+        $jumlahUlasan = (int) (clone $ulasanQuery)->count();
+        $ratingRata = $jumlahUlasan > 0
+            ? round((float) (clone $ulasanQuery)->avg('rating'), 1)
+            : 0.0;
+
         $surplus = DB::table('produks')
             ->where('id_mitra', $idMitra)
             ->where('aktif', 1)
@@ -115,11 +122,14 @@ class MitraDashboardController extends Controller
             'success' => true,
             'data' => [
                 'toko' => [
-                    'nama'      => $mitra->nama_usaha ?? 'Toko Mitra',
-                    'alamat'    => $mitra->alamat ?? '',
-                    'buka'      => $buka,
-                    'latitude'  => $lat,
-                    'longitude' => $lng,
+                    'id_mitra'      => (int) $mitra->id_mitra,
+                    'nama'          => $mitra->nama_usaha ?? 'Toko Mitra',
+                    'alamat'        => $mitra->alamat ?? '',
+                    'buka'          => $buka,
+                    'latitude'      => $lat,
+                    'longitude'     => $lng,
+                    'rating_rata'   => $ratingRata,
+                    'jumlah_ulasan' => $jumlahUlasan,
                 ],
                 'jam_operasional_lengkap' => $jamLengkap,
                 'lokasi_lengkap'          => $lokasiLengkap,
@@ -131,6 +141,8 @@ class MitraDashboardController extends Controller
                     'co2_kg'              => $co2HariIni,
                     'porsi_sedekah'       => $porsiSedekah,
                     'nilai_sedekah'       => $nilaiSedekah,
+                    'rating_rata'         => $ratingRata,
+                    'jumlah_ulasan'       => $jumlahUlasan,
                 ],
                 'surplus' => $surplus,
                 'moderasi' => [

@@ -1,41 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
+import 'package:lastbite_foodwasted_mobiledev/core/widgets/shimmer_loading/app_shimmer_loading.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/beranda/widgets/kartu_ulasan_toko.dart';
+import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 import 'widgets/profil_ui.dart';
 
-class _Ulasan {
-  final String nama;
-  final int bintang;
-  final String tanggal;
-  final String produk;
-  final String komentar;
-
-  const _Ulasan(this.nama, this.bintang, this.tanggal, this.produk, this.komentar);
-}
-
-// Data contoh. TODO: ganti dengan data ulasan dari API.
-const List<_Ulasan> _semuaUlasan = [
-  _Ulasan('Rina A.', 5, '2 hari lalu', 'Paket Roti Manis',
-      'Rotinya masih lembut dan porsinya banyak. Harganya murah banget!'),
-  _Ulasan('Budi S.', 5, '3 hari lalu', 'Bakery & Pastry Box',
-      'Pengambilan cepat, penjualnya ramah. Pasti beli lagi.'),
-  _Ulasan('Dewi K.', 4, '5 hari lalu', 'Paket Roti Manis',
-      'Enak, tapi pas saya ambil pilihan rotinya sudah agak sedikit.'),
-  _Ulasan('Andi P.', 5, '1 minggu lalu', 'Paket Hemat Sore',
-      'Worth it. Ikut menyelamatkan makanan sekaligus hemat.'),
-  _Ulasan('Siska M.', 3, '1 minggu lalu', 'Bakery & Pastry Box',
-      'Rasa oke, hanya antrean pengambilan agak lama.'),
-  _Ulasan('Fajar R.', 4, '2 minggu lalu', 'Paket Hemat Sore',
-      'Kemasannya rapi dan isinya sesuai deskripsi.'),
-];
-
+/// Halaman Ulasan Mitra (mengambil data asli dari backend GET /api/toko/{idMitra}/ulasan).
 class UlasanScreen extends StatefulWidget {
-  final String rating;
-  final String jumlahUlasan;
+  final int? idMitra;
+  final String namaToko;
 
   const UlasanScreen({
     super.key,
-    this.rating = '4.9',
-    this.jumlahUlasan = '180+ Ulasan',
+    required this.idMitra,
+    required this.namaToko,
   });
 
   @override
@@ -43,81 +21,228 @@ class UlasanScreen extends StatefulWidget {
 }
 
 class _UlasanScreenState extends State<UlasanScreen> {
-  String _filter = 'Semua';
-  static const _filters = ['Semua', '5 ★', '4 ★', '3 ★ ke bawah'];
+  int? _bintang; // null = Semua
+  bool _memuat = true;
+  bool _memuatLagi = false;
+  String? _error;
 
-  List<_Ulasan> get _tampil {
-    switch (_filter) {
-      case '5 ★':
-        return _semuaUlasan.where((u) => u.bintang == 5).toList();
-      case '4 ★':
-        return _semuaUlasan.where((u) => u.bintang == 4).toList();
-      case '3 ★ ke bawah':
-        return _semuaUlasan.where((u) => u.bintang <= 3).toList();
-      default:
-        return _semuaUlasan;
+  Map<String, dynamic> _ringkasan = const {};
+  List<Map<String, dynamic>> _ulasan = const [];
+  int _halaman = 1;
+  int _halamanTerakhir = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _muatUlasan();
+  }
+
+  Future<void> _muatUlasan({bool reset = true}) async {
+    final idMitra = widget.idMitra;
+    if (idMitra == null || idMitra <= 0) {
+      setState(() {
+        _memuat = false;
+        _error = 'Identitas toko tidak tersedia.';
+      });
+      return;
     }
+
+    if (reset) {
+      setState(() {
+        _memuat = true;
+        _error = null;
+        _halaman = 1;
+      });
+    } else {
+      setState(() => _memuatLagi = true);
+    }
+
+    try {
+      final page = reset ? 1 : _halaman + 1;
+      final res = await ApiService.getUlasanTokoMitra(
+        idMitra,
+        bintang: _bintang,
+        page: page,
+        perPage: 10,
+      );
+      if (!mounted) return;
+
+      final baru = List<Map<String, dynamic>>.from(res['data'] ?? const []);
+      final meta = Map<String, dynamic>.from(res['meta'] ?? const {});
+      final ringkasan =
+          Map<String, dynamic>.from(res['ringkasan'] ?? const {});
+
+      setState(() {
+        _ringkasan = ringkasan;
+        _ulasan = reset ? baru : [..._ulasan, ...baru];
+        _halaman = (meta['current_page'] as num?)?.toInt() ?? page;
+        _halamanTerakhir = (meta['last_page'] as num?)?.toInt() ?? 1;
+        _memuat = false;
+        _memuatLagi = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _memuat = false;
+        _memuatLagi = false;
+      });
+    }
+  }
+
+  void _pilihFilter(int? bintang) {
+    if (_bintang == bintang) return;
+    setState(() => _bintang = bintang);
+    _muatUlasan(reset: true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final daftar = _tampil;
-    return ProfilSubScaffold(
-      title: 'Ulasan',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _ringkasan(),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _filters.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, i) => ProfilChip(
-                label: _filters[i],
-                active: _filter == _filters[i],
-                onTap: () => setState(() => _filter = _filters[i]),
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: AppBar(
+        backgroundColor: AppColors.bg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textDark),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text('Ulasan', style: AppColors.heading(fontSize: 17)),
+      ),
+      body: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_memuat && _ringkasan.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: ListShimmerLoading(count: 4),
+      );
+    }
+
+    if (_error != null && _ringkasan.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.reviews_outlined,
+                  size: 46, color: AppColors.textSoft),
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: AppColors.body(fontSize: 13, color: ProfilUI.textSoft),
               ),
-            ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => _muatUlasan(reset: true),
+                child: const Text('Coba lagi'),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          if (daftar.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: Text(
-                  'Belum ada ulasan untuk filter ini',
-                  style: AppColors.body(color: ProfilUI.textSoft),
+        ),
+      );
+    }
+
+    final rataRata = (_ringkasan['rata_rata'] as num?)?.toDouble() ?? 0.0;
+    final jumlah = (_ringkasan['jumlah'] as num?)?.toInt() ?? 0;
+    final perBintang =
+        Map<String, dynamic>.from(_ringkasan['per_bintang'] ?? const {});
+
+    return RefreshIndicator(
+      color: AppColors.zaitun,
+      onRefresh: () => _muatUlasan(reset: true),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          _ringkasanKartu(rataRata, jumlah, perBintang),
+          const SizedBox(height: 14),
+          _chipFilter(jumlah, perBintang),
+          const SizedBox(height: 14),
+          if (_memuat)
+            const ListShimmerLoading(count: 3)
+          else if (_ulasan.isEmpty)
+            ProfilCard(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: Center(
+                  child: Column(
+                    children: [
+                      const Icon(Icons.rate_review_outlined,
+                          size: 40, color: AppColors.textSoft),
+                      const SizedBox(height: 8),
+                      Text(
+                        _bintang == null
+                            ? 'Belum ada ulasan dari pembeli'
+                            : 'Belum ada ulasan $_bintang Bintang',
+                        textAlign: TextAlign.center,
+                        style: AppColors.body(
+                          fontSize: 13.5,
+                          color: ProfilUI.textSoft,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             )
-          else
-            ...daftar.map(_kartu),
+          else ...[
+            for (var i = 0; i < _ulasan.length; i++) ...[
+              KartuUlasanToko(ulasan: _ulasan[i]),
+              if (i < _ulasan.length - 1) const SizedBox(height: 12),
+            ],
+            if (_halaman < _halamanTerakhir) ...[
+              const SizedBox(height: 16),
+              Center(
+                child: OutlinedButton(
+                  onPressed:
+                      _memuatLagi ? null : () => _muatUlasan(reset: false),
+                  child: _memuatLagi
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Muat lebih banyak'),
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
   }
 
-  Widget _bintang(int n, {double size = 16}) {
+  Widget _bintangBaris(double nilai, {double size = 16}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: List.generate(
-        5,
-        (i) => Icon(
-          i < n ? Icons.star_rounded : Icons.star_outline_rounded,
+      children: List.generate(5, (i) {
+        final full = nilai >= i + 1;
+        final half = !full && nilai >= i + 0.5;
+        return Icon(
+          full
+              ? Icons.star_rounded
+              : (half ? Icons.star_half_rounded : Icons.star_outline_rounded),
           size: size,
           color: AppColors.orange,
-        ),
-      ),
+        );
+      }),
     );
   }
 
-  Widget _ringkasan() {
-    const dist = [128, 36, 10, 4, 2]; // jumlah bintang 5 sampai 1 (contoh)
-    final total = dist.reduce((a, b) => a + b);
-    final rataBulat = (double.tryParse(widget.rating) ?? 5).round();
+  Widget _ringkasanKartu(
+    double rataRata,
+    int jumlah,
+    Map<String, dynamic> perBintang,
+  ) {
+    final totalDenominator = jumlah > 0 ? jumlah : 1;
 
     return ProfilCard(
       child: Row(
@@ -125,13 +250,14 @@ class _UlasanScreenState extends State<UlasanScreen> {
           Column(
             children: [
               Text(
-                widget.rating,
-                style: AppColors.heading(fontSize: 38, fontWeight: FontWeight.w800),
+                rataRata.toStringAsFixed(1),
+                style:
+                    AppColors.heading(fontSize: 36, fontWeight: FontWeight.w800),
               ),
-              _bintang(rataBulat),
+              _bintangBaris(rataRata),
               const SizedBox(height: 6),
               Text(
-                widget.jumlahUlasan,
+                jumlah > 0 ? '$jumlah Ulasan' : 'Belum ada ulasan',
                 style: AppColors.body(fontSize: 11.5, color: ProfilUI.textSoft),
               ),
             ],
@@ -140,19 +266,20 @@ class _UlasanScreenState extends State<UlasanScreen> {
           Expanded(
             child: Column(
               children: List.generate(5, (i) {
-                final bintang = 5 - i;
+                final b = 5 - i;
+                final count = (perBintang['$b'] as num?)?.toInt() ?? 0;
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  padding: const EdgeInsets.symmetric(vertical: 2.5),
                   child: Row(
                     children: [
                       Text(
-                        '$bintang',
+                        '$b',
                         style: AppColors.body(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 3),
                       const Icon(Icons.star_rounded,
                           size: 12, color: AppColors.orange),
                       const SizedBox(width: 8),
@@ -160,11 +287,23 @@ class _UlasanScreenState extends State<UlasanScreen> {
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(8),
                           child: LinearProgressIndicator(
-                            value: dist[i] / total,
+                            value: jumlah == 0 ? 0 : count / totalDenominator,
                             minHeight: 6,
                             backgroundColor: AppColors.hijauMuda,
-                            valueColor: const AlwaysStoppedAnimation(
-                                AppColors.primary),
+                            valueColor:
+                                const AlwaysStoppedAnimation(AppColors.primary),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 24,
+                        child: Text(
+                          '$count',
+                          textAlign: TextAlign.right,
+                          style: AppColors.body(
+                            fontSize: 11,
+                            color: ProfilUI.textSoft,
                           ),
                         ),
                       ),
@@ -179,56 +318,31 @@ class _UlasanScreenState extends State<UlasanScreen> {
     );
   }
 
-  Widget _kartu(_Ulasan u) {
-    return ProfilCard(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: AppColors.hijauMuda,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  u.nama.substring(0, 1),
-                  style: AppColors.heading(fontSize: 15),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(u.nama, style: AppColors.heading(fontSize: 14)),
-                    const SizedBox(height: 2),
-                    _bintang(u.bintang, size: 14),
-                  ],
-                ),
-              ),
-              Text(
-                u.tanggal,
-                style: AppColors.body(fontSize: 11, color: ProfilUI.textSoft),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ProfilPill(
-            text: u.produk,
-            background: AppColors.hijauMuda,
-            foreground: AppColors.textDark,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            u.komentar,
-            style: AppColors.body(fontSize: 13, height: 1.45),
-          ),
-        ],
+  Widget _chipFilter(int jumlahSemua, Map<String, dynamic> perBintang) {
+    final opsi = <({int? bintang, String label})>[
+      (bintang: null, label: 'Semua ($jumlahSemua)'),
+      for (var b = 5; b >= 1; b--)
+        (
+          bintang: b,
+          label: '$b Bintang (${(perBintang['$b'] as num?)?.toInt() ?? 0})',
+        ),
+    ];
+
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: opsi.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final item = opsi[i];
+          return ProfilChip(
+            label: item.label,
+            active: _bintang == item.bintang,
+            onTap: () => _pilihFilter(item.bintang),
+          );
+        },
       ),
     );
   }

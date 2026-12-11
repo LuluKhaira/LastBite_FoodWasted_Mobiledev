@@ -37,8 +37,32 @@ class Notifikasi extends Model
             'nonaktif_akun'         => 'Akun dinonaktifkan',
             'pesanan_tidak_diambil' => 'Pesanan tidak diambil',
             'blokir_akun'           => 'Akun diistirahatkan',
-            default                 => 'Peringatan',
+            'pesanan_baru'          => 'Pesanan baru',
+            'pesanan_siap'          => 'Pesanan siap diambil',
+            'pesanan_selesai'       => 'Pesanan selesai',
+            'pesanan_dibatalkan'    => 'Pesanan dibatalkan',
+            'pesanan_ditolak'       => 'Pesanan ditolak',
+            default                 => 'Informasi',
         };
+    }
+
+    public function kategoriIkon(): string
+    {
+        if ($this->is_peringatan || in_array($this->jenis, [
+            'gambar_kurang_bagus',
+            'gambar_tidak_pantas',
+            'nonaktif_akun',
+            'pesanan_tidak_diambil',
+            'blokir_akun',
+        ], true)) {
+            return 'peringatan';
+        }
+
+        if (str_starts_with((string) $this->jenis, 'pesanan_')) {
+            return 'pesanan';
+        }
+
+        return 'info';
     }
 
     public function toApi(): array
@@ -46,6 +70,28 @@ class Notifikasi extends Model
         $t = $this->created_at
             ? $this->created_at->copy()->timezone('Asia/Jakarta')
             : now('Asia/Jakarta');
+        $sekarang = now('Asia/Jakarta');
+
+        if ($t->isSameDay($sekarang)) {
+            $grupWaktu = 'Hari ini';
+        } elseif ($t->isSameDay($sekarang->copy()->subDay())) {
+            $grupWaktu = 'Kemarin';
+        } else {
+            $grupWaktu = 'Sebelumnya';
+        }
+
+        $selisihMenit = (int) $t->diffInMinutes($sekarang);
+        if ($selisihMenit < 1) {
+            $waktuRelatif = 'Baru saja';
+        } elseif ($selisihMenit < 60) {
+            $waktuRelatif = $selisihMenit . ' menit lalu';
+        } elseif ($t->diffInHours($sekarang) < 24 && $t->isSameDay($sekarang)) {
+            $waktuRelatif = (int) $t->diffInHours($sekarang) . ' jam lalu';
+        } elseif ($t->isSameDay($sekarang->copy()->subDay())) {
+            $waktuRelatif = 'Kemarin, ' . $t->format('H.i');
+        } else {
+            $waktuRelatif = $t->locale('id')->translatedFormat('d M Y');
+        }
 
         return [
             'id'                   => $this->id,
@@ -54,9 +100,12 @@ class Notifikasi extends Model
             'pesan'                => $this->pesan,
             'jenis'                => $this->jenis,
             'jenis_label'          => self::labelJenis($this->jenis),
+            'kategori_ikon'        => $this->kategoriIkon(),
             'is_peringatan'        => (bool) $this->is_peringatan,
             'menambah_pelanggaran' => (bool) $this->menambah_pelanggaran,
             'sudah_dibaca'         => $this->dibaca_pada !== null,
+            'grup_waktu'           => $grupWaktu,
+            'waktu_relatif'        => $waktuRelatif,
             'tanggal'              => $t->locale('id')->translatedFormat('d M Y'),
             'jam'                  => $t->format('H.i') . ' WIB',
             'created_at'           => $this->created_at?->toIso8601String(),

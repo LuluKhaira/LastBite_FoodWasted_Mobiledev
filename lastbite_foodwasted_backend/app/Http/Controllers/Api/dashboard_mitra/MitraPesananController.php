@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\dashboard_mitra;
 
 use App\Http\Controllers\Controller;
 use App\Models\Mitra;
+use App\Models\Notifikasi;
 use App\Models\Pesanan;
 use App\Services\ModerasiService;
 use Illuminate\Http\JsonResponse;
@@ -102,6 +103,19 @@ class MitraPesananController extends Controller
             'kode_ambil'  => $p->kode_ambil ?: $this->buatKodeAmbil(),
         ]);
 
+        if ($p->user_id) {
+            Notifikasi::create([
+                'penerima_tipe'  => 'pelanggan',
+                'penerima_id'    => $p->user_id,
+                'judul'          => 'Pesanan Siap Diambil',
+                'pesan'          => "Pesanan #{$p->kode} sudah siap. Tunjukkan kode {$p->kode_ambil} saat mengambil di toko.",
+                'jenis'          => 'pesanan_siap',
+                'is_peringatan'  => false,
+                'referensi_tipe' => 'pesanan',
+                'referensi_id'   => $p->id,
+            ]);
+        }
+
         return response()->json(['data' => $p->fresh()->toApi()]);
     }
 
@@ -119,6 +133,19 @@ class MitraPesananController extends Controller
         }
 
         $p->update(['status' => 'dibatalkan']);
+
+        if ($p->user_id) {
+            Notifikasi::create([
+                'penerima_tipe'  => 'pelanggan',
+                'penerima_id'    => $p->user_id,
+                'judul'          => 'Pesanan Dibatalkan Toko',
+                'pesan'          => "Maaf, pesanan #{$p->kode} tidak dapat diproses oleh toko.",
+                'jenis'          => 'pesanan_ditolak',
+                'is_peringatan'  => false,
+                'referensi_tipe' => 'pesanan',
+                'referensi_id'   => $p->id,
+            ]);
+        }
 
         return response()->json(['data' => $p->fresh()->toApi()]);
     }
@@ -188,6 +215,19 @@ class MitraPesananController extends Controller
     DB::transaction(function () use ($p, $mitra, $pendapatan) {
         $p->update(['status' => 'selesai', 'diambil_at' => now()]);
         $mitra->increment('saldo', $pendapatan);
+
+        if ($p->user_id) {
+            Notifikasi::create([
+                'penerima_tipe'  => 'pelanggan',
+                'penerima_id'    => $p->user_id,
+                'judul'          => 'Pesanan Selesai Diambil',
+                'pesan'          => "Pesanan #{$p->kode} telah selesai diambil. Yuk beri ulasan untuk toko!",
+                'jenis'          => 'pesanan_selesai',
+                'is_peringatan'  => false,
+                'referensi_tipe' => 'pesanan',
+                'referensi_id'   => $p->id,
+            ]);
+        }
     });
     $mitra->refresh();
 

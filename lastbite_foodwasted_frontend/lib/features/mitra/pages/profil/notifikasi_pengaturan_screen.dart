@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
+import 'widgets/daftar_notifikasi_card.dart';
 import 'widgets/profil_ui.dart';
 
 class _Opsi {
@@ -36,9 +37,6 @@ class _NotifikasiPengaturanScreenState
     'stok_menipis': true,
     'produk_tayang': true,
     'jam_tutup': false,
-    'promo': false,
-    'suara': true,
-    'getar': true,
   };
 
   static const _aktivitas = [
@@ -57,15 +55,6 @@ class _NotifikasiPengaturanScreenState
         'Saat produk terjadwal sudah tayang', Icons.event_available_outlined),
     _Opsi('jam_tutup', 'Pengingat jam tutup',
         '30 menit sebelum toko tutup', Icons.access_time_rounded),
-  ];
-
-  static const _umum = [
-    _Opsi('promo', 'Promo & tips mitra',
-        'Info program dan tips meningkatkan penjualan', Icons.campaign_outlined),
-    _Opsi('suara', 'Suara notifikasi', 'Bunyikan nada saat notifikasi masuk',
-        Icons.volume_up_outlined),
-    _Opsi('getar', 'Getar', 'Getarkan perangkat saat notifikasi masuk',
-        Icons.vibration_rounded),
   ];
 
   @override
@@ -88,11 +77,10 @@ class _NotifikasiPengaturanScreenState
     });
 
     try {
-      final hasil = await ApiService.getNotifikasiMitra(phone);
-      await ApiService.tandaiNotifikasiMitraDibaca(phone);
+      final hasil = await ApiService.getNotifikasiMitraDetail(phone);
       if (!mounted) return;
       setState(() {
-        _daftar = hasil;
+        _daftar = List<Map<String, dynamic>>.from(hasil['data'] ?? const []);
         _memuat = false;
       });
     } catch (e) {
@@ -104,29 +92,140 @@ class _NotifikasiPengaturanScreenState
     }
   }
 
+  Future<void> _tandaiSemuaDibaca() async {
+    final phone = widget.phoneNumber;
+    if (phone == null || phone.trim().isEmpty) return;
+
+    setState(() {
+      _daftar = _daftar
+          .map((e) => {...e, 'sudah_dibaca': true})
+          .toList(growable: false);
+    });
+    await ApiService.tandaiNotifikasiMitraDibaca(phone);
+  }
+
+  Future<void> _bukaDetailItem(Map<String, dynamic> item) async {
+    final phone = widget.phoneNumber;
+    final id = (item['id'] as num?)?.toInt();
+
+    if (phone != null && id != null && item['sudah_dibaca'] != true) {
+      setState(() {
+        _daftar = _daftar
+            .map((e) => e['id'] == id ? {...e, 'sudah_dibaca': true} : e)
+            .toList(growable: false);
+      });
+      await ApiService.tandaiSatuNotifikasiMitraDibaca(phone, id);
+    }
+
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text((item['judul'] ?? 'Notifikasi').toString()),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text((item['pesan'] ?? '').toString()),
+            if ((item['tanggal'] ?? '').toString().isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                '${item['tanggal']} · ${item['jam'] ?? ''}',
+                style: AppColors.body(fontSize: 11.5, color: ProfilUI.textSoft),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _hapusItem(Map<String, dynamic> item) async {
+    final phone = widget.phoneNumber;
+    final id = (item['id'] as num?)?.toInt();
+    if (phone == null || id == null) return;
+
+    final cadangan = List<Map<String, dynamic>>.from(_daftar);
+    setState(() {
+      _daftar = _daftar.where((e) => e['id'] != id).toList(growable: false);
+    });
+
+    try {
+      await ApiService.hapusNotifikasiMitra(phone, id);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _daftar = cadangan);
+      profilSnack(context, 'Gagal menghapus notifikasi.', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final punyaPhone =
         widget.phoneNumber != null && widget.phoneNumber!.trim().isNotEmpty;
+    final adaBelumDibaca = _daftar.any((e) => e['sudah_dibaca'] != true);
 
-    return ProfilSubScaffold(
-      title: 'Notifikasi',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: AppBar(
+        backgroundColor: AppColors.bg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textDark),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text('Notifikasi', style: AppColors.heading(fontSize: 17)),
+        actions: [
+          if (_tab == 0 && punyaPhone && adaBelumDibaca)
+            TextButton(
+              onPressed: _tandaiSemuaDibaca,
+              child: Text(
+                'Tandai semua dibaca',
+                style: AppColors.body(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.zaitun,
+                ),
+              ),
+            ),
+        ],
+      ),
+      body: Column(
         children: [
-          if (punyaPhone) ...[
-            _buildTabSwitch(),
-            const SizedBox(height: 16),
-          ],
-          if (_tab == 0 && punyaPhone)
-            _buildDaftarNotifikasi()
-          else ...[
-            _seksi('Aktivitas toko', _aktivitas),
-            const SizedBox(height: 20),
-            _seksi('Pengingat', _pengingat),
-            const SizedBox(height: 20),
-            _seksi('Umum', _umum),
-          ],
+          if (punyaPhone)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: _buildTabSwitch(),
+            ),
+          Expanded(
+            child: (_tab == 0 && punyaPhone)
+                ? DaftarNotifikasiPanel(
+                    memuat: _memuat,
+                    error: _error,
+                    daftar: _daftar,
+                    onRefresh: _muatNotifikasi,
+                    onTapItem: _bukaDetailItem,
+                    onDismissItem: _hapusItem,
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _seksi('Aktivitas toko', _aktivitas),
+                        const SizedBox(height: 20),
+                        _seksi('Pengingat', _pengingat),
+                      ],
+                    ),
+                  ),
+          ),
         ],
       ),
     );
@@ -170,153 +269,6 @@ class _NotifikasiPengaturanScreenState
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildDaftarNotifikasi() {
-    if (_memuat) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-      );
-    }
-
-    if (_error != null) {
-      return ProfilCard(
-        child: Column(
-          children: [
-            const Icon(Icons.cloud_off_rounded,
-                size: 40, color: AppColors.textSoft),
-            const SizedBox(height: 8),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: AppColors.body(fontSize: 13, color: ProfilUI.textSoft),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: _muatNotifikasi,
-              child: const Text('Coba lagi'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (_daftar.isEmpty) {
-      return ProfilCard(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 28),
-          child: Center(
-            child: Column(
-              children: [
-                const Icon(Icons.notifications_none_rounded,
-                    size: 42, color: AppColors.textSoft),
-                const SizedBox(height: 8),
-                Text(
-                  'Belum ada notifikasi',
-                  style: AppColors.heading(fontSize: 14.5),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Peringatan produk atau info penting dari admin tampil di sini.',
-                  textAlign: TextAlign.center,
-                  style: AppColors.body(fontSize: 12.5, color: ProfilUI.textSoft),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        for (var i = 0; i < _daftar.length; i++) ...[
-          _kartuNotifikasi(_daftar[i]),
-          if (i < _daftar.length - 1) const SizedBox(height: 10),
-        ],
-      ],
-    );
-  }
-
-  Widget _kartuNotifikasi(Map<String, dynamic> item) {
-    final isPeringatan = item['is_peringatan'] == true;
-    final menambahPelanggaran = item['menambah_pelanggaran'] == true;
-    final tanggal = (item['tanggal'] ?? '').toString();
-    final jam = (item['jam'] ?? '').toString();
-    final waktu = [tanggal, jam].where((s) => s.isNotEmpty).join(' · ');
-
-    final warnaLatarIkon = menambahPelanggaran
-        ? AppColors.merah.withValues(alpha: 0.12)
-        : (isPeringatan
-            ? AppColors.orange.withValues(alpha: 0.14)
-            : AppColors.hijauMuda);
-    final warnaIkon = menambahPelanggaran
-        ? AppColors.merah
-        : (isPeringatan ? AppColors.orange : AppColors.textDark);
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: menambahPelanggaran
-              ? AppColors.merah.withValues(alpha: 0.35)
-              : ProfilUI.border,
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: warnaLatarIkon,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              isPeringatan
-                  ? Icons.warning_amber_rounded
-                  : Icons.notifications_none_rounded,
-              size: 20,
-              color: warnaIkon,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  (item['judul'] ?? 'Notifikasi').toString(),
-                  style: AppColors.heading(fontSize: 13.5),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  (item['pesan'] ?? '').toString(),
-                  style: AppColors.body(
-                    fontSize: 12.5,
-                    color: AppColors.textDark,
-                    height: 1.4,
-                  ),
-                ),
-                if (waktu.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    waktu,
-                    style: AppColors.body(fontSize: 11, color: ProfilUI.textSoft),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
