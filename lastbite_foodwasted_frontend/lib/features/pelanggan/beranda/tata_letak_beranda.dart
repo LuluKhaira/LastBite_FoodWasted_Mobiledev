@@ -62,8 +62,9 @@ class _BerandaLayoutState extends State<BerandaLayout> {
   static bool _sudahMasuk = false;
   late final bool _animasi;
 
-  // Nama pengguna untuk sapaan "Halo, [Nama]!"
+  // Nama & foto pengguna untuk sapaan "Halo, [Nama]!"
   String _namaUser = 'Lulu';
+  String? _fotoUser;
   String? _pesanBlokir;
 
   // Status alamat lokasi pengguna (default: Batam Center)
@@ -104,6 +105,7 @@ class _BerandaLayoutState extends State<BerandaLayout> {
     try {
       final p = await ApiService.getProfil();
       final n = (p['name'] ?? '').toString().trim();
+      final foto = (p['foto_profil'] ?? '').toString().trim();
       final diblokir = p['diblokir'] == true || p['diblokir'] == 1;
       final pesanBlokir = (p['pesan_blokir'] ?? '').toString().trim();
       if (!mounted) return;
@@ -111,6 +113,7 @@ class _BerandaLayoutState extends State<BerandaLayout> {
         if (n.isNotEmpty) {
           _namaUser = n.split(' ').first;
         }
+        _fotoUser = foto.isNotEmpty ? foto : null;
         _pesanBlokir = diblokir && pesanBlokir.isNotEmpty ? pesanBlokir : null;
       });
     } catch (_) {}
@@ -225,6 +228,8 @@ class _BerandaLayoutState extends State<BerandaLayout> {
                 durasi: const Duration(milliseconds: 650),
                 child: LbHeaderHijau(
                   namaUser: _namaUser,
+                  fotoUrl: _fotoUser,
+                  tampilkanSapaan: true,
                   children: [
                     LbMuncul(
                       aktif: _animasi,

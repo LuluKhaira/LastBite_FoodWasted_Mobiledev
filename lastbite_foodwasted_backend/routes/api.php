@@ -152,6 +152,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // profil & akun
     Route::get('/profil', [ProfilController::class, 'show']);
     Route::put('/profil', [ProfilController::class, 'update']);
+    Route::post('/profil', [ProfilController::class, 'update']);
     Route::get('/notifikasi', [NotifikasiController::class, 'pelanggan']);
     Route::get('/notifikasi/unread-count', [NotifikasiController::class, 'unreadPelanggan']);
     Route::post('/notifikasi/baca', [NotifikasiController::class, 'bacaPelanggan']);

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../../core/config/api_config.dart';
 import '../beranda/api_service.dart';
 import '../beranda/beranda_widgets.dart';
 import 'halaman_bantuan.dart';
+import 'halaman_edit_profil.dart';
 import 'halaman_keamanan.dart';
 import 'halaman_lokasi_favorit.dart';
 import 'halaman_notifikasi_pelanggan.dart';
@@ -14,8 +16,10 @@ const String kVersiAplikasi = 'v2.4.1';
 
 class ProfilData {
   final String name;
+  final String username;
   final String email;
   final String phone;
+  final String? fotoProfil;
   final String inisial;
   final bool isVip;
   final int level;
@@ -32,8 +36,10 @@ class ProfilData {
 
   const ProfilData({
     required this.name,
+    this.username = '',
     required this.email,
     required this.phone,
+    this.fotoProfil,
     required this.inisial,
     required this.isVip,
     required this.level,
@@ -52,10 +58,13 @@ class ProfilData {
   factory ProfilData.fromJson(Map<String, dynamic> j) {
     final nama = (j['name'] ?? '').toString();
     final inisial = (j['inisial'] ?? '').toString();
+    final resolvedFoto = ApiConfig.resolveImageUrl(j['foto_profil']);
     return ProfilData(
       name: nama,
+      username: (j['username'] ?? '').toString().trim(),
       email: (j['email'] ?? '').toString(),
       phone: (j['phone'] ?? '').toString(),
+      fotoProfil: resolvedFoto.isNotEmpty ? resolvedFoto : null,
       inisial: inisial.isNotEmpty
           ? inisial
           : (nama.isNotEmpty ? nama.substring(0, 1).toUpperCase() : '?'),
@@ -188,7 +197,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 children: [
                   for (final t in [
                     ('${d.paket}', 'Paket diselamatkan'),
-                    (d.kgText, 'kg makanan'),
                     (lbRp(d.hemat), 'Total hemat'),
                   ])
                     Expanded(
@@ -227,13 +235,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
   Future<void> _edit() async {
     final d = _data;
     if (d == null) return;
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _EditProfilSheet(nama: d.name, phone: d.phone),
+    final ok = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => HalamanEditProfil(data: d),
+      ),
     );
-    if (ok == true) {
+    if (ok == true && mounted) {
       _snack('Profil berhasil diperbarui');
       _muat(silent: true);
     }
@@ -497,10 +505,37 @@ class _KartuProfil extends StatelessWidget {
                           colors: [LbColors.sage, LbColors.sageDeep],
                         ),
                       ),
-                      child: Text(
-                        data.inisial,
-                        style: LbText.heading(26,
-                            weight: FontWeight.w700, color: Colors.white),
+                      child: ClipOval(
+                        child: SizedBox(
+                          width: 78,
+                          height: 78,
+                          child: (data.fotoProfil != null &&
+                                  data.fotoProfil!.isNotEmpty)
+                              ? Image.network(
+                                  data.fotoProfil!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Center(
+                                    child: Text(
+                                      data.inisial,
+                                      style: LbText.heading(
+                                        26,
+                                        weight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : Center(
+                                  child: Text(
+                                    data.inisial,
+                                    style: LbText.heading(
+                                      26,
+                                      weight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                        ),
                       ),
                     ),
                     Positioned(
@@ -530,16 +565,22 @@ class _KartuProfil extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: LbText.heading(18, weight: FontWeight.w700, height: 1.2)),
-                    const SizedBox(height: 3),
-                    Text(data.email,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: LbText.body(12.5)),
-                    if (data.phone.isNotEmpty)
+                    if (data.username.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text('@${data.username}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: LbText.body(12.5,
+                              weight: FontWeight.w700,
+                              color: LbColors.sageDeep)),
+                    ],
+                    if (data.phone.isNotEmpty) ...[
+                      const SizedBox(height: 2),
                       Text(data.phone,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: LbText.body(12.5)),
+                    ],
                   ],
                 ),
               ),
@@ -586,7 +627,7 @@ class _KartuProfil extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Telah menyelamatkan ${data.kgText} kg makanan',
+                          'Telah menyelamatkan ${data.paket} paket makanan',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: LbText.body(12.5,
@@ -816,163 +857,6 @@ class _TombolKeluar extends StatelessWidget {
                 style: LbText.heading(15,
                     weight: FontWeight.w600, color: LbColors.peachDeep)),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EditProfilSheet extends StatefulWidget {
-  final String nama;
-  final String phone;
-  const _EditProfilSheet({required this.nama, required this.phone});
-
-  @override
-  State<_EditProfilSheet> createState() => _EditProfilSheetState();
-}
-
-class _EditProfilSheetState extends State<_EditProfilSheet> {
-  late final TextEditingController _nama = TextEditingController(text: widget.nama);
-  late final TextEditingController _phone = TextEditingController(text: widget.phone);
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _nama.dispose();
-    _phone.dispose();
-    super.dispose();
-  }
-
-  Future<void> _simpan() async {
-    if (_nama.text.trim().isEmpty) {
-      setState(() => _error = 'Nama tidak boleh kosong');
-      return;
-    }
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      final phone = _phone.text.trim();
-      await ApiService.updateProfil(
-        name: _nama.text.trim(),
-        phone: phone.isEmpty ? null : phone,
-      );
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = e.toString().replaceFirst('Exception: ', '');
-      });
-    }
-  }
-
-  InputDecoration _deco(String label, IconData icon) => InputDecoration(
-        labelText: label,
-        labelStyle: LbText.body(13),
-        prefixIcon: Icon(icon, color: LbColors.sageDeep, size: 21),
-        filled: true,
-        fillColor: LbColors.offWhite,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: LbColors.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: LbColors.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: LbColors.sageDeep, width: 1.6),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: LbColors.border,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text('Edit Profil', style: LbText.heading(18, weight: FontWeight.w700)),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _nama,
-                textCapitalization: TextCapitalization.words,
-                cursorColor: LbColors.sageDeep,
-                style: LbText.body(14, color: LbColors.forest),
-                decoration: _deco('Nama lengkap', Icons.person_outline_rounded),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                cursorColor: LbColors.sageDeep,
-                style: LbText.body(14, color: LbColors.forest),
-                decoration: _deco('Nomor HP (+62...)', Icons.phone_outlined),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(_error!,
-                    style: LbText.body(12.5, color: LbColors.peachDeep)),
-              ],
-              const SizedBox(height: 18),
-              GestureDetector(
-                onTap: _saving ? null : _simpan,
-                child: Container(
-                  height: 54,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(28),
-                    gradient: const LinearGradient(
-                      colors: [LbColors.sage, LbColors.sageDeep],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: LbColors.sage.withValues(alpha: 0.45),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: _saving
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2.5, color: Colors.white),
-                        )
-                      : Text('Simpan',
-                          style: LbText.heading(15,
-                              weight: FontWeight.w600, color: Colors.white)),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

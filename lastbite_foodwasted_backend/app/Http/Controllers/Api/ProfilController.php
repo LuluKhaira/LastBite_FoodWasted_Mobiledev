@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Mitra;
 use App\Models\Notifikasi;
 use App\Models\Pesanan;
 use App\Models\User;
@@ -31,17 +32,42 @@ class ProfilController extends Controller
         return response()->json(['data' => $this->payload($user)]);
     }
 
-    /** PUT /api/profil  {name, phone?} */
+    /** PUT|POST /api/profil {name, username?, phone?, foto?, hapus_foto?} */
     public function update(Request $r): JsonResponse
     {
         $v = $r->validate([
-            'name'  => 'required|string|max:100',
-            'phone' => 'nullable|string|max:20',
+            'name'       => 'required|string|min:2|max:100',
+            'username'   => ['nullable', 'string', 'min:3', 'max:8', 'regex:/^[A-Za-z0-9_]+$/'],
+            'phone'      => 'nullable|string|max:20',
+            'foto'       => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'hapus_foto' => 'nullable|boolean',
+        ], [
+            'name.required'  => 'Nama wajib diisi.',
+            'name.min'       => 'Nama minimal 2 karakter.',
+            'username.min'   => 'Username minimal 3 karakter.',
+            'username.max'   => 'Username maksimal 8 karakter.',
+            'username.regex' => 'Username hanya boleh huruf, angka, dan garis bawah (_).',
+            'foto.image'     => 'File foto profil harus berupa gambar.',
+            'foto.mimes'     => 'Format foto harus JPG, PNG, atau WEBP.',
+            'foto.max'       => 'Ukuran foto maksimal 4 MB.',
         ]);
 
         $u = $r->user();
         abort_unless($u, 401, 'Unauthenticated.');
         $data = ['name' => trim($v['name'])];
+
+        if ($r->has('username')) {
+            $uname = strtolower(trim((string) ($v['username'] ?? '')));
+            if ($uname !== '') {
+                $dipakaiUname = User::whereRaw('LOWER(username) = ?', [$uname])
+                    ->where('id', '!=', $u->id)
+                    ->exists();
+                if ($dipakaiUname) {
+                    throw ValidationException::withMessages(['username' => 'Username sudah dipakai akun lain.']);
+                }
+                $data['username'] = $uname;
+            }
+        }
 
         if (! empty($v['phone'])) {
             $hp = $this->normalisasiHp($v['phone']);
@@ -52,7 +78,28 @@ class ProfilController extends Controller
             if ($dipakai) {
                 throw ValidationException::withMessages(['phone' => 'Nomor HP sudah dipakai akun lain.']);
             }
+            $lokal = '0' . substr($hp, 2);
+            $dipakaiMitra = Mitra::where('no_whatsapp', $hp)->orWhere('no_whatsapp', $lokal)->exists();
+            if ($dipakaiMitra) {
+                throw ValidationException::withMessages(['phone' => 'Nomor HP ini sudah terdaftar sebagai akun mitra.']);
+            }
             $data[self::KOLOM_HP] = $hp;
+        }
+
+        if ($r->hasFile('foto')) {
+            $file = $r->file('foto');
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+            $namaFile = 'user_' . $u->id . '_' . time() . '_' . uniqid() . '.' . $ext;
+            $folder = storage_path('app/public/pelanggan/profil');
+            if (! is_dir($folder)) {
+                @mkdir($folder, 0775, true);
+            }
+            $file->move($folder, $namaFile);
+            $this->hapusFileFotoLama($u->foto_profil ?? null);
+            $data['foto_profil'] = 'pelanggan/profil/' . $namaFile;
+        } elseif ($r->boolean('hapus_foto')) {
+            $this->hapusFileFotoLama($u->foto_profil ?? null);
+            $data['foto_profil'] = null;
         }
 
         $u->forceFill($data)->save();
@@ -87,8 +134,10 @@ class ProfilController extends Controller
 
         return [
             'name'               => $nama,
+            'username'           => (string) ($u->username ?? ''),
             'email'              => (string) ($u->email ?? ''),
             'phone'              => (string) ($u->{self::KOLOM_HP} ?? ''),
+            'foto_profil'        => $u->fotoProfilUrl(),
             'inisial'            => $inisial,
             'is_vip'             => false,                       // belum ada fitur langganan
             'level'              => 1 + intdiv($paket, self::PAKET_PER_LEVEL),
@@ -126,5 +175,21 @@ class ProfilController extends Controller
             $d = '62' . $d;
         }
         return $d;
+    }
+
+    private function hapusFileFotoLama(?string $path): void
+    {
+        if (! $path) {
+            return;
+        }
+        $clean = ltrim(trim($path), '/');
+        if (! str_starts_with($clean, 'pelanggan/profil/')) {
+            return;
+        }
+        foreach ([storage_path('app/public/' . $clean), public_path('storage/' . $clean)] as $lokasi) {
+            if (is_file($lokasi)) {
+                @unlink($lokasi);
+            }
+        }
     }
 }

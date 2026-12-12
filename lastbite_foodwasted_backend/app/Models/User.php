@@ -26,6 +26,7 @@ class User extends Authenticatable
         'email',
         'password',
         'no_hp',
+        'foto_profil',
         'jumlah_peringatan',
         'diblokir_sampai',
     ];
@@ -53,5 +54,10 @@ class User extends Authenticatable
             'jumlah_peringatan' => 'integer',
             'diblokir_sampai' => 'datetime',
         ];
+    }
+
+    public function fotoProfilUrl(): ?string
+    {
+        return Mitra::resolveFotoProfilUrl($this->foto_profil ?? null);
     }
 }

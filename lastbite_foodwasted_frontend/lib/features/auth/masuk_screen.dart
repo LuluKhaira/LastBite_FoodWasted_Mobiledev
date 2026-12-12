@@ -94,7 +94,7 @@ class _MasukScreenState extends State<MasukScreen> {
     } else {
       authSnack(
         context,
-        'Nomor/email atau kata sandi salah.',
+        'Username/nomor HP atau kata sandi salah.',
         error: true,
       );
     }

@@ -9,12 +9,14 @@ class LbHeaderHijau extends StatelessWidget {
   final List<Widget> children;
   final String? namaUser;
   final String? fotoUrl;
+  final bool tampilkanSapaan;
 
   const LbHeaderHijau({
     super.key,
     required this.children,
     this.namaUser,
     this.fotoUrl,
+    this.tampilkanSapaan = false,
   });
 
   @override
@@ -44,8 +46,9 @@ class LbHeaderHijau extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Baris Atas: Avatar + Sapaan Pengguna + Badge Penyelamat
-            Row(
+            if (tampilkanSapaan) ...[
+              // Baris Atas: Avatar + Sapaan Pengguna + Badge Penyelamat
+              Row(
               children: [
                 // Avatar dengan indikator online hijau
                 Stack(
@@ -168,8 +171,9 @@ class LbHeaderHijau extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
+            ],
 
-            // Widget anak (Kolom Pencarian)
+            // Widget anak (Kolom Pencarian / Judul Halaman)
             ...children,
           ],
         ),

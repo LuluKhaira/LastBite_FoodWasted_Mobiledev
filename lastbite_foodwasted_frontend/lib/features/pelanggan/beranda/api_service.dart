@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/config/api_config.dart';
 import 'package:cross_file/cross_file.dart';
@@ -348,14 +349,80 @@ class ApiService {
     _handle(r);
   }
 
+  static MediaType _imageMediaType(String filename, Uint8List bytes) {
+    final dot = filename.lastIndexOf('.');
+    var ext = dot != -1 && dot < filename.length - 1
+        ? filename.substring(dot + 1).toLowerCase()
+        : '';
+    if (ext.isEmpty && bytes.length >= 4) {
+      if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+        ext = 'jpg';
+      } else if (bytes[0] == 0x89 &&
+          bytes[1] == 0x50 &&
+          bytes[2] == 0x4E &&
+          bytes[3] == 0x47) {
+        ext = 'png';
+      } else if (bytes.length >= 12 &&
+          bytes[0] == 0x52 &&
+          bytes[1] == 0x49 &&
+          bytes[2] == 0x46 &&
+          bytes[3] == 0x46) {
+        ext = 'webp';
+      }
+    }
+    if (ext == 'png') return MediaType('image', 'png');
+    if (ext == 'webp') return MediaType('image', 'webp');
+    return MediaType('image', 'jpeg');
+  }
+
   static Future<Map<String, dynamic>> updateProfil({
     required String name,
+    String? username,
     String? phone,
+    Uint8List? fotoBytes,
+    String? fotoNama,
+    bool hapusFoto = false,
   }) async {
+    if (fotoBytes != null || hapusFoto) {
+      final token = await _token();
+      final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/profil'));
+      req.headers['Accept'] = 'application/json';
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      req.fields['name'] = name;
+      if (username != null && username.isNotEmpty) {
+        req.fields['username'] = username;
+      }
+      if (phone != null && phone.isNotEmpty) {
+        req.fields['phone'] = phone;
+      }
+      if (hapusFoto) {
+        req.fields['hapus_foto'] = '1';
+      }
+      if (fotoBytes != null) {
+        var cleanName = (fotoNama ?? 'profil.jpg').trim();
+        if (cleanName.isEmpty) cleanName = 'profil.jpg';
+        final mediaType = _imageMediaType(cleanName, fotoBytes);
+        if (!cleanName.contains('.')) {
+          cleanName = 'profil.${mediaType.subtype == 'jpeg' ? 'jpg' : mediaType.subtype}';
+        }
+        req.files.add(
+          http.MultipartFile.fromBytes(
+            'foto',
+            fotoBytes,
+            filename: cleanName,
+            contentType: mediaType,
+          ),
+        );
+      }
+      final r = await _kirim(req.send().then(http.Response.fromStream));
+      return Map<String, dynamic>.from(_handle(r)['data']);
+    }
+
     final r = await _kirim(http.put(Uri.parse('$baseUrl/profil'),
         headers: await _headers(auth: true),
         body: jsonEncode({
           'name': name,
+          if (username != null && username.isNotEmpty) 'username': username,
           if (phone != null && phone.isNotEmpty) 'phone': phone,
         })));
     return Map<String, dynamic>.from(_handle(r)['data']);
