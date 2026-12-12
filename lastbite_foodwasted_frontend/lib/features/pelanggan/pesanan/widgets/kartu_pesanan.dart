@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/config/api_config.dart';
 import '../../../../core/tema/tema_lb.dart';
 import 'kotak_belum_bayar.dart';
 import 'kotak_menunggu.dart';
@@ -50,15 +51,36 @@ class KartuPesananAktif extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
+          Builder(builder: (_) {
+            final fotoToko = ApiConfig.resolveImageUrl(
+              p['foto_toko'] ?? p['foto_profil'],
+            );
+            Widget fallbackBox() => const Icon(
+                  Icons.bakery_dining_rounded,
+                  color: LbColors.sageDeep,
+                  size: 26,
+                );
+            return Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
                 color: LbColors.sageLight,
-                borderRadius: BorderRadius.circular(14)),
-            child: const Icon(Icons.bakery_dining_rounded,
-                color: LbColors.sageDeep, size: 26),
-          ),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: fotoToko.isEmpty
+                    ? fallbackBox()
+                    : Image.network(
+                        fotoToko,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => fallbackBox(),
+                      ),
+              ),
+            );
+          }),
           const SizedBox(width: 12),
           Expanded(
             child:

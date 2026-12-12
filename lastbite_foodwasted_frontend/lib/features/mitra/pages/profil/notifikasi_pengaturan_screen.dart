@@ -79,8 +79,17 @@ class _NotifikasiPengaturanScreenState
     try {
       final hasil = await ApiService.getNotifikasiMitraDetail(phone);
       if (!mounted) return;
+      final peng = hasil['pengaturan'];
       setState(() {
         _daftar = List<Map<String, dynamic>>.from(hasil['data'] ?? const []);
+        if (peng is Map) {
+          for (final entry in peng.entries) {
+            final k = '${entry.key}';
+            if (_nilai.containsKey(k)) {
+              _nilai[k] = entry.value == true || entry.value == 1;
+            }
+          }
+        }
         _memuat = false;
       });
     } catch (e) {
@@ -338,10 +347,24 @@ class _NotifikasiPengaturanScreenState
           ),
           ProfilSwitch(
             value: _nilai[o.kunci] ?? false,
-            onChanged: (v) => setState(() => _nilai[o.kunci] = v),
+            onChanged: (v) => _ubahPengaturan(o.kunci, v),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _ubahPengaturan(String kunci, bool nilaiBaru) async {
+    final lama = _nilai[kunci] ?? false;
+    setState(() => _nilai[kunci] = nilaiBaru);
+
+    final phone = widget.phoneNumber?.trim() ?? '';
+    if (phone.isEmpty) return;
+
+    final ok = await ApiService.simpanPengaturanNotifikasiMitra(phone, _nilai);
+    if (!mounted || ok) return;
+
+    setState(() => _nilai[kunci] = lama);
+    profilSnack(context, 'Gagal menyimpan pengaturan notifikasi.', error: true);
   }
 }

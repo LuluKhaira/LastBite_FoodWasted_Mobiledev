@@ -8,6 +8,7 @@ import 'model_bahan.dart';
 import 'model_kategori.dart';
 import 'model_toko.dart';
 import 'widgets/dialog_peringatan_olahan.dart';
+import 'widgets/gambar_jaringan.dart';
 import 'widgets/kartu_paket.dart';
 import '../../../core/komponen/animasi_lb.dart';
 
@@ -327,16 +328,11 @@ class _TokoScreenState extends State<TokoScreen> {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Container(
-                width: 56,
-                height: 56,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: LbColors.sageLight,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(toko.inisial,
-                    style: LbText.heading(20, weight: FontWeight.w700)),
+              LbAvatarToko(
+                fotoUrl: toko.foto,
+                inisial: toko.inisial,
+                size: 56,
+                fontSize: 20,
               ),
               const SizedBox(width: 14),
               Expanded(

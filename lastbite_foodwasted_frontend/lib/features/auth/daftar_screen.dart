@@ -59,14 +59,21 @@ class _DaftarScreenState extends State<DaftarScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
 
-      if (result['ok']) {
-        authSnack(context, result['message']);
+      if (result['ok'] == true) {
+        authSnack(
+          context,
+          '${result['message'] ?? 'Kode OTP berhasil dikirim ke email.'}',
+        );
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => EmailOtpScreen(email: inputId)),
         );
       } else {
-        authSnack(context, result['message'], error: true);
+        authSnack(
+          context,
+          '${result['message'] ?? 'Gagal mendaftar.'}',
+          error: true,
+        );
       }
     } else {
       // Pendaftaran menggunakan Nomor HP (Fonnte / WhatsApp OTP)

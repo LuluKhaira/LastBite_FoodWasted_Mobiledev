@@ -104,16 +104,28 @@ class PesananController extends Controller
             ]);
 
             if ($produk->id_mitra) {
-                Notifikasi::create([
-                    'penerima_tipe'  => 'mitra',
-                    'penerima_id'    => $produk->id_mitra,
-                    'judul'          => 'Pesanan Baru Masuk',
-                    'pesan'          => "Pesanan #{$baru->kode} ({$data['qty']}x {$produk->nama}) menunggu konfirmasi toko.",
-                    'jenis'          => 'pesanan_baru',
-                    'is_peringatan'  => false,
-                    'referensi_tipe' => 'pesanan',
-                    'referensi_id'   => $baru->id,
-                ]);
+                Notifikasi::kirimKeMitra(
+                    (int) $produk->id_mitra,
+                    'pesanan_baru',
+                    'Pesanan Baru Masuk',
+                    "Pesanan #{$baru->kode} ({$data['qty']}x {$produk->nama}) menunggu konfirmasi toko.",
+                    'pesanan_baru',
+                    'pesanan',
+                    $baru->id
+                );
+
+                $sisaStok = max(0, (int) ($produk->stok - $data['qty']));
+                if ($sisaStok > 0 && $sisaStok <= 3) {
+                    Notifikasi::kirimKeMitra(
+                        (int) $produk->id_mitra,
+                        'stok_menipis',
+                        'Stok Hampir Habis',
+                        "Stok {$produk->nama} tersisa {$sisaStok} paket lagi.",
+                        'stok_menipis',
+                        'produk',
+                        $produk->id
+                    );
+                }
             }
 
             return $baru;
@@ -185,16 +197,15 @@ class PesananController extends Controller
             $p->save();
 
             if ($p->id_mitra) {
-                Notifikasi::create([
-                    'penerima_tipe'  => 'mitra',
-                    'penerima_id'    => $p->id_mitra,
-                    'judul'          => 'Pesanan Dibatalkan Pelanggan',
-                    'pesan'          => "Pesanan #{$p->kode} telah dibatalkan oleh pelanggan.",
-                    'jenis'          => 'pesanan_dibatalkan',
-                    'is_peringatan'  => false,
-                    'referensi_tipe' => 'pesanan',
-                    'referensi_id'   => $p->id,
-                ]);
+                Notifikasi::kirimKeMitra(
+                    (int) $p->id_mitra,
+                    'pesanan_batal',
+                    'Pesanan Dibatalkan Pelanggan',
+                    "Pesanan #{$p->kode} telah dibatalkan oleh pelanggan.",
+                    'pesanan_dibatalkan',
+                    'pesanan',
+                    $p->id
+                );
             }
 
             Log::info("Pesanan {$p->kode} dibatalkan oleh user {$p->user_id}. Stok produk #{$p->produk_id} dikembalikan (+{$p->qty}).");

@@ -4,6 +4,7 @@ class TokoGroup {
   final int? idMitra;
   final String nama;
   final String inisial;
+  final String? foto;
   final String jarak;
   final String waktu;
   final String alamat;
@@ -14,6 +15,7 @@ class TokoGroup {
     this.idMitra,
     required this.nama,
     required this.inisial,
+    this.foto,
     required this.jarak,
     required this.waktu,
     required this.alamat,
@@ -44,11 +46,15 @@ class TokoGroup {
       final idMitra = e.value
           .map((x) => x.idMitra)
           .firstWhere((id) => id != null && id > 0, orElse: () => p.idMitra);
+      final foto = e.value
+          .map((x) => x.fotoToko)
+          .firstWhere((f) => f != null && f.isNotEmpty, orElse: () => p.fotoToko);
 
       return TokoGroup(
         idMitra: idMitra,
         nama: e.key,
         inisial: p.inisial,
+        foto: foto,
         jarak: p.jarak,
         waktu: p.waktu,
         alamat: p.alamat,

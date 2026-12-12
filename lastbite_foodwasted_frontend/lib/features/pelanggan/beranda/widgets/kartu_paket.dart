@@ -105,20 +105,14 @@ class BahanCard extends StatelessWidget {
                       Positioned(
                         left: 8,
                         bottom: 8,
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: logoColor,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
-                          ),
-                          child: Text(
-                            it.inisial,
-                            style: LbText.heading(10.5,
-                                weight: FontWeight.w700, color: Colors.white),
-                          ),
+                        child: LbAvatarToko(
+                          fotoUrl: it.fotoToko,
+                          inisial: it.inisial,
+                          size: 32,
+                          backgroundColor: logoColor,
+                          textColor: Colors.white,
+                          fontSize: 10.5,
+                          border: Border.all(color: Colors.white, width: 2),
                         ),
                       ),
                     ],

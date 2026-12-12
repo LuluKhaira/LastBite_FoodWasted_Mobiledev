@@ -64,3 +64,63 @@ class LbNetImage extends StatelessWidget {
     );
   }
 }
+
+/// Avatar toko berbentuk lingkaran: menampilkan foto profil toko dari backend,
+/// atau inisial toko sebagai cadangan bila belum ada foto / gagal dimuat.
+class LbAvatarToko extends StatelessWidget {
+  final String? fotoUrl;
+  final String inisial;
+  final double size;
+  final Color backgroundColor;
+  final Color textColor;
+  final double fontSize;
+  final Border? border;
+
+  const LbAvatarToko({
+    super.key,
+    this.fotoUrl,
+    required this.inisial,
+    this.size = 44,
+    this.backgroundColor = LbColors.sageLight,
+    this.textColor = LbColors.forest,
+    this.fontSize = 15,
+    this.border,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final resolved = ApiConfig.resolveImageUrl(fotoUrl);
+    final label = inisial.trim().isNotEmpty ? inisial.trim() : 'T';
+    Widget fallback() => Center(
+          child: Text(
+            label,
+            style: LbText.heading(
+              fontSize,
+              weight: FontWeight.w700,
+              color: textColor,
+            ),
+          ),
+        );
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        shape: BoxShape.circle,
+        border: border,
+      ),
+      child: ClipOval(
+        child: resolved.isEmpty
+            ? fallback()
+            : Image.network(
+                resolved,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => fallback(),
+              ),
+      ),
+    );
+  }
+}

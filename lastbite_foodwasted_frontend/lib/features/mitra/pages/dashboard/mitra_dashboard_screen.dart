@@ -238,8 +238,6 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
                               ),
                             ),
                           ),
-                          const Icon(Icons.keyboard_arrow_down,
-                              color: AppColors.textDark, size: 20),
                         ],
                       ),
                     ),

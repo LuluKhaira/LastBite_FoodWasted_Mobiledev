@@ -254,6 +254,7 @@ class Produk extends Model
             'draf'                      => (bool) $this->draf,
             'penjual'                   => $m?->nama_usaha,
             'inisial'                   => $m?->inisial,
+            'foto_toko'                 => $m?->fotoProfilUrl(),
             'alamat'                    => $m?->alamat,
             'tipe'                      => $this->tipe,
             'kategori'                  => $this->kategori,

@@ -100,6 +100,7 @@ class Pesanan extends Model
             'jam'               => $t->format('H.i'),
             'penjual'           => $this->penjual ?: $this->mitra?->nama_usaha,
             'inisial'           => $this->inisial,
+            'foto_toko'         => $this->mitra?->fotoProfilUrl(),
             'alamat'            => $this->alamat,
             'produk'            => $namaProduk,
             'skema_harga'       => $this->skema_harga ?? 'diskon',

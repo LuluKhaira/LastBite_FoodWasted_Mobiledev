@@ -115,6 +115,7 @@ class PetaController extends Controller
                 'id_mitra'              => $mitra->id_mitra,
                 'nama_usaha'            => $mitra->nama_usaha ?? 'Toko Mitra',
                 'inisial'               => $mitra->inisial ?? strtoupper(substr((string) ($mitra->nama_usaha ?? 'T'), 0, 1)),
+                'foto_profil'           => $mitra->fotoProfilUrl(),
                 'alamat'                => $mitra->alamat ?? '',
                 'latitude'              => $latToko,
                 'longitude'             => $lngToko,

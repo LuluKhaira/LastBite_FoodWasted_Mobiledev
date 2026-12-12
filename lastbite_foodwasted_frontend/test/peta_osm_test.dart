@@ -70,5 +70,23 @@ void main() {
       expect(bahanList.length, 1);
       expect(bahanList.first.penjual, 'Dapur Nusa Catering');
     });
+
+    test('OsmNearbySuggestion memformat label jarak dengan benar', () {
+      const s = OsmNearbySuggestion(
+        nama: 'Batam Center',
+        alamat: 'Jl. Ahmad Yani, Batam Kota',
+        latLng: LatLng(1.1300, 104.0500),
+        jarakMeter: 45,
+      );
+      expect(s.jarakLabel, '45 m');
+
+      const sKm = OsmNearbySuggestion(
+        nama: 'Mega Mall',
+        alamat: 'Teluk Tering',
+        latLng: LatLng(1.1295, 104.0531),
+        jarakMeter: 1350,
+      );
+      expect(sKm.jarakLabel, '1,4 km');
+    });
   });
 }

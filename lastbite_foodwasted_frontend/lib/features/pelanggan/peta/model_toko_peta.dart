@@ -1,5 +1,6 @@
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/config/api_config.dart';
 import '../beranda/model_bahan.dart';
 import '../beranda/model_toko.dart';
 
@@ -84,6 +85,7 @@ class ProdukPetaItem {
   BahanItem toBahanItem({
     required String namaToko,
     required String inisialToko,
+    String? fotoToko,
     required String alamatToko,
     required double jarakKm,
   }) {
@@ -91,6 +93,7 @@ class ProdukPetaItem {
       ...rawJson,
       'penjual': rawJson['penjual'] ?? namaToko,
       'inisial': rawJson['inisial'] ?? inisialToko,
+      'foto_toko': rawJson['foto_toko'] ?? fotoToko,
       'alamat': rawJson['alamat'] ?? alamatToko,
       'jarak_km': rawJson['jarak_km'] ?? jarakKm,
     });
@@ -101,6 +104,7 @@ class TokoPeta {
   final int idMitra;
   final String namaUsaha;
   final String inisial;
+  final String? fotoProfil;
   final String alamat;
   final double latitude;
   final double longitude;
@@ -118,6 +122,7 @@ class TokoPeta {
     required this.idMitra,
     required this.namaUsaha,
     required this.inisial,
+    this.fotoProfil,
     required this.alamat,
     required this.latitude,
     required this.longitude,
@@ -145,10 +150,13 @@ class TokoPeta {
         ? ProdukPetaItem.fromJson(Map<String, dynamic>.from(unggulanRaw))
         : (produkList.isNotEmpty ? produkList.first : null);
 
+    final rawFoto = ApiConfig.resolveImageUrl(json['foto_profil'] ?? json['foto_toko']);
+
     return TokoPeta(
       idMitra: (json['id_mitra'] as num?)?.toInt() ?? 0,
       namaUsaha: (json['nama_usaha'] ?? 'Toko Mitra').toString(),
       inisial: (json['inisial'] ?? 'T').toString(),
+      fotoProfil: rawFoto.isNotEmpty ? rawFoto : null,
       alamat: (json['alamat'] ?? '').toString(),
       latitude: (json['latitude'] as num?)?.toDouble() ?? 0.0,
       longitude: (json['longitude'] as num?)?.toDouble() ?? 0.0,
@@ -170,6 +178,7 @@ class TokoPeta {
       idMitra: idMitra,
       namaUsaha: namaUsaha,
       inisial: inisial,
+      fotoProfil: fotoProfil,
       alamat: alamat,
       latitude: latitude,
       longitude: longitude,
@@ -190,6 +199,7 @@ class TokoPeta {
         (p) => p.toBahanItem(
           namaToko: namaUsaha,
           inisialToko: inisial,
+          fotoToko: fotoProfil,
           alamatToko: alamat,
           jarakKm: jarakKm,
         ),
@@ -202,8 +212,10 @@ class TokoPeta {
         ? '$jarakMeter m'
         : '${jarakKm.toStringAsFixed(1).replaceAll('.', ',')} km';
     return TokoGroup(
+      idMitra: idMitra,
       nama: namaUsaha,
       inisial: inisial,
+      foto: fotoProfil,
       jarak: jarakLabel,
       waktu: produkUnggulan?.waktu ?? '-',
       alamat: alamat,

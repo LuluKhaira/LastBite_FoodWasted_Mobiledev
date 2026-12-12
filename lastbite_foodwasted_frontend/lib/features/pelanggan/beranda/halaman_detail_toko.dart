@@ -3,6 +3,7 @@ import '../../../core/tema/tema_lb.dart';
 import 'api_service.dart';
 import 'halaman_penilaian_toko.dart';
 import 'model_toko.dart';
+import 'widgets/gambar_jaringan.dart';
 import 'widgets/pratinjau_sertifikat_halal.dart';
 
 /// Halaman Detail Toko (ala Rincian Toko Shopee) yang sederhana dan bersih.
@@ -184,18 +185,11 @@ class _HalamanDetailTokoState extends State<HalamanDetailToko> {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: LbColors.sageLight,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    inisial,
-                    style: LbText.heading(20, weight: FontWeight.w700),
-                  ),
+                LbAvatarToko(
+                  fotoUrl: d['foto_profil']?.toString() ?? widget.toko.foto,
+                  inisial: inisial,
+                  size: 56,
+                  fontSize: 20,
                 ),
                 const SizedBox(width: 14),
                 Expanded(

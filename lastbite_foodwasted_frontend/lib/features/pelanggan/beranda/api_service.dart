@@ -81,7 +81,8 @@ class ApiService {
         headers: await _headers(),
         body: jsonEncode({'name': name, 'email': email, 'password': password})));
     final d = _handle(r);
-    (await SharedPreferences.getInstance()).setString('token', d['token']);
+    (await SharedPreferences.getInstance())
+        .setString('token', '${d['token'] ?? ''}');
   }
 
   static Future<void> login(String email, String password) async {
@@ -89,7 +90,8 @@ class ApiService {
         headers: await _headers(),
         body: jsonEncode({'email': email, 'password': password})));
     final d = _handle(r);
-    (await SharedPreferences.getInstance()).setString('token', d['token']);
+    (await SharedPreferences.getInstance())
+        .setString('token', '${d['token'] ?? ''}');
   }
 
   static Future<void> logout() async {
@@ -142,7 +144,8 @@ class ApiService {
         headers: await _headers(),
         body: jsonEncode({'phone': phone, 'code': code, 'purpose': purpose})));
     final d = _handle(r);
-    (await SharedPreferences.getInstance()).setString('token', d['token']);
+    (await SharedPreferences.getInstance())
+        .setString('token', '${d['token'] ?? ''}');
   }
 
   // ---------- AUTH (Email OTP) ----------
@@ -158,7 +161,8 @@ class ApiService {
         headers: await _headers(),
         body: jsonEncode({'email': email, 'code': code})));
     final d = _handle(r);
-    (await SharedPreferences.getInstance()).setString('token', d['token']);
+    (await SharedPreferences.getInstance())
+        .setString('token', '${d['token'] ?? ''}');
   }
 
   // ---------- AUTH (Google) ----------
@@ -166,7 +170,8 @@ class ApiService {
     final r = await _kirim(http.post(Uri.parse('$baseUrl/auth/google'),
         headers: await _headers(), body: jsonEncode({'id_token': idToken})));
     final d = _handle(r);
-    (await SharedPreferences.getInstance()).setString('token', d['token']);
+    (await SharedPreferences.getInstance())
+        .setString('token', '${d['token'] ?? ''}');
   }
 
   // ---------- PRODUK ----------
@@ -293,7 +298,7 @@ class ApiService {
   static Future<String> buatPembayaran(String kode) async {
     final r = await _kirim(http.post(Uri.parse('$baseUrl/pesanan/$kode/bayar'),
         headers: await _headers(auth: true)));
-    return _handle(r)['redirect_url'] as String;
+    return (_handle(r)['redirect_url'] ?? '').toString();
   }
 
   /// Mengembalikan 'belum' | 'menunggu' | 'lunas' | 'gagal'.
@@ -301,7 +306,7 @@ class ApiService {
     final r = await _kirim(http.get(
         Uri.parse('$baseUrl/pesanan/$kode/cek-bayar'),
         headers: await _headers(auth: true)));
-    return _handle(r)['status_bayar'] as String;
+    return (_handle(r)['status_bayar'] ?? '').toString();
   }
 
   // ---------- PROFIL & NOTIFIKASI ----------

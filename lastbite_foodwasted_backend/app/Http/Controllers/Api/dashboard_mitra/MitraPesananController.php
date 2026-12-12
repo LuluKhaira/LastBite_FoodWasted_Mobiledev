@@ -228,6 +228,16 @@ class MitraPesananController extends Controller
                 'referensi_id'   => $p->id,
             ]);
         }
+
+        Notifikasi::kirimKeMitra(
+            (int) $mitra->id_mitra,
+            'pesanan_diambil',
+            'Pesanan Sudah Diambil',
+            "Pesanan #{$p->kode} ({$p->qty}x {$p->produk}) telah diambil pembeli. Saldo +Rp " . number_format($pendapatan, 0, ',', '.') . '.',
+            'pesanan_selesai',
+            'pesanan',
+            $p->id
+        );
     });
     $mitra->refresh();
 

@@ -20,6 +20,7 @@ class Pesanan {
   final String jam; // "19.12"
   final String penjual;
   final String inisial;
+  final String? fotoToko;
   final String alamat;
   final String produk;
   final String gambar;
@@ -40,6 +41,7 @@ class Pesanan {
     required this.jam,
     required this.penjual,
     required this.inisial,
+    this.fotoToko,
     required this.alamat,
     required this.produk,
     required this.gambar,
@@ -73,12 +75,14 @@ class Pesanan {
     }
 
     final satuan = i(j['harga_satuan']);
+    final fotoTokoRaw = ApiConfig.resolveImageUrl(j['foto_toko'] ?? j['foto_profil']);
     return Pesanan(
       kode: '${j['kode'] ?? ''}',
       tanggal: '${j['tanggal'] ?? ''}',
       jam: '${j['jam'] ?? ''}',
       penjual: penjual,
       inisial: inisial,
+      fotoToko: fotoTokoRaw.isNotEmpty ? fotoTokoRaw : null,
       alamat: '${j['alamat'] ?? ''}',
       produk: '${j['produk'] ?? ''}',
       gambar: ApiConfig.resolveImageUrl(j['gambar'] ?? j['image_url']),

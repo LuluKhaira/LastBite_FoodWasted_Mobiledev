@@ -113,9 +113,15 @@
                         <tr class="border-t border-[#A7C957]/15 hover:bg-[#F8F6F2] transition">
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-3">
-                                    <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#A7C957] font-extrabold text-[#2F5D34]">
-                                        {{ strtoupper(substr($mitra->nama_usaha ?? 'MI', 0, 2)) }}
-                                    </div>
+                                    @php $fotoMitraUrl = $mitra->fotoProfilUrl(); @endphp
+                                    @if($fotoMitraUrl)
+                                        <img src="{{ $fotoMitraUrl }}" alt="{{ $mitra->nama_usaha ?? 'Mitra' }}"
+                                             class="h-10 w-10 shrink-0 rounded-xl object-cover border border-[#A7C957]/40 bg-[#A7C957]/20">
+                                    @else
+                                        <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#A7C957] font-extrabold text-[#2F5D34]">
+                                            {{ strtoupper(substr($mitra->nama_usaha ?? 'MI', 0, 2)) }}
+                                        </div>
+                                    @endif
                                     <div>
                                         <p class="font-extrabold text-[#2F5D34]">{{ $mitra->nama_usaha ?? 'Tanpa Nama' }}</p>
                                         <p class="text-xs text-[#4E7554]">{{ $mitra->alamat ?? '-' }}</p>

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lastbite_foodwasted_mobiledev/core/config/api_config.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/dashboard/mitra_dashboard_screen.dart';
@@ -40,6 +41,8 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
   int? _idMitra;
   String _namaToko = 'Toko Mitra';
   String _alamat = '';
+  String _deskripsi = '';
+  String? _fotoProfilUrl;
   double _ratingRata = 0.0;
   int _jumlahUlasan = 0;
   int _pesananAktif = 0;
@@ -87,6 +90,9 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
         _namaToko = toko['nama'].toString().trim();
       }
       _alamat = (toko['alamat'] ?? '').toString().trim();
+      _deskripsi = (toko['deskripsi'] ?? '').toString().trim();
+      final resolvedFoto = ApiConfig.resolveImageUrl(toko['foto_profil']);
+      _fotoProfilUrl = resolvedFoto.isNotEmpty ? resolvedFoto : null;
       _ratingRata = ((toko['rating_rata'] ?? ringkasan['rating_rata']) as num?)
               ?.toDouble() ??
           0.0;
@@ -135,7 +141,9 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
         builder: (_) => EditProfilTokoScreen(
           namaToko: _namaToko,
           alamat: _alamat,
+          deskripsi: _deskripsi,
           phoneNumber: widget.phoneNumber,
+          fotoUrl: _fotoProfilUrl,
         ),
       ),
     );
@@ -143,7 +151,13 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
       setState(() {
         _namaToko = hasil['nama'] ?? _namaToko;
         _alamat = hasil['alamat'] ?? _alamat;
+        _deskripsi = hasil['deskripsi'] ?? _deskripsi;
+        if (hasil.containsKey('foto_profil')) {
+          final fotoBaru = (hasil['foto_profil'] ?? '').trim();
+          _fotoProfilUrl = fotoBaru.isNotEmpty ? fotoBaru : null;
+        }
       });
+      _muatProfil();
     }
   }
 
@@ -238,8 +252,8 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
     // sudah tidak valid setelah semua route dihapus.
     final messenger = ScaffoldMessenger.of(context);
 
-    // Kalau kamu menyimpan sesi/token login (mis. di MitraSession atau
-    // SharedPreferences), hapus di sini sebelum pindah ke halaman Selamat Datang.
+    await ApiService.logoutMitra();
+    if (!mounted) return;
 
     // Kembali ke halaman Selamat Datang dan hapus semua halaman sebelumnya,
     // supaya tombol back tidak bisa kembali ke profil/dashboard.
@@ -429,27 +443,70 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
         ),
         Positioned(
           top: 120,
-          child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
+          child: GestureDetector(
+            onTap: _editProfil,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: CircleAvatar(
+                    radius: 50,
+                    backgroundColor: AppColors.hijauMuda,
+                    child: ClipOval(
+                      child: SizedBox(
+                        width: 100,
+                        height: 100,
+                        child: (_fotoProfilUrl != null &&
+                                _fotoProfilUrl!.isNotEmpty)
+                            ? Image.network(
+                                _fotoProfilUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const Icon(
+                                  Icons.storefront_rounded,
+                                  size: 50,
+                                  color: AppColors.textDark,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.storefront_rounded,
+                                size: 50,
+                                color: AppColors.textDark,
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 2,
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt_rounded,
+                      size: 15,
+                      color: AppColors.textDark,
+                    ),
+                  ),
                 ),
               ],
-            ),
-            child: const CircleAvatar(
-              radius: 50,
-              backgroundColor: AppColors.hijauMuda,
-              child: Icon(
-                Icons.storefront_rounded,
-                size: 50,
-                color: AppColors.textDark,
-              ),
             ),
           ),
         ),
@@ -782,7 +839,7 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
           _buildMenuItem(
             icon: Icons.lock_outline,
             title: 'PIN & Kata Sandi',
-            onTap: () => _buka(const PinSandiScreen()),
+            onTap: () => _buka(PinSandiScreen(phoneNumber: widget.phoneNumber)),
           ),
           _buildDivider(),
           _buildMenuItem(
@@ -807,7 +864,9 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
           _buildMenuItem(
             icon: Icons.receipt_long_outlined,
             title: 'Riwayat Transaksi',
-            onTap: () => _buka(const RiwayatTransaksiScreen()),
+            onTap: () => _buka(
+              RiwayatTransaksiScreen(phoneNumber: widget.phoneNumber),
+            ),
           ),
         ],
       ),

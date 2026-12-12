@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../beranda/beranda_widgets.dart';
 import 'pesanan_model.dart';
@@ -265,22 +265,13 @@ class _NotaSheetState extends State<_NotaSheet> {
           // Penjual
           Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: LbColors.peach,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  p.inisial,
-                  style: LbText.heading(
-                    13,
-                    weight: FontWeight.w700,
-                    color: LbColors.forest,
-                  ),
-                ),
+              LbAvatarToko(
+                fotoUrl: p.fotoToko,
+                inisial: p.inisial,
+                size: 42,
+                backgroundColor: LbColors.peach,
+                textColor: LbColors.forest,
+                fontSize: 13,
               ),
               const SizedBox(width: 12),
               Expanded(

@@ -42,8 +42,44 @@ class Notifikasi extends Model
             'pesanan_selesai'       => 'Pesanan selesai',
             'pesanan_dibatalkan'    => 'Pesanan dibatalkan',
             'pesanan_ditolak'       => 'Pesanan ditolak',
+            'stok_menipis'          => 'Stok hampir habis',
+            'produk_tayang'         => 'Produk mulai tayang',
+            'jam_tutup'             => 'Pengingat jam tutup',
             default                 => 'Informasi',
         };
+    }
+
+    /**
+     * Kirim notifikasi ke mitra dengan menghormati preferensi pengaturan_notifikasi mitra.
+     */
+    public static function kirimKeMitra(
+        ?int $idMitra,
+        string $kunciPengaturan,
+        string $judul,
+        string $pesan,
+        string $jenis,
+        ?string $referensiTipe = null,
+        ?int $referensiId = null
+    ): ?self {
+        if (! $idMitra || ! \Illuminate\Support\Facades\Schema::hasTable('notifikasis')) {
+            return null;
+        }
+
+        $mitra = Mitra::find($idMitra);
+        if (! $mitra || ! $mitra->bolehTerimaNotifikasi($kunciPengaturan)) {
+            return null;
+        }
+
+        return self::create([
+            'penerima_tipe'  => 'mitra',
+            'penerima_id'    => $mitra->id_mitra,
+            'judul'          => $judul,
+            'pesan'          => $pesan,
+            'jenis'          => $jenis,
+            'is_peringatan'  => false,
+            'referensi_tipe' => $referensiTipe,
+            'referensi_id'   => $referensiId,
+        ]);
     }
 
     public function kategoriIkon(): string

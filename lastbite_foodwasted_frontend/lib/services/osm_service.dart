@@ -32,6 +32,7 @@ class OsmService {
 
   static final Map<String, List<OsmSearchPlace>> _searchCache = {};
   static final Map<String, String> _reverseCache = {};
+  static final Map<String, List<OsmNearbySuggestion>> _reverseSuggestionsCache = {};
   static final Map<String, OsmRouteResult> _routeCache = {};
 
   /// Memastikan jeda minimal > 1 detik antar request ke Nominatim.
@@ -145,6 +146,110 @@ class OsmService {
       return ringkas;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Menghasilkan daftar saran alamat terdekat untuk titik peta (Nominatim reverse + cache).
+  static Future<List<OsmNearbySuggestion>> reverseSuggestions(LatLng point) async {
+    final key =
+        '${point.latitude.toStringAsFixed(4)},${point.longitude.toStringAsFixed(4)}';
+    if (_reverseSuggestionsCache.containsKey(key)) {
+      return _reverseSuggestionsCache[key]!;
+    }
+
+    final fallback = <OsmNearbySuggestion>[
+      OsmNearbySuggestion(
+        nama: 'Titik Peta Dipilih',
+        alamat:
+            '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
+        latLng: point,
+        jarakMeter: 0,
+      ),
+    ];
+
+    try {
+      await _tungguRateLimitNominatim();
+
+      final uri = Uri.https('nominatim.openstreetmap.org', '/reverse', {
+        'lat': point.latitude.toStringAsFixed(6),
+        'lon': point.longitude.toStringAsFixed(6),
+        'format': 'json',
+        'addressdetails': '1',
+        'namedetails': '1',
+        'zoom': '18',
+      });
+
+      final response = await http
+          .get(uri, headers: _osmHeaders)
+          .timeout(const Duration(seconds: 7));
+
+      if (response.statusCode != 200) return fallback;
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map) return fallback;
+
+      final display = (decoded['display_name'] ?? '').toString().trim();
+      final rawAddr = decoded['address'];
+      final addr = rawAddr is Map ? rawAddr : const <dynamic, dynamic>{};
+
+      final road = '${addr['road'] ?? addr['pedestrian'] ?? ''}'.trim();
+      final house = '${addr['house_number'] ?? ''}'.trim();
+      final placeName = '${decoded['name'] ?? ''}'.trim();
+      final area =
+          '${addr['suburb'] ?? addr['village'] ?? addr['neighbourhood'] ?? addr['city_district'] ?? ''}'
+              .trim();
+      final city =
+          '${addr['city'] ?? addr['town'] ?? addr['county'] ?? ''}'.trim();
+
+      final exactName = placeName.isNotEmpty
+          ? placeName
+          : (road.isNotEmpty
+              ? (house.isNotEmpty ? '$road No. $house' : road)
+              : (area.isNotEmpty ? area : 'Titik Peta Dipilih'));
+
+      final exactParts = <String>[
+        if (road.isNotEmpty) road,
+        if (area.isNotEmpty) area,
+        if (city.isNotEmpty) city,
+      ].where((s) => s.isNotEmpty).toSet().toList();
+      final exactAlamat = exactParts.isNotEmpty
+          ? exactParts.join(', ')
+          : (display.isNotEmpty ? display : fallback.first.alamat);
+
+      final resultLat = double.tryParse('${decoded['lat']}') ?? point.latitude;
+      final resultLng = double.tryParse('${decoded['lon']}') ?? point.longitude;
+      final resultLatLng = LatLng(resultLat, resultLng);
+      final meter = haversineMeter(point, resultLatLng);
+
+      final list = <OsmNearbySuggestion>[
+        OsmNearbySuggestion(
+          nama: exactName,
+          alamat: exactAlamat,
+          latLng: point,
+          jarakMeter: 0,
+        ),
+      ];
+
+      if (display.isNotEmpty &&
+          area.isNotEmpty &&
+          area.toLowerCase() != exactName.toLowerCase()) {
+        list.add(
+          OsmNearbySuggestion(
+            nama: area,
+            alamat: city.isNotEmpty ? '$area, $city' : display,
+            latLng: resultLatLng,
+            jarakMeter: meter > 0 ? meter : 25,
+          ),
+        );
+      }
+
+      if (_reverseSuggestionsCache.length >= 60) {
+        _reverseSuggestionsCache.remove(_reverseSuggestionsCache.keys.first);
+      }
+      _reverseSuggestionsCache[key] = list;
+      return list;
+    } catch (_) {
+      return fallback;
     }
   }
 
@@ -395,6 +500,22 @@ class OsmSearchPlace {
       lng: double.tryParse('${json['lon']}') ?? 0.0,
     );
   }
+}
+
+class OsmNearbySuggestion {
+  final String nama;
+  final String alamat;
+  final LatLng latLng;
+  final int jarakMeter;
+
+  const OsmNearbySuggestion({
+    required this.nama,
+    required this.alamat,
+    required this.latLng,
+    required this.jarakMeter,
+  });
+
+  String get jarakLabel => OsmService.formatJarak(jarakMeter);
 }
 
 class OsmRouteResult {

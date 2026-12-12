@@ -475,13 +475,11 @@ class _HalamanPetaState extends State<HalamanPeta> {
               ),
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 22,
-                    backgroundColor: LbColors.sageLight,
-                    child: Text(
-                      toko.inisial,
-                      style: LbText.heading(16, weight: FontWeight.w800),
-                    ),
+                  LbAvatarToko(
+                    fotoUrl: toko.fotoProfil,
+                    inisial: toko.inisial,
+                    size: 44,
+                    fontSize: 16,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1645,13 +1643,11 @@ class _HalamanPetaState extends State<HalamanPeta> {
               children: [
                 Row(
                   children: [
-                    CircleAvatar(
-                      radius: 17,
-                      backgroundColor: LbColors.sageLight,
-                      child: Text(
-                        t.inisial,
-                        style: LbText.heading(13, weight: FontWeight.w800),
-                      ),
+                    LbAvatarToko(
+                      fotoUrl: t.fotoProfil,
+                      inisial: t.inisial,
+                      size: 34,
+                      fontSize: 13,
                     ),
                     const SizedBox(width: 10),
                     Expanded(

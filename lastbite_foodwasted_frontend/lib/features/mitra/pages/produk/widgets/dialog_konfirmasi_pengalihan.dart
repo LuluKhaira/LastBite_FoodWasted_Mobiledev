@@ -87,7 +87,7 @@ class _DialogKonfirmasiPengalihanState extends State<DialogKonfirmasiPengalihan>
       setState(() {
         _opsiTujuan = list;
         if (_targetKategori == null && list.isNotEmpty) {
-          _targetKategori = list.first['kategori'];
+          _targetKategori = list.first['kategori']?.toString();
         }
         if (_hargaPerKgCtrl.text.isEmpty) {
           _hargaPerKgCtrl.text = '${_getKategoriMaxHarga(_targetKategori)}';

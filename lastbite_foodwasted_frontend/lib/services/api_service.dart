@@ -4,6 +4,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/api_config.dart';
 
@@ -317,12 +318,248 @@ class ApiService {
       final items = list is List
           ? list.map((e) => Map<String, dynamic>.from(e as Map)).toList()
           : <Map<String, dynamic>>[];
+      final rawPengaturan = decoded['pengaturan'];
+      final pengaturan = rawPengaturan is Map
+          ? rawPengaturan.map((k, v) => MapEntry('$k', v == true || v == 1))
+          : <String, bool>{};
       return {
         'data': items,
         'belum_dibaca': (decoded['belum_dibaca'] as num?)?.toInt() ?? 0,
+        'pengaturan': pengaturan,
       };
     }
     throw Exception(_pesanError(response));
+  }
+
+  static Future<bool> simpanPengaturanNotifikasiMitra(
+    String phoneNumber,
+    Map<String, bool> pengaturan,
+  ) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/mitra/notifikasi/pengaturan/simpan'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'phone': phoneNumber,
+          'pengaturan': pengaturan,
+        }),
+      );
+      if (response.statusCode == 200) {
+        final b = jsonDecode(response.body);
+        return b['success'] == true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static MediaType _imageMediaType(String filename, Uint8List bytes) {
+    final dot = filename.lastIndexOf('.');
+    var ext = dot != -1 && dot < filename.length - 1
+        ? filename.substring(dot + 1).toLowerCase()
+        : '';
+    if (ext.isEmpty && bytes.length >= 4) {
+      if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+        ext = 'jpg';
+      } else if (bytes[0] == 0x89 &&
+          bytes[1] == 0x50 &&
+          bytes[2] == 0x4E &&
+          bytes[3] == 0x47) {
+        ext = 'png';
+      } else if (bytes.length >= 12 &&
+          bytes[0] == 0x52 &&
+          bytes[1] == 0x49 &&
+          bytes[2] == 0x46 &&
+          bytes[3] == 0x46) {
+        ext = 'webp';
+      }
+    }
+    if (ext == 'png') return MediaType('image', 'png');
+    if (ext == 'webp') return MediaType('image', 'webp');
+    return MediaType('image', 'jpeg');
+  }
+
+  static Future<Map<String, dynamic>> updateProfilToko({
+    required String phoneNumber,
+    required String nama,
+    required String alamat,
+    String? deskripsi,
+    Uint8List? fotoBytes,
+    String? fotoNama,
+    bool hapusFoto = false,
+  }) async {
+    try {
+      http.Response response;
+
+      if (fotoBytes != null || hapusFoto) {
+        final req = http.MultipartRequest(
+          'POST',
+          Uri.parse('$baseUrl/mitra/profil/simpan'),
+        );
+        req.headers['Accept'] = 'application/json';
+        req.fields['phone'] = phoneNumber;
+        req.fields['nama'] = nama;
+        req.fields['alamat'] = alamat;
+        if (deskripsi != null) {
+          req.fields['deskripsi'] = deskripsi;
+        }
+        if (hapusFoto) {
+          req.fields['hapus_foto'] = '1';
+        }
+        if (fotoBytes != null) {
+          var cleanName = (fotoNama ?? 'profil.jpg').trim();
+          if (cleanName.isEmpty) cleanName = 'profil.jpg';
+          final mediaType = _imageMediaType(cleanName, fotoBytes);
+          if (!cleanName.contains('.')) {
+            cleanName = 'profil.${mediaType.subtype == 'jpeg' ? 'jpg' : mediaType.subtype}';
+          }
+          req.files.add(
+            http.MultipartFile.fromBytes(
+              'foto',
+              fotoBytes,
+              filename: cleanName,
+              contentType: mediaType,
+            ),
+          );
+        }
+        final streamed = await req.send();
+        response = await http.Response.fromStream(streamed);
+      } else {
+        response = await http.post(
+          Uri.parse('$baseUrl/mitra/profil/simpan'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: jsonEncode({
+            'phone': phoneNumber,
+            'nama': nama,
+            'alamat': alamat,
+            'deskripsi': ?deskripsi,
+          }),
+        );
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map && decoded['success'] == true) {
+        return {
+          'ok': true,
+          'message': decoded['message'] ?? 'Profil toko berhasil diperbarui.',
+          'data': decoded['data'],
+        };
+      }
+      return {
+        'ok': false,
+        'message': (decoded is Map ? decoded['message'] : null) ?? _pesanError(response),
+      };
+    } catch (_) {
+      return {
+        'ok': false,
+        'message': 'Gagal terhubung ke server.',
+      };
+    }
+  }
+
+  static Future<Map<String, dynamic>> getStatusKeamananMitra(
+    String phoneNumber,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/mitra/keamanan/status'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({'phone': phoneNumber}),
+    );
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(jsonDecode(response.body));
+    }
+    throw Exception(_pesanError(response));
+  }
+
+  static Future<Map<String, dynamic>> simpanKeamananMitra({
+    required String phoneNumber,
+    required String mode, // 'pin' | 'password'
+    String? lama,
+    required String baru,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/mitra/keamanan/simpan'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'phone': phoneNumber,
+          'mode': mode,
+          'lama': ?lama,
+          'baru': baru,
+        }),
+      );
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map && decoded['success'] == true) {
+        return {
+          'ok': true,
+          'has_pin': decoded['has_pin'] == true,
+          'message': decoded['message'] ?? 'Keamanan akun berhasil diperbarui.',
+        };
+      }
+      return {
+        'ok': false,
+        'message': (decoded is Map ? decoded['message'] : null) ?? _pesanError(response),
+      };
+    } catch (_) {
+      return {
+        'ok': false,
+        'message': 'Gagal terhubung ke server.',
+      };
+    }
+  }
+
+  static Future<Map<String, dynamic>> getRiwayatTransaksiMitra(
+    String phoneNumber,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/mitra/transaksi'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({'phone': phoneNumber}),
+    );
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(jsonDecode(response.body));
+    }
+    throw Exception(_pesanError(response));
+  }
+
+  static Future<void> logoutMitra() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token');
+      if (token != null && token.isNotEmpty) {
+        await http.post(
+          Uri.parse('$baseUrl/logout'),
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+        ).timeout(const Duration(seconds: 4));
+      }
+      await prefs.remove('token');
+      await prefs.remove('mitra_phone');
+    } catch (_) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove('token');
+        await prefs.remove('mitra_phone');
+      } catch (_) {}
+    }
   }
 
   static Future<void> tandaiSatuNotifikasiMitraDibaca(

@@ -95,8 +95,9 @@ class MitraFavoritController extends Controller
             ?? 'Mitra Lastbite';
         $alamat = $this->pilih($m, ['alamat', 'alamat_lengkap', 'alamat_usaha', 'alamat_toko'])
             ?? $this->pilih($p, ['alamat']);
-        $gambar = $this->pilih($p, ['gambar', 'foto', 'image'])
-            ?? $this->pilih($m, ['foto', 'logo', 'gambar']);
+        $fotoTokoRaw = $this->pilih($m, ['foto_profil', 'foto', 'logo', 'gambar']);
+        $fotoToko = \App\Models\Mitra::resolveFotoProfilUrl($fotoTokoRaw);
+        $gambar = $this->pilih($p, ['gambar', 'foto', 'image']) ?? $fotoToko;
 
         $waktu = $this->pilih($p, ['waktu', 'waktu_ambil', 'jam_ambil']);
         if (! $waktu && $p) {
@@ -112,6 +113,8 @@ class MitraFavoritController extends Controller
         return [
             'id_mitra'    => $idMitra,
             'nama'        => $nama,
+            'inisial'     => $this->pilih($m, ['inisial']) ?: strtoupper(substr($nama, 0, 1)),
+            'foto_profil' => $fotoToko,
             'alamat'      => $alamat,
             'gambar'      => $gambar,
             'waktu'       => $waktu,

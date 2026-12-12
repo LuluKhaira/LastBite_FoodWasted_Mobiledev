@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\dashboard_mitra;
 
 use App\Http\Controllers\Controller;
 use App\Models\Kategori;
+use App\Models\Notifikasi;
 use App\Models\Produk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -311,6 +312,19 @@ class ProdukMitraController extends Controller
             ->where('id', $request->id)
             ->update(['stok' => $request->stok]);
 
+        $produkStok = Produk::find($request->id);
+        if ($produkStok && (int) $request->stok > 0 && (int) $request->stok <= 3) {
+            Notifikasi::kirimKeMitra(
+                (int) $produkStok->id_mitra,
+                'stok_menipis',
+                'Stok Hampir Habis',
+                "Stok {$produkStok->nama} tersisa {$request->stok} paket lagi.",
+                'stok_menipis',
+                'produk',
+                $produkStok->id
+            );
+        }
+
         return response()->json(['ok' => true, 'message' => 'Stok berhasil diubah']);
     }
 
@@ -409,6 +423,16 @@ class ProdukMitraController extends Controller
                     'draf'       => 0,
                     'updated_at' => now(),
                 ]);
+
+            Notifikasi::kirimKeMitra(
+                (int) $produk->id_mitra,
+                'produk_tayang',
+                'Produk Mulai Tayang',
+                '"' . $produk->nama . '" berhasil ditayangkan untuk pembeli.',
+                'produk_tayang',
+                'produk',
+                (int) $produk->id
+            );
 
             return response()->json([
                 'ok'      => true,

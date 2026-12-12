@@ -41,11 +41,25 @@ class TokoController extends Controller
 
         $sertifikat = $this->infoSertifikat($mitra, $request);
 
+        $fotoRaw = ltrim(trim((string) ($mitra->foto_profil ?? '')), '/');
+        $fotoUrl = null;
+        if ($fotoRaw !== '') {
+            if (str_starts_with($fotoRaw, 'http://') || str_starts_with($fotoRaw, 'https://')) {
+                $fotoUrl = $fotoRaw;
+            } else {
+                if (str_starts_with($fotoRaw, 'storage/')) {
+                    $fotoRaw = substr($fotoRaw, 8);
+                }
+                $fotoUrl = $request->root() . '/api/foto/' . $fotoRaw;
+            }
+        }
+
         return response()->json([
             'data' => [
                 'id_mitra'               => $mitra->id_mitra,
                 'nama_usaha'             => $namaUsaha,
                 'inisial'                => $inisial,
+                'foto_profil'            => $fotoUrl,
                 'alamat'                 => $mitra->alamat,
                 'deskripsi'              => $mitra->deskripsi,
                 'jumlah_produk'          => $jumlahProduk,

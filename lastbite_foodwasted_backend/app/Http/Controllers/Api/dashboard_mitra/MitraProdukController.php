@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\dashboard_mitra;
 use App\Http\Controllers\Controller;
 use App\Models\Kategori;
 use App\Models\Mitra;
+use App\Models\Notifikasi;
 use App\Models\Produk;
 use App\Services\ModerasiService;
 use Illuminate\Http\Request;
@@ -237,6 +238,18 @@ class MitraProdukController extends Controller
             'created_at'                 => now(),
             'updated_at'                 => now(),
         ]);
+
+        if ($terbit) {
+            Notifikasi::kirimKeMitra(
+                (int) $mitra->id_mitra,
+                'produk_tayang',
+                'Produk Mulai Tayang',
+                '"' . trim($data['nama']) . '" sudah tayang dan bisa dipesan pembeli.',
+                'produk_tayang',
+                'produk',
+                $id
+            );
+        }
 
         return response()->json([
             'success' => true,

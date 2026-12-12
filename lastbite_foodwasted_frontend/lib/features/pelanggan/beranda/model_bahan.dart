@@ -12,6 +12,7 @@ class BahanItem {
   final String nama;
   final String penjual;
   final String inisial;
+  final String? fotoToko;
   final String waktu;
   final String jarak;
   final String kategori;
@@ -37,6 +38,7 @@ class BahanItem {
     required this.nama,
     required this.penjual,
     required this.inisial,
+    this.fotoToko,
     required this.waktu,
     required this.jarak,
     required this.kategori,
@@ -68,6 +70,9 @@ class BahanItem {
     final jarak = (j['jarak_km'] as num?)?.toDouble();
     final penjual = (j['penjual'] ?? '').toString();
     final inisial = (j['inisial'] ?? '').toString();
+    final fotoTokoRaw = ApiConfig.resolveImageUrl(
+      j['foto_toko'] ?? j['foto_profil_toko'] ?? j['foto_profil'],
+    );
     final rawSatuan = (j['satuan'] ?? '/paket').toString().trim();
     final satuanBersih = (rawSatuan.isEmpty ||
             rawSatuan.toLowerCase() == '/kg' ||
@@ -88,6 +93,7 @@ class BahanItem {
       inisial: inisial.isNotEmpty
           ? inisial
           : (penjual.isNotEmpty ? penjual.substring(0, 1).toUpperCase() : '?'),
+      fotoToko: fotoTokoRaw.isNotEmpty ? fotoTokoRaw : null,
       waktu: (j['waktu'] ?? '-').toString(),
       jarak: jarak == null ? '-' : '${fmt(jarak)} km',
       kategori: (j['kategori'] ?? '').toString(),

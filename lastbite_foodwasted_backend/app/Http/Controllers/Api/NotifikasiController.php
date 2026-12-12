@@ -86,10 +86,75 @@ class NotifikasiController extends Controller
                 'message'      => 'Data mitra tidak ditemukan.',
                 'data'         => [],
                 'belum_dibaca' => 0,
+                'pengaturan'   => Mitra::defaultPengaturanNotifikasi(),
             ], 404);
         }
 
-        return $this->daftarUntuk('mitra', (int) $mitra->id_mitra);
+        $daftar = Notifikasi::where('penerima_tipe', 'mitra')
+            ->where('penerima_id', (int) $mitra->id_mitra)
+            ->latest('id')
+            ->limit(80)
+            ->get()
+            ->map->toApi()
+            ->values();
+
+        $belumDibaca = Notifikasi::where('penerima_tipe', 'mitra')
+            ->where('penerima_id', (int) $mitra->id_mitra)
+            ->whereNull('dibaca_pada')
+            ->count();
+
+        return response()->json([
+            'success'      => true,
+            'belum_dibaca' => (int) $belumDibaca,
+            'data'         => $daftar,
+            'pengaturan'   => $mitra->pengaturanNotifikasiLengkap(),
+        ]);
+    }
+
+    /** POST /api/mitra/notifikasi/pengaturan */
+    public function pengaturanMitra(Request $request): JsonResponse
+    {
+        $mitra = $this->cariMitra($request);
+        if (! $mitra) {
+            return response()->json(['success' => false, 'message' => 'Data mitra tidak ditemukan.'], 404);
+        }
+
+        return response()->json([
+            'success'    => true,
+            'pengaturan' => $mitra->pengaturanNotifikasiLengkap(),
+        ]);
+    }
+
+    /** POST /api/mitra/notifikasi/pengaturan/simpan */
+    public function simpanPengaturanMitra(Request $request): JsonResponse
+    {
+        $mitra = $this->cariMitra($request);
+        if (! $mitra) {
+            return response()->json(['success' => false, 'message' => 'Data mitra tidak ditemukan.'], 404);
+        }
+
+        $defaults = Mitra::defaultPengaturanNotifikasi();
+        $masuk = $request->input('pengaturan');
+        if (! is_array($masuk)) {
+            $masuk = $request->only(array_keys($defaults));
+        }
+
+        $bersih = $mitra->pengaturanNotifikasiLengkap();
+        foreach (array_keys($defaults) as $k) {
+            if (array_key_exists($k, $masuk)) {
+                $bersih[$k] = filter_var($masuk[$k], FILTER_VALIDATE_BOOLEAN);
+            }
+        }
+
+        $mitra->forceFill([
+            'pengaturan_notifikasi' => $bersih,
+        ])->save();
+
+        return response()->json([
+            'success'    => true,
+            'message'    => 'Pengaturan notifikasi tersimpan.',
+            'pengaturan' => $bersih,
+        ]);
     }
 
     /** POST /api/mitra/notifikasi/unread-count */

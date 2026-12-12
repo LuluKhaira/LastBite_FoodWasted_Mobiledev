@@ -37,18 +37,11 @@ class KartuToko extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 14, 10, 0),
               child: Row(
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: LbColors.sageLight,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      toko.inisial,
-                      style: LbText.heading(16, weight: FontWeight.w700),
-                    ),
+                  LbAvatarToko(
+                    fotoUrl: toko.foto,
+                    inisial: toko.inisial,
+                    size: 44,
+                    fontSize: 16,
                   ),
                   const SizedBox(width: 12),
                   Expanded(

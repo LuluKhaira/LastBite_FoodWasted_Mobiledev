@@ -521,22 +521,13 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
           // Penjual
           Row(
             children: [
-              Container(
-                width: 26,
-                height: 26,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: LbColors.sageDeep,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  it.inisial,
-                  style: LbText.heading(
-                    9,
-                    weight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
+              LbAvatarToko(
+                fotoUrl: it.fotoToko,
+                inisial: it.inisial,
+                size: 26,
+                backgroundColor: LbColors.sageDeep,
+                textColor: Colors.white,
+                fontSize: 9,
               ),
               const SizedBox(width: 8),
               Expanded(
