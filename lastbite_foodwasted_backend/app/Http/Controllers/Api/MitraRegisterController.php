@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Mitra;
+use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -42,8 +43,47 @@ class MitraRegisterController extends Controller
     {
         $request->validate(['phone' => 'required|string']);
 
-        $dbPhone = $this->formatToLocal($request->phone);
-        $fonntePhone = $this->formatToInternational($request->phone);
+        $raw = trim((string) $request->phone);
+        $dbPhone = $this->formatToLocal($raw);
+        $fonntePhone = $this->formatToInternational($raw);
+
+        if (! preg_match('/^628[1-9][0-9]{7,11}$/', $fonntePhone)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Format nomor WhatsApp tidak valid.',
+            ], 422);
+        }
+
+        // Nomor yang sudah terdaftar sebagai pelanggan tidak boleh dipakai daftar mitra
+        $sudahPelanggan = User::where(function ($q) use ($raw, $dbPhone, $fonntePhone) {
+            $q->where('no_hp', $raw)
+                ->orWhere('no_hp', $dbPhone)
+                ->orWhere('no_hp', $fonntePhone);
+        })->whereNotNull('no_hp_verified_at')->exists();
+
+        if ($sudahPelanggan) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Nomor HP ini sudah terdaftar sebagai akun pelanggan. Gunakan nomor lain untuk akun mitra.',
+            ], 422);
+        }
+
+        // Nomor yang sudah selesai registrasi / aktif sebagai mitra tidak bisa daftar ulang
+        $mitraAktif = Mitra::where(function ($q) use ($raw, $dbPhone, $fonntePhone) {
+            $q->where('no_whatsapp', $raw)
+                ->orWhere('no_whatsapp', $dbPhone)
+                ->orWhere('no_whatsapp', $fonntePhone);
+        })->where(function ($q) {
+            $q->where('status_verifikasi', 'disetujui')
+                ->orWhereNotNull('password');
+        })->exists();
+
+        if ($mitraAktif) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Nomor WhatsApp ini sudah terdaftar sebagai akun mitra. Silakan masuk di halaman Masuk.',
+            ], 422);
+        }
 
         $otp = sprintf("%06d", random_int(0, 999999));
 

@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
+import 'package:flutter/services.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 
-import 'widgets/auth_ui.dart';
-import 'masuk_screen.dart';
-
-// Import layar OTP
-import '../pelanggan/daftar/verifikasi_email_otp.dart';
 import '../pelanggan/daftar/verifikasi_otp.dart';
+import 'masuk_screen.dart';
+import 'widgets/auth_ui.dart';
 
 class DaftarScreen extends StatefulWidget {
   const DaftarScreen({super.key});
@@ -19,7 +16,8 @@ class DaftarScreen extends StatefulWidget {
 class _DaftarScreenState extends State<DaftarScreen> {
   final _form = GlobalKey<FormState>();
   final _nama = TextEditingController();
-  final _id = TextEditingController();
+  final _username = TextEditingController();
+  final _phone = TextEditingController();
   final _sandi = TextEditingController();
   bool _setuju = false;
   bool _loading = false;
@@ -27,7 +25,8 @@ class _DaftarScreenState extends State<DaftarScreen> {
   @override
   void dispose() {
     _nama.dispose();
-    _id.dispose();
+    _username.dispose();
+    _phone.dispose();
     _sandi.dispose();
     super.dispose();
   }
@@ -45,63 +44,32 @@ class _DaftarScreenState extends State<DaftarScreen> {
     }
     setState(() => _loading = true);
 
-    final inputId = _id.text.trim();
-    final isEmail = inputId.contains('@');
+    final phoneInput = _phone.text.trim();
+    final success = await ApiService.registerPhonePembeli(
+      name: _nama.text.trim(),
+      username: _username.text.trim(),
+      phone: phoneInput,
+      password: _sandi.text.trim(),
+    );
 
-    if (isEmail) {
-      // Pendaftaran menggunakan Email
-      final result = await ApiService.register(
-        name: _nama.text.trim(),
-        identifier: inputId,
-        password: _sandi.text.trim(),
+    if (!mounted) return;
+    setState(() => _loading = false);
+
+    if (success) {
+      authSnack(context, 'Kode OTP berhasil dikirim ke WhatsApp.');
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              OtpVerificationScreen(phone: phoneInput, purpose: 'register'),
+        ),
       );
-
-      if (!mounted) return;
-      setState(() => _loading = false);
-
-      if (result['ok'] == true) {
-        authSnack(
-          context,
-          '${result['message'] ?? 'Kode OTP berhasil dikirim ke email.'}',
-        );
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => EmailOtpScreen(email: inputId)),
-        );
-      } else {
-        authSnack(
-          context,
-          '${result['message'] ?? 'Gagal mendaftar.'}',
-          error: true,
-        );
-      }
     } else {
-      // Pendaftaran menggunakan Nomor HP (Fonnte / WhatsApp OTP)
-      final success = await ApiService.registerPhonePembeli(
-        name: _nama.text.trim(),
-        phone: inputId,
-        password: _sandi.text.trim(),
+      authSnack(
+        context,
+        ApiService.lastErrorMessage ?? 'Gagal mengirim OTP.',
+        error: true,
       );
-
-      if (!mounted) return;
-      setState(() => _loading = false);
-
-      if (success) {
-        authSnack(context, 'Kode OTP berhasil dikirim via WhatsApp.');
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                OtpVerificationScreen(phone: inputId, purpose: 'register'),
-          ),
-        );
-      } else {
-        authSnack(
-          context,
-          ApiService.lastErrorMessage ?? 'Gagal mengirim OTP.',
-          error: true,
-        );
-      }
     }
   }
 
@@ -110,32 +78,58 @@ class _DaftarScreenState extends State<DaftarScreen> {
     return AuthShell(
       title: 'Daftar',
       subtitle:
-          'Buat akun baru dan mulai selamatkan makanan dari usaha terdekat di Batam.',
+          'Buat akun pelanggan baru dengan username dan nomor HP aktif untuk mulai menyelamatkan makanan.',
+      badgeText: 'Akun Baru',
+      headerIcon: Icons.volunteer_activism_rounded,
       formKey: _form,
       children: [
         AuthField(
           controller: _nama,
-          hint: 'Nama lengkap',
+          label: 'Nama Lengkap',
+          hint: 'Masukkan nama lengkapmu',
           icon: Icons.person_outline_rounded,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
-          validator: (v) =>
-              (v ?? '').trim().isEmpty ? 'Nama wajib diisi' : null,
+          validator: (v) {
+            final t = (v ?? '').trim();
+            if (t.isEmpty) return 'Nama wajib diisi';
+            if (t.length < 3) return 'Nama minimal 3 karakter';
+            return null;
+          },
         ),
         AuthField(
-          controller: _id,
-          hint: 'Email atau nomor HP',
-          icon: Icons.mail_outline_rounded,
-          keyboardType: TextInputType.emailAddress,
+          controller: _username,
+          label: 'Username (maks. 8 karakter)',
+          hint: 'Contoh: budi_99',
+          icon: Icons.alternate_email_rounded,
+          maxLength: 8,
           textInputAction: TextInputAction.next,
-          validator: authValidasiId,
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9_]')),
+          ],
+          helperText: 'Dipakai untuk masuk sebagai pelanggan (3–8 karakter).',
+          validator: authValidasiUsername,
+        ),
+        AuthField(
+          controller: _phone,
+          label: 'Nomor HP / WhatsApp',
+          hint: '0812xxxxxxxx',
+          icon: Icons.phone_android_rounded,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.next,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          helperText:
+              'Kode OTP dikirim via WhatsApp. Gunakan nomor berbeda dari akun mitra.',
+          validator: authValidasiHp,
         ),
         AuthField(
           controller: _sandi,
-          hint: 'Kata sandi (min. 8 karakter)',
+          label: 'Kata Sandi',
+          hint: 'Buat kata sandi',
           icon: Icons.lock_outline_rounded,
           password: true,
           textInputAction: TextInputAction.done,
+          helperText: 'Minimal 8 karakter dengan kombinasi huruf dan angka.',
           validator: (v) {
             final t = v ?? '';
             if (t.length < 8) return 'Minimal 8 karakter';
@@ -146,25 +140,21 @@ class _DaftarScreenState extends State<DaftarScreen> {
             return null;
           },
         ),
+        const SizedBox(height: 2),
         AuthSwitchRow(
-          label: 'Saya menyetujui Syarat & Ketentuan serta Kebijakan Privasi',
+          label:
+              'Saya menyetujui Syarat & Ketentuan serta Kebijakan Privasi LastBite',
           value: _setuju,
           onChanged: (v) => setState(() => _setuju = v),
         ),
-        const SizedBox(height: 14),
-        AuthButton(label: 'Daftar', onPressed: _daftar, loading: _loading),
         const SizedBox(height: 18),
-        AuthSocialButton(
-          icon: Text('G', style: AppColors.heading(fontSize: 18)),
-          label: 'Daftar dengan Google',
-          onTap: () => authSnack(context, 'Daftar dengan Google segera hadir'),
+        AuthButton(
+          label: 'Daftar Sekarang',
+          icon: Icons.arrow_forward_rounded,
+          onPressed: _daftar,
+          loading: _loading,
         ),
-        AuthSocialButton(
-          icon: const Icon(Icons.apple, size: 22, color: AppColors.textDark),
-          label: 'Daftar dengan Apple',
-          onTap: () => authSnack(context, 'Daftar dengan Apple segera hadir'),
-        ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 20),
         AuthBottomLink(
           teks: 'Sudah punya akun?',
           aksi: 'Masuk',

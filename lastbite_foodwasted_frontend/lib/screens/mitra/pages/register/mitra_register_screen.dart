@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -361,32 +361,6 @@ class _MitraRegisterScreenState extends State<MitraRegisterScreen> {
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Sudah punya akun mitra? ',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14,
-                          color: _textSoft,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () {
-                          debugPrint('Masuk di sini ditekan');
-                        },
-                        child: Text(
-                          'Masuk di sini',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: _primary,
-                          ),
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),

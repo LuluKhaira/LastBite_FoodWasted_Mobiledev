@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:lastbite_foodwasted_mobiledev/core/config/api_config.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/auth/lupa_kata_sandi_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/dashboard/mitra_dashboard_screen.dart'; // Sesuaikan path dashboard kamu
 
 class MitraLoginScreen extends StatefulWidget {
@@ -100,10 +101,19 @@ class _MitraLoginScreenState extends State<MitraLoginScreen> {
     }
   }
 
-  void _handleForgot() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Fitur lupa kata sandi segera hadir.')),
+  Future<void> _handleForgot() async {
+    final updatedId = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LupaKataSandiScreen(
+          initialIdentifier: _identifierController.text.trim(),
+        ),
+      ),
     );
+    if (updatedId != null && updatedId.isNotEmpty && mounted) {
+      _identifierController.text = updatedId;
+      _passwordController.clear();
+    }
   }
 
   @override

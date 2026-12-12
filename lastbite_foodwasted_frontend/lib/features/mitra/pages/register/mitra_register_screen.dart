@@ -9,7 +9,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 import 'mitra_otp_screen.dart';
-import 'login/mitra_login_screen.dart';
 
 // Warna netral pendukung desain
 const Color _kBorder = Color(0xFFE9E6E0);
@@ -455,37 +454,6 @@ class _MitraRegisterScreenState extends State<MitraRegisterScreen> {
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Sudah punya akun mitra? ',
-                        style: GoogleFonts.nunito(
-                          fontSize: 14,
-                          color: AppColors.textSoft,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const MitraLoginScreen(),
-                            ),
-                          );
-                        },
-                        child: Text(
-                          'Masuk di sini',
-                          style: GoogleFonts.nunito(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.orange,
-                          ),
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),

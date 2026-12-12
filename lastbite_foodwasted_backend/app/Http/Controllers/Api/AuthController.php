@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Mitra;
 use App\Models\User;
 use App\Services\ModerasiService;
 use App\Services\OtpService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -15,18 +19,41 @@ class AuthController extends Controller
 {
     public function register(Request $r)
     {
+        $r->merge(['phone' => $this->normalizePhone($r->input('phone') ?? $r->input('no_hp'))]);
+
         $data = $r->validate([
             'name'     => 'required|string|max:255',
-            'email'    => 'required|email|unique:users,email',
-            'password' => 'required|string|min:6',
-            'no_hp'    => 'nullable|string|max:20',
+            'username' => ['required', 'string', 'min:3', 'max:8', 'regex:/^[A-Za-z0-9_]+$/'],
+            'phone'    => 'required|string',
+            'email'    => 'nullable|email|unique:users,email',
+            'password' => 'required|string|min:8|max:72',
+        ], [
+            'username.required' => 'Username wajib diisi.',
+            'username.min'      => 'Username minimal 3 karakter.',
+            'username.max'      => 'Username maksimal 8 karakter.',
+            'username.regex'    => 'Username hanya boleh huruf, angka, dan garis bawah (_).',
+            'phone.required'    => 'Nomor HP tidak valid.',
         ]);
+
+        $username = strtolower(trim($data['username']));
+        if (User::whereRaw('LOWER(username) = ?', [$username])->exists()) {
+            throw ValidationException::withMessages(['username' => ['Username sudah dipakai akun lain.']]);
+        }
+
+        if ($this->sudahTerdaftarSebagaiMitra($data['phone'])) {
+            throw ValidationException::withMessages(['phone' => ['Nomor HP ini sudah terdaftar sebagai akun mitra. Gunakan nomor lain untuk pelanggan.']]);
+        }
+
+        if (User::where('no_hp', $data['phone'])->exists()) {
+            throw ValidationException::withMessages(['phone' => ['Nomor HP ini sudah terdaftar.']]);
+        }
 
         $user = User::create([
             'name'     => $data['name'],
-            'email'    => $data['email'],
+            'username' => $username,
+            'email'    => $data['email'] ?? null,
             'password' => Hash::make($data['password']),
-            'no_hp'    => $data['no_hp'] ?? null,
+            'no_hp'    => $data['phone'],
         ]);
 
         return response()->json([
@@ -37,11 +64,10 @@ class AuthController extends Controller
 
     /**
      * POST /api/login
-     * Mendukung login dengan Email ATAU Nomor WhatsApp + Password
+     * Mendukung login Pelanggan dengan Username (maks. 8 karakter) ATAU Nomor HP + Password.
      */
     public function login(Request $r)
     {
-        // Terima 'identifier' (bisa email atau no_hp) atau 'email' jika dikirim dari request lama
         $identifier = $r->input('identifier') ?? $r->input('email');
 
         $r->merge(['identifier' => $identifier]);
@@ -50,24 +76,26 @@ class AuthController extends Controller
             'identifier' => 'required|string',
             'password'   => 'required|string',
         ], [
-            'identifier.required' => 'Nomor WhatsApp atau Email wajib diisi.',
+            'identifier.required' => 'Username atau Nomor HP wajib diisi.',
             'password.required'   => 'Kata sandi wajib diisi.',
         ]);
 
-        $val = $data['identifier'];
+        $val = trim($data['identifier']);
+        $valLower = strtolower($val);
         $normalizedPhone = $this->normalizePhone($val);
+        $localPhone = $normalizedPhone ? ('0' . substr($normalizedPhone, 2)) : null;
 
-        // Cari user berdasarkan email, no_hp mentah, atau no_hp ter-normalisasi (+62/62)
-        $user = User::where('email', $val)
+        $user = User::whereRaw('LOWER(username) = ?', [$valLower])
             ->orWhere('no_hp', $val)
-            ->when($normalizedPhone, function ($query) use ($normalizedPhone) {
-                return $query->orWhere('no_hp', $normalizedPhone);
+            ->when($normalizedPhone, function ($query) use ($normalizedPhone, $localPhone) {
+                return $query->orWhere('no_hp', $normalizedPhone)
+                    ->orWhere('no_hp', $localPhone);
             })
             ->first();
 
-        if (!$user || !Hash::check($data['password'], $user->password)) {
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([
-                'identifier' => ['Nomor WhatsApp/Email atau kata sandi salah.'],
+                'identifier' => ['Username/nomor HP atau kata sandi salah.'],
             ]);
         }
 
@@ -101,24 +129,40 @@ class AuthController extends Controller
 
         $data = $r->validate([
             'name'     => 'required|string|min:3|max:100',
+            'username' => ['required', 'string', 'min:3', 'max:8', 'regex:/^[A-Za-z0-9_]+$/'],
             'phone'    => 'required|string',
-            'email'    => 'nullable|email|max:255',
-            'password' => 'nullable|string|min:8|max:72',
-        ], ['phone.required' => 'Nomor WhatsApp tidak valid.']);
+            'password' => 'required|string|min:8|max:72',
+        ], [
+            'username.required' => 'Username wajib diisi.',
+            'username.min'      => 'Username minimal 3 karakter.',
+            'username.max'      => 'Username maksimal 8 karakter.',
+            'username.regex'    => 'Username hanya boleh huruf, angka, dan garis bawah (_).',
+            'phone.required'    => 'Nomor WhatsApp tidak valid.',
+            'password.required' => 'Kata sandi wajib diisi.',
+            'password.min'      => 'Kata sandi minimal 8 karakter.',
+        ]);
+
+        $username = strtolower(trim($data['username']));
+
+        if (User::whereRaw('LOWER(username) = ?', [$username])->exists()) {
+            throw ValidationException::withMessages(['username' => ['Username sudah dipakai akun lain.']]);
+        }
+
+        if ($this->sudahTerdaftarSebagaiMitra($data['phone'])) {
+            throw ValidationException::withMessages([
+                'phone' => ['Nomor HP ini sudah terdaftar sebagai akun mitra. Gunakan nomor lain untuk daftar pelanggan.'],
+            ]);
+        }
 
         if (User::where('no_hp', $data['phone'])->whereNotNull('no_hp_verified_at')->exists()) {
             throw ValidationException::withMessages(['phone' => ['Nomor ini sudah terdaftar. Silakan masuk.']]);
         }
 
-        if (!empty($data['email']) && User::where('email', $data['email'])->exists()) {
-            throw ValidationException::withMessages(['email' => ['Email sudah dipakai akun lain.']]);
-        }
-
-        // Email & sandi baru disimpan setelah nomor terbukti milik pendaftar (anti pengambilalihan akun)
+        // Username & sandi baru disimpan setelah nomor terbukti milik pendaftar
         $pending = [
-            'name'     => $data['name'],
-            'email'    => $data['email'] ?? null,
-            'password' => !empty($data['password']) ? Hash::make($data['password']) : null,
+            'name'     => trim($data['name']),
+            'username' => $username,
+            'password' => Hash::make($data['password']),
         ];
 
         return $this->kirimOtp($otp, $data['phone'], 'register', $pending);
@@ -185,9 +229,9 @@ class AuthController extends Controller
             $user = User::firstOrNew(['no_hp' => $data['phone']]);
             $user->name = $pending['name'];
 
-            $email = $pending['email'] ?? null;
-            if ($email && !User::where('email', $email)->where('id', '!=', $user->id ?? 0)->exists()) {
-                $user->email = $email;
+            $username = $pending['username'] ?? null;
+            if ($username && ! User::whereRaw('LOWER(username) = ?', [strtolower($username)])->where('id', '!=', $user->id ?? 0)->exists()) {
+                $user->username = strtolower($username);
             }
             if (!empty($pending['password'])) {
                 $user->password = $pending['password'];
@@ -277,5 +321,134 @@ class AuthController extends Controller
             'mitra' => $mitra,
             'token' => $mitra->createToken('flutter-mitra')->plainTextToken,
         ]);
+    }
+
+    // =====================================================================
+    //  LUPA KATA SANDI (PELANGGAN & MITRA via WhatsApp OTP)
+    // =====================================================================
+
+    /** POST /api/auth/lupa-sandi/kirim */
+    public function kirimOtpResetSandi(Request $r, OtpService $otp)
+    {
+        $data = $r->validate([
+            'identifier' => 'required|string|max:255',
+        ], [
+            'identifier.required' => 'Masukkan username atau nomor HP terdaftar.',
+        ]);
+
+        $raw = trim($data['identifier']);
+        $targetPhone = $this->resolvePhoneUntukReset($raw);
+
+        if (! $targetPhone) {
+            return response()->json([
+                'message' => 'Akun dengan username atau nomor HP tersebut belum terdaftar atau belum memiliki nomor WhatsApp.',
+            ], 404);
+        }
+
+        try {
+            $otp->send($targetPhone, 'reset_password');
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->getCode() ?: 500);
+        }
+
+        return response()->json([
+            'success'        => true,
+            'channel'        => 'whatsapp',
+            'target'         => $targetPhone,
+            'resend_seconds' => OtpService::RESEND_SECONDS,
+            'message'        => 'Kode OTP reset sandi sudah dikirim ke WhatsApp kamu.',
+        ]);
+    }
+
+    /** POST /api/auth/lupa-sandi/reset */
+    public function resetSandi(Request $r, OtpService $otp)
+    {
+        $data = $r->validate([
+            'identifier'            => 'required|string|max:255',
+            'code'                  => 'required|digits:6',
+            'password'              => ['required', 'string', 'min:8', 'max:72', 'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/'],
+            'password_confirmation' => 'required|same:password',
+        ], [
+            'identifier.required'        => 'Username atau nomor HP wajib diisi.',
+            'code.required'              => 'Kode OTP wajib diisi.',
+            'code.digits'                => 'Kode OTP harus 6 digit angka.',
+            'password.required'          => 'Kata sandi baru wajib diisi.',
+            'password.min'               => 'Kata sandi minimal 8 karakter.',
+            'password.regex'             => 'Gunakan kombinasi huruf dan angka.',
+            'password_confirmation.same' => 'Konfirmasi kata sandi tidak sama.',
+        ]);
+
+        $raw = trim($data['identifier']);
+        $targetPhone = $this->resolvePhoneUntukReset($raw);
+        if (! $targetPhone) {
+            return response()->json(['message' => 'Akun tidak ditemukan.'], 404);
+        }
+
+        try {
+            $otp->verify($targetPhone, 'reset_password', $data['code']);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->getCode() ?: 422);
+        }
+
+        $hashBaru = Hash::make($data['password']);
+        [$user, $mitra] = $this->cariAkunDariNomor($raw, $targetPhone);
+
+        if (! $user && ! $mitra) {
+            return response()->json(['message' => 'Akun tidak ditemukan.'], 404);
+        }
+
+        if ($user) {
+            $user->forceFill(['password' => $hashBaru])->save();
+            $user->tokens()->delete();
+        }
+        if ($mitra) {
+            $mitra->forceFill(['password' => $hashBaru])->save();
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kata sandi berhasil diperbarui. Silakan masuk kembali.',
+        ]);
+    }
+
+    private function resolvePhoneUntukReset(string $raw): ?string
+    {
+        $phone = $this->normalizePhone($raw);
+        if ($phone) {
+            [$user, $mitra] = $this->cariAkunDariNomor($raw, $phone);
+            return ($user || $mitra) ? $phone : null;
+        }
+
+        $user = User::whereRaw('LOWER(username) = ?', [strtolower($raw)])->first();
+        if (! $user || empty($user->no_hp)) {
+            return null;
+        }
+
+        return $this->normalizePhone($user->no_hp);
+    }
+
+    private function sudahTerdaftarSebagaiMitra(string $phone): bool
+    {
+        $lokal = '0' . substr($phone, 2);
+        return Mitra::where('no_whatsapp', $phone)
+            ->orWhere('no_whatsapp', $lokal)
+            ->exists();
+    }
+
+    private function cariAkunDariNomor(string $raw, string $phone): array
+    {
+        $lokal = '0' . substr($phone, 2);
+        $user = User::where('no_hp', $raw)
+            ->orWhere('no_hp', $phone)
+            ->orWhere('no_hp', $lokal)
+            ->orWhereRaw('LOWER(username) = ?', [strtolower($raw)])
+            ->first();
+
+        $mitra = Mitra::where('no_whatsapp', $raw)
+            ->orWhere('no_whatsapp', $phone)
+            ->orWhere('no_whatsapp', $lokal)
+            ->first();
+
+        return [$user, $mitra];
     }
 }

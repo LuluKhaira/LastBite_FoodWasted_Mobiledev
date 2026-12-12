@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
 
 /// Komponen UI bersama untuk Splash, Welcome, Masuk, dan Daftar.
@@ -41,16 +42,45 @@ void authSnack(BuildContext context, String msg, {bool error = false}) {
     );
 }
 
-String? authValidasiId(String? v) {
+String? authValidasiId(String? v) => authValidasiUsernameAtauHp(v);
+
+String? authValidasiUsername(String? v) {
   final t = (v ?? '').trim();
-  if (t.isEmpty) return 'Wajib diisi';
-  if (t.contains('@')) {
-    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)
-        ? null
-        : 'Format email tidak valid';
+  if (t.isEmpty) return 'Username wajib diisi';
+  if (t.length < 3) return 'Username minimal 3 karakter';
+  if (t.length > 8) return 'Username maksimal 8 karakter';
+  if (!RegExp(r'^[A-Za-z0-9_]+$').hasMatch(t)) {
+    return 'Hanya huruf, angka, dan garis bawah (_)';
   }
+  return null;
+}
+
+String? authValidasiHp(String? v) {
+  final t = (v ?? '').trim();
+  if (t.isEmpty) return 'Nomor HP wajib diisi';
   final digit = t.replaceAll(RegExp(r'[^0-9]'), '');
-  return digit.length >= 9 ? null : 'Masukkan email atau nomor HP yang valid';
+  if (digit.length < 9 || digit.length > 15) {
+    return 'Masukkan nomor HP Indonesia yang valid';
+  }
+  if (!digit.startsWith('08') &&
+      !digit.startsWith('628') &&
+      !digit.startsWith('8')) {
+    return 'Gunakan format 08... atau 628...';
+  }
+  return null;
+}
+
+String? authValidasiUsernameAtauHp(String? v) {
+  final t = (v ?? '').trim();
+  if (t.isEmpty) return 'Username atau nomor HP wajib diisi';
+  if (t.contains('@')) {
+    return 'Gunakan username (maks. 8 karakter) atau nomor HP';
+  }
+  if (RegExp(r'^[0-9+\-\s]+$').hasMatch(t)) {
+    final digit = t.replaceAll(RegExp(r'[^0-9]'), '');
+    return digit.length >= 9 ? null : 'Masukkan nomor HP yang valid';
+  }
+  return authValidasiUsername(t);
 }
 
 /// Logo LastBite (polos, tanpa wadah). Hero membuatnya berpindah mulus antar halaman.
@@ -120,10 +150,12 @@ class AuthReveal extends StatelessWidget {
   }
 }
 
-/// Kerangka Masuk/Daftar: header berwarna (judul + deskripsi) dan kartu putih berisi form.
+/// Kerangka Masuk/Daftar/Lupa Sandi: header segar bersih dan kartu putih rapi.
 class AuthShell extends StatefulWidget {
   final String title;
   final String subtitle;
+  final String? badgeText;
+  final IconData? headerIcon;
   final GlobalKey<FormState>? formKey;
   final List<Widget> children;
 
@@ -132,6 +164,8 @@ class AuthShell extends StatefulWidget {
     required this.title,
     required this.subtitle,
     required this.children,
+    this.badgeText,
+    this.headerIcon,
     this.formKey,
   });
 
@@ -143,7 +177,7 @@ class _AuthShellState extends State<AuthShell>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1200),
+    duration: const Duration(milliseconds: 950),
   )..forward();
 
   @override
@@ -160,8 +194,8 @@ class _AuthShellState extends State<AuthShell>
 
   List<Widget> _isi() {
     return List.generate(widget.children.length, (i) {
-      final b = (0.3 + i * 0.05).clamp(0.0, 0.7).toDouble();
-      final e = (b + 0.3).clamp(0.0, 1.0).toDouble();
+      final b = (0.2 + i * 0.045).clamp(0.0, 0.65).toDouble();
+      final e = (b + 0.35).clamp(0.0, 1.0).toDouble();
       return AuthReveal(
         animation: _c,
         begin: b,
@@ -174,7 +208,7 @@ class _AuthShellState extends State<AuthShell>
   @override
   Widget build(BuildContext context) {
     final kartu = _c.drive(
-      CurveTween(curve: const Interval(0.15, 0.75, curve: Curves.easeOutCubic)),
+      CurveTween(curve: const Interval(0.12, 0.72, curve: Curves.easeOutCubic)),
     );
     final bawah = MediaQuery.of(context).padding.bottom;
 
@@ -182,50 +216,106 @@ class _AuthShellState extends State<AuthShell>
       backgroundColor: AppColors.primary,
       body: Stack(
         children: [
-          Positioned(
-            top: -60,
-            right: -50,
-            child: _bola(190, Colors.white.withValues(alpha: 0.15)),
+          Container(
+            height: 300,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFA7D345),
+                  AppColors.primary,
+                  Color(0xFF81B02C),
+                ],
+              ),
+            ),
           ),
           Positioned(
-            top: 120,
-            right: 40,
-            child: _bola(16, AppColors.orange.withValues(alpha: 0.6)),
+            top: -55,
+            right: -40,
+            child: _bola(185, Colors.white.withValues(alpha: 0.16)),
           ),
           Positioned(
-            top: 60,
-            left: -40,
-            child: _bola(100, AppColors.orange.withValues(alpha: 0.18)),
+            top: 24,
+            right: 26,
+            child: _bola(14, AppColors.orange.withValues(alpha: 0.55)),
+          ),
+          Positioned(
+            top: 90,
+            left: -55,
+            child: _bola(110, AppColors.orange.withValues(alpha: 0.13)),
           ),
           SafeArea(
             bottom: false,
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => Navigator.maybePop(context),
-                      child: const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 20,
-                          color: AppColors.textDark,
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  child: Row(
+                    children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => Navigator.maybePop(context),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.48),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 17,
+                            color: AppColors.textDark,
+                          ),
                         ),
                       ),
-                    ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.52),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.65),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              widget.headerIcon ?? Icons.eco_rounded,
+                              size: 15,
+                              color: AppColors.zaitun,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              widget.badgeText ?? 'LastBite',
+                              style: AppColors.body(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 18),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: AuthReveal(
                     animation: _c,
                     begin: 0,
-                    end: 0.5,
+                    end: 0.45,
                     child: SizedBox(
                       width: double.infinity,
                       child: Column(
@@ -233,15 +323,18 @@ class _AuthShellState extends State<AuthShell>
                         children: [
                           Text(
                             widget.title,
-                            style: AppColors.heading(fontSize: 30),
+                            style: AppColors.heading(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           Text(
                             widget.subtitle,
                             style: AppColors.body(
                               fontSize: 13.5,
-                              height: 1.45,
-                              color: AppColors.textDark.withValues(alpha: 0.8),
+                              height: 1.48,
+                              color: AppColors.textDark.withValues(alpha: 0.82),
                             ),
                           ),
                         ],
@@ -249,12 +342,12 @@ class _AuthShellState extends State<AuthShell>
                     ),
                   ),
                 ),
-                const SizedBox(height: 26),
+                const SizedBox(height: 22),
                 Expanded(
                   child: SlideTransition(
                     position: kartu.drive(
                       Tween<Offset>(
-                        begin: const Offset(0, 0.2),
+                        begin: const Offset(0, 0.16),
                         end: Offset.zero,
                       ),
                     ),
@@ -262,18 +355,46 @@ class _AuthShellState extends State<AuthShell>
                       opacity: kartu,
                       child: Container(
                         width: double.infinity,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          borderRadius:
-                              BorderRadius.vertical(top: Radius.circular(36)),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFCFDF9),
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(34),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.06),
+                              blurRadius: 20,
+                              offset: const Offset(0, -4),
+                            ),
+                          ],
                         ),
                         child: SingleChildScrollView(
-                          padding: EdgeInsets.fromLTRB(24, 30, 24, 24 + bawah),
-                          child: Form(
-                            key: widget.formKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: _isi(),
+                          padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + bawah),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 460),
+                              child: Form(
+                                key: widget.formKey,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Center(
+                                      child: Container(
+                                        width: 40,
+                                        height: 4,
+                                        margin:
+                                            const EdgeInsets.only(bottom: 22),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.hijauMuda,
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                      ),
+                                    ),
+                                    ..._isi(),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -292,23 +413,31 @@ class _AuthShellState extends State<AuthShell>
 
 class AuthField extends StatefulWidget {
   final TextEditingController controller;
+  final String? label;
   final String hint;
   final IconData icon;
   final bool password;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final TextCapitalization textCapitalization;
+  final int? maxLength;
+  final List<TextInputFormatter>? inputFormatters;
+  final String? helperText;
   final String? Function(String?)? validator;
 
   const AuthField({
     super.key,
     required this.controller,
+    this.label,
     required this.hint,
     required this.icon,
     this.password = false,
     this.keyboardType,
     this.textInputAction,
     this.textCapitalization = TextCapitalization.none,
+    this.maxLength,
+    this.inputFormatters,
+    this.helperText,
     this.validator,
   });
 
@@ -322,48 +451,75 @@ class _AuthFieldState extends State<AuthField> {
   @override
   Widget build(BuildContext context) {
     OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: c, width: w),
         );
-    final garis = AppColors.textSoft.withValues(alpha: 0.4);
+    final garis = AppColors.textSoft.withValues(alpha: 0.22);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: TextFormField(
-        controller: widget.controller,
-        obscureText: widget.password && _sembunyi,
-        keyboardType: widget.keyboardType,
-        textInputAction: widget.textInputAction,
-        textCapitalization: widget.textCapitalization,
-        validator: widget.validator,
-        style: AppColors.body(fontSize: 14, fontWeight: FontWeight.w600),
-        decoration: InputDecoration(
-          hintText: widget.hint,
-          hintStyle: AppColors.body(fontSize: 13.5, color: AppColors.textSoft),
-          filled: true,
-          fillColor: Colors.white,
-          prefixIcon: Icon(widget.icon, size: 20, color: AuthUI.textSoft),
-          suffixIcon: widget.password
-              ? IconButton(
-                  icon: Icon(
-                    _sembunyi
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    size: 20,
-                    color: AuthUI.textSoft,
-                  ),
-                  onPressed: () => setState(() => _sembunyi = !_sembunyi),
-                )
-              : null,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          border: border(garis),
-          enabledBorder: border(garis),
-          focusedBorder: border(AppColors.orange, 1.8),
-          errorBorder: border(AppColors.merah),
-          focusedErrorBorder: border(AppColors.merah, 1.8),
-          errorStyle: AppColors.body(fontSize: 11.5, color: AppColors.merah),
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.label != null) ...[
+            Padding(
+              padding: const EdgeInsets.only(left: 2, bottom: 6),
+              child: Text(
+                widget.label!,
+                style: AppColors.body(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textDark,
+                ),
+              ),
+            ),
+          ],
+          TextFormField(
+            controller: widget.controller,
+            obscureText: widget.password && _sembunyi,
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.textInputAction,
+            textCapitalization: widget.textCapitalization,
+            maxLength: widget.maxLength,
+            inputFormatters: widget.inputFormatters,
+            validator: widget.validator,
+            style: AppColors.body(fontSize: 14.5, fontWeight: FontWeight.w700),
+            decoration: InputDecoration(
+              counterText: '',
+              hintText: widget.hint,
+              helperText: widget.helperText,
+              helperStyle:
+                  AppColors.body(fontSize: 11.5, color: AuthUI.textSoft),
+              hintStyle: AppColors.body(
+                fontSize: 13.5,
+                color: AppColors.textSoft.withValues(alpha: 0.85),
+              ),
+              filled: true,
+              fillColor: const Color(0xFFF5F7F1),
+              prefixIcon: Icon(widget.icon, size: 20, color: AppColors.zaitun),
+              suffixIcon: widget.password
+                  ? IconButton(
+                      icon: Icon(
+                        _sembunyi
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        size: 20,
+                        color: AuthUI.textSoft,
+                      ),
+                      onPressed: () => setState(() => _sembunyi = !_sembunyi),
+                    )
+                  : null,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              border: border(garis),
+              enabledBorder: border(garis),
+              focusedBorder: border(AppColors.zaitun, 1.8),
+              errorBorder: border(AppColors.merah),
+              focusedErrorBorder: border(AppColors.merah, 1.8),
+              errorStyle: AppColors.body(fontSize: 11.5, color: AppColors.merah),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -374,6 +530,7 @@ class AuthButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool loading;
   final Color color;
+  final IconData? icon;
 
   const AuthButton({
     super.key,
@@ -381,6 +538,7 @@ class AuthButton extends StatelessWidget {
     required this.onPressed,
     this.loading = false,
     this.color = AppColors.primary,
+    this.icon,
   });
 
   @override
@@ -396,7 +554,7 @@ class AuthButton extends StatelessWidget {
           disabledBackgroundColor: color.withValues(alpha: 0.6),
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(18),
           ),
         ),
         child: loading
@@ -408,65 +566,19 @@ class AuthButton extends StatelessWidget {
                   strokeWidth: 2.2,
                 ),
               )
-            : Text(
-                label,
-                style: AppColors.heading(fontSize: 14.5, letterSpacing: 0.4),
-              ),
-      ),
-    );
-  }
-}
-
-/// Tombol outline lebar: ikon di kiri, label, panah di kanan.
-class AuthSocialButton extends StatelessWidget {
-  final Widget icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const AuthSocialButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          height: 50,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border:
-                Border.all(color: AppColors.textSoft.withValues(alpha: 0.4)),
-          ),
-          child: Row(
-            children: [
-              SizedBox(width: 24, child: Center(child: icon)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  style: AppColors.body(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: AppColors.heading(fontSize: 15, letterSpacing: 0.2),
                   ),
-                ),
+                  if (icon != null) ...[
+                    const SizedBox(width: 8),
+                    Icon(icon, size: 19),
+                  ],
+                ],
               ),
-              const Icon(
-                Icons.arrow_forward_rounded,
-                size: 18,
-                color: AppColors.textDark,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -486,26 +598,46 @@ class AuthSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: AppColors.body(fontSize: 12.5, fontWeight: FontWeight.w700),
+    return GestureDetector(
+      onTap: () => onChanged(!value),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: value
+              ? AppColors.hijauMuda.withValues(alpha: 0.55)
+              : const Color(0xFFF5F7F1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: value
+                ? AppColors.primary.withValues(alpha: 0.6)
+                : AppColors.textSoft.withValues(alpha: 0.16),
           ),
         ),
-        Switch(
-          value: value,
-          onChanged: onChanged,
-          thumbColor: const WidgetStatePropertyAll(Colors.white),
-          trackColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected)
-                ? AppColors.orange
-                : AppColors.textSoft.withValues(alpha: 0.35),
-          ),
-          trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+        child: Row(
+          children: [
+            Icon(
+              value
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 22,
+              color: value ? AppColors.zaitun : AuthUI.textSoft,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                style: AppColors.body(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                  color: AppColors.textDark,
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

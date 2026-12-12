@@ -1214,6 +1214,82 @@ class ApiService {
     }
   }
 
+  static Future<Map<String, dynamic>> kirimOtpLupaSandi(
+    String identifier,
+  ) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/lupa-sandi/kirim'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({'identifier': identifier.trim()}),
+      );
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map) {
+        return {
+          'ok': true,
+          'channel': decoded['channel']?.toString() ?? 'whatsapp',
+          'target': decoded['target']?.toString() ?? identifier.trim(),
+          'resend_seconds': (decoded['resend_seconds'] as num?)?.toInt() ?? 60,
+          'message': decoded['message']?.toString() ?? 'Kode OTP terkirim.',
+        };
+      }
+      return {
+        'ok': false,
+        'message': (decoded is Map ? decoded['message']?.toString() : null) ??
+            _pesanError(response),
+      };
+    } catch (_) {
+      return {
+        'ok': false,
+        'message': 'Gagal terhubung ke server. Pastikan backend aktif.',
+      };
+    }
+  }
+
+  static Future<Map<String, dynamic>> resetSandiDenganOtp({
+    required String identifier,
+    required String code,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/lupa-sandi/reset'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'identifier': identifier.trim(),
+          'code': code.trim(),
+          'password': password,
+          'password_confirmation': passwordConfirmation,
+        }),
+      );
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map) {
+        return {
+          'ok': true,
+          'message': decoded['message']?.toString() ??
+              'Kata sandi berhasil diperbarui.',
+        };
+      }
+      return {
+        'ok': false,
+        'message': (decoded is Map ? decoded['message']?.toString() : null) ??
+            _pesanError(response),
+      };
+    } catch (_) {
+      return {
+        'ok': false,
+        'message': 'Gagal terhubung ke server. Pastikan backend aktif.',
+      };
+    }
+  }
+
   static Future<Map<String, dynamic>> register({
     required String name,
     required String identifier,
@@ -1317,6 +1393,7 @@ class ApiService {
 
   static Future<bool> registerPhonePembeli({
     required String name,
+    required String username,
     required String phone,
     String? password,
   }) async {
@@ -1327,6 +1404,7 @@ class ApiService {
         headers: _jsonHeaders,
         body: jsonEncode({
           'name': name,
+          'username': username.trim().toLowerCase(),
           'phone': phone,
           if (password != null && password.isNotEmpty) 'password': password,
         }),

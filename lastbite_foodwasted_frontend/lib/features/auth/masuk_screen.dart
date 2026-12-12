@@ -9,6 +9,7 @@ import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/beranda/halaman
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/dashboard/mitra_dashboard_screen.dart';
 import 'widgets/auth_ui.dart';
 import 'daftar_screen.dart';
+import 'lupa_kata_sandi_screen.dart';
 
 class MasukScreen extends StatefulWidget {
   const MasukScreen({super.key});
@@ -99,43 +100,59 @@ class _MasukScreenState extends State<MasukScreen> {
     }
   }
 
+  Future<void> _lupaKataSandi() async {
+    final identifier = await Navigator.push<String>(
+      context,
+      authRoute(
+        LupaKataSandiScreen(initialIdentifier: _id.text.trim()),
+      ),
+    );
+    if (identifier != null && identifier.isNotEmpty && mounted) {
+      _id.text = identifier;
+      _sandi.clear();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AuthShell(
       title: 'Masuk',
       subtitle:
-          'Senang melihatmu lagi. Masuk untuk lanjut menyelamatkan makanan dari usaha terdekat.',
+          'Senang melihatmu lagi. Masuk untuk lanjut menyelamatkan makanan surplus dari toko terdekat.',
+      badgeText: 'Selamat Datang',
+      headerIcon: Icons.eco_rounded,
       formKey: _form,
       children: [
         AuthField(
           controller: _id,
-          hint: 'Email atau nomor HP',
+          label: 'Username atau Nomor HP',
+          hint: 'username (maks. 8) atau 0812xxxxxxxx',
           icon: Icons.person_outline_rounded,
-          keyboardType: TextInputType.emailAddress,
+          keyboardType: TextInputType.text,
           textInputAction: TextInputAction.next,
-          validator: authValidasiId,
+          validator: authValidasiUsernameAtauHp,
         ),
         AuthField(
           controller: _sandi,
-          hint: 'Kata sandi',
+          label: 'Kata Sandi',
+          hint: 'Masukkan kata sandimu',
           icon: Icons.lock_outline_rounded,
           password: true,
           textInputAction: TextInputAction.done,
           validator: (v) =>
               (v ?? '').isEmpty ? 'Kata sandi wajib diisi' : null,
         ),
-        const SizedBox(height: 4),
-        AuthButton(label: 'Masuk', onPressed: _masuk, loading: _loading),
         Align(
           alignment: Alignment.centerRight,
           child: GestureDetector(
-            onTap: () => authSnack(context, 'Lupa kata sandi segera hadir'),
+            onTap: _lupaKataSandi,
+            behavior: HitTestBehavior.opaque,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.only(bottom: 14, top: 2),
               child: Text(
                 'Lupa kata sandi?',
                 style: AppColors.body(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: AuthUI.orangeText,
                 ),
@@ -143,18 +160,42 @@ class _MasukScreenState extends State<MasukScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 6),
-        AuthSocialButton(
-          icon: Text('G', style: AppColors.heading(fontSize: 18)),
-          label: 'Masuk dengan Google',
-          onTap: () => authSnack(context, 'Masuk dengan Google segera hadir'),
+        AuthButton(
+          label: 'Masuk',
+          icon: Icons.login_rounded,
+          onPressed: _masuk,
+          loading: _loading,
         ),
-        AuthSocialButton(
-          icon: const Icon(Icons.apple, size: 22, color: AppColors.textDark),
-          label: 'Masuk dengan Apple',
-          onTap: () => authSnack(context, 'Masuk dengan Apple segera hadir'),
+        const SizedBox(height: 16),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: AppColors.hijauMuda.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.verified_user_outlined,
+                size: 18,
+                color: AppColors.zaitun,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Mitra masuk dengan nomor HP terdaftar. Pelanggan masuk dengan username atau nomor HP.',
+                  style: AppColors.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 20),
         AuthBottomLink(
           teks: 'Belum punya akun?',
           aksi: 'Daftar',

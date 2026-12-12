@@ -90,6 +90,10 @@ Route::prefix('auth')->group(function () {
     // Email OTP publik (masuk & verifikasi tanpa login)
     Route::post('/login-email',      [EmailOtpController::class, 'kirim'])->middleware('throttle:10,1');
     Route::post('/verify-email-otp', [EmailOtpController::class, 'verifikasi'])->middleware('throttle:15,1');
+
+    // Lupa kata sandi (email & WhatsApp OTP)
+    Route::post('/lupa-sandi/kirim', [AuthController::class, 'kirimOtpResetSandi'])->middleware('throttle:10,1');
+    Route::post('/lupa-sandi/reset', [AuthController::class, 'resetSandi'])->middleware('throttle:15,1');
 });
 
 // Alias tanpa prefix /auth untuk fleksibilitas client
