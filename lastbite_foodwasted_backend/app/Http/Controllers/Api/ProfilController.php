@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\UpdateProfilPelangganRequest;
 use App\Models\Mitra;
 use App\Models\Notifikasi;
 use App\Models\Pesanan;
@@ -33,24 +34,9 @@ class ProfilController extends Controller
     }
 
     /** PUT|POST /api/profil {name, username?, phone?, foto?, hapus_foto?} */
-    public function update(Request $r): JsonResponse
+    public function update(UpdateProfilPelangganRequest $r): JsonResponse
     {
-        $v = $r->validate([
-            'name'       => 'required|string|min:2|max:100',
-            'username'   => ['nullable', 'string', 'min:3', 'max:8', 'regex:/^[A-Za-z0-9_]+$/'],
-            'phone'      => 'nullable|string|max:20',
-            'foto'       => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
-            'hapus_foto' => 'nullable|boolean',
-        ], [
-            'name.required'  => 'Nama wajib diisi.',
-            'name.min'       => 'Nama minimal 2 karakter.',
-            'username.min'   => 'Username minimal 3 karakter.',
-            'username.max'   => 'Username maksimal 8 karakter.',
-            'username.regex' => 'Username hanya boleh huruf, angka, dan garis bawah (_).',
-            'foto.image'     => 'File foto profil harus berupa gambar.',
-            'foto.mimes'     => 'Format foto harus JPG, PNG, atau WEBP.',
-            'foto.max'       => 'Ukuran foto maksimal 4 MB.',
-        ]);
+        $v = $r->validated();
 
         $u = $r->user();
         abort_unless($u, 401, 'Unauthenticated.');
@@ -158,7 +144,11 @@ class ProfilController extends Controller
 
             // dipakai halaman Keamanan Akun
             'email_terverifikasi'  => ! empty($u->email_verified_at),
+            'no_hp_terverifikasi'  => ! empty($u->{self::KOLOM_HP}) && ! empty($u->no_hp_verified_at),
             'punya_password'       => ! empty($u->password),
+            'password_diubah_pada' => $u->password_changed_at
+                ? Carbon::parse($u->password_changed_at)->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y, H.i') . ' WIB'
+                : null,
             'password_diubah_hari' => $u->password_changed_at
                 ? (int) abs(Carbon::parse($u->password_changed_at)->diffInDays(now()))
                 : null,

@@ -2,15 +2,12 @@ import 'package:flutter/material.dart';
 import '../../../core/config/api_config.dart';
 import '../beranda/api_service.dart';
 import '../beranda/beranda_widgets.dart';
-import 'halaman_bantuan.dart';
 import 'halaman_edit_profil.dart';
 import 'halaman_keamanan.dart';
 import 'halaman_lokasi_favorit.dart';
 import 'halaman_notifikasi_pelanggan.dart';
-import 'halaman_tentang.dart';
 import 'halaman_ulasan.dart';
 import '../beranda/lb_nav.dart';
-import '../pesanan/pesanan_model.dart' show lbRp;
 
 const String kVersiAplikasi = 'v2.4.1';
 
@@ -144,92 +141,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ));
-  }
-
-  void _detailLevel(ProfilData d) {
-    const int perLevel = 5;
-    final sisa = d.paket % perLevel;
-    final menujuNext = perLevel - sisa;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
-        decoration: const BoxDecoration(
-          color: LbColors.offWhite,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: LbColors.border,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text('Penyelamat Aktif • Lv.${d.level}',
-                  style: LbText.heading(19, weight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Text(
-                'Tambah $menujuNext paket lagi yang sudah diambil untuk naik ke Lv.${d.level + 1}.',
-                textAlign: TextAlign.center,
-                style: LbText.body(13, height: 1.4),
-              ),
-              const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: sisa / perLevel,
-                  minHeight: 10,
-                  backgroundColor: LbColors.sageLight,
-                  color: LbColors.sageDeep,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  for (final t in [
-                    ('${d.paket}', 'Paket diselamatkan'),
-                    (lbRp(d.hemat), 'Total hemat'),
-                  ])
-                    Expanded(
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: LbColors.border),
-                        ),
-                        child: Column(
-                          children: [
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(t.$1,
-                                  style: LbText.heading(16, weight: FontWeight.w700)),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(t.$2,
-                                textAlign: TextAlign.center,
-                                style: LbText.body(11, height: 1.25)),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _edit() async {
@@ -369,7 +280,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
         _KartuProfil(
           data: d,
           onEdit: _edit,
-          onLevelTap: () => _detailLevel(d),
         ),
         const SizedBox(height: 12),
         _KartuStatusPeringatan(data: d),
@@ -420,28 +330,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           ),
         ]),
 
-        const _SectionLabel('PENGATURAN APLIKASI'),
-        _MenuGroup(children: [
-          _MenuTile(
-            icon: Icons.help_outline_rounded,
-            title: 'Pusat Bantuan & FAQ',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const BantuanScreen()),
-            ),
-          ),
-          _MenuTile(
-            icon: Icons.info_outline_rounded,
-            title: 'Tentang Lastbite',
-            trailingText: kVersiAplikasi,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const TentangLastbiteScreen()),
-            ),
-          ),
-        ]),
-
-        const SizedBox(height: 18),
+        const SizedBox(height: 22),
         _TombolKeluar(onTap: _keluar),
         const SizedBox(height: 18),
         Row(
@@ -470,12 +359,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
 class _KartuProfil extends StatelessWidget {
   final ProfilData data;
   final VoidCallback onEdit;
-  final VoidCallback onLevelTap;
 
   const _KartuProfil({
     required this.data,
     required this.onEdit,
-    required this.onLevelTap,
   });
 
   @override
@@ -483,10 +370,8 @@ class _KartuProfil extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: _kartuDeco(),
-      child: Column(
+      child: Row(
         children: [
-          Row(
-            children: [
               SizedBox(
                 width: 78,
                 height: 78,
@@ -600,50 +485,6 @@ class _KartuProfil extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          GestureDetector(
-            onTap: onLevelTap,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              decoration: BoxDecoration(
-                color: LbColors.sageLight,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.workspace_premium_outlined,
-                      size: 24, color: LbColors.sageDeep),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'PENYELAMAT AKTIF • LV.${data.level}',
-                          style: LbText.heading(11,
-                              weight: FontWeight.w700,
-                              color: LbColors.sageDeep,
-                              letterSpacing: 0.5),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Telah menyelamatkan ${data.paket} paket makanan',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: LbText.body(12.5,
-                              weight: FontWeight.w700, color: LbColors.forest),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right_rounded,
-                      size: 22, color: LbColors.textGrey),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

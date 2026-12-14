@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\SimpanDokumenMitraRequest;
 use App\Models\Mitra;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Validator;
 
 class MitraRegisterController extends Controller
 {
@@ -264,7 +264,7 @@ class MitraRegisterController extends Controller
         ], 200);
     }
 
-    public function setDocuments(Request $request)
+    public function setDocuments(SimpanDokumenMitraRequest $request)
     {
         Log::info('Data set-documents diterima:', [
             'phone' => $request->phone,
@@ -274,21 +274,7 @@ class MitraRegisterController extends Controller
             'files' => array_keys($request->allFiles()),
         ]);
 
-        $validator = Validator::make($request->all(), [
-            'phone' => 'required|string',
-            'foto_ktp' => 'required|file|mimes:jpg,jpeg,png,pdf,heic,heif,webp|max:20480',
-            'foto_npwp' => 'nullable|file|mimes:jpg,jpeg,png,pdf,heic,heif,webp|max:20480',
-            'sertifikat_halal' => 'nullable|file|mimes:jpg,jpeg,png,pdf,heic,heif,webp|max:20480',
-        ]);
-
-        if ($validator->fails()) {
-            Log::warning('Validasi set-documents gagal:', $validator->errors()->toArray());
-            return response()->json([
-                'success' => false,
-                'message' => $validator->errors()->first(),
-                'errors' => $validator->errors(),
-            ], 422);
-        }
+        $request->validated();
 
         $cleanPhone = $this->formatToLocal($request->phone);
         $mitra = Mitra::where('no_whatsapp', $cleanPhone)

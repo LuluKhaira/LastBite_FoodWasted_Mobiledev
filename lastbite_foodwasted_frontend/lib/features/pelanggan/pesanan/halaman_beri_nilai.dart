@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../beranda/api_service.dart';
 import '../../../core/tema/tema_lb.dart';
+import '../../../core/utils/image_upload_helper.dart';
 import 'pesanan_model.dart';
 import 'widgets/kartu_bintang_nilai.dart';
 import 'widgets/kartu_catatan_ulasan.dart';
@@ -72,8 +73,6 @@ class _HalamanBeriNilaiState extends State<HalamanBeriNilai> {
   bool _tampilkanNama = false;
   bool _mengirim = false;
 
-  static const int _maksUkuranFoto = 2 * 1024 * 1024; // 2 MB
-
   @override
   void dispose() {
     _ulasan.dispose();
@@ -94,31 +93,12 @@ class _HalamanBeriNilaiState extends State<HalamanBeriNilai> {
   Future<void> _pilihFoto() async {
     if (_foto.length >= KartuFotoUlasan.maks) return;
     try {
-      final x = await ImagePicker().pickImage(
+      final x = await ImageUploadHelper.pickValidatedImage(
         source: ImageSource.gallery,
-        imageQuality: 80,
-        maxWidth: 1280,
+        onError: _snack,
       );
       if (x == null || !mounted) return;
 
-      final nama = x.name.toLowerCase();
-      final ekstensiValid = nama.endsWith('.jpg') ||
-          nama.endsWith('.jpeg') ||
-          nama.endsWith('.png') ||
-          nama.endsWith('.webp') ||
-          !nama.contains('.');
-      if (!ekstensiValid) {
-        _snack('Format foto harus JPG, PNG, atau WEBP.');
-        return;
-      }
-
-      final ukuran = await x.length();
-      if (ukuran > _maksUkuranFoto) {
-        _snack('Ukuran foto maksimal 2 MB.');
-        return;
-      }
-
-      if (!mounted) return;
       setState(() {
         _foto
           ..clear()

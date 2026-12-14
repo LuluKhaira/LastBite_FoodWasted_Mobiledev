@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\dashboard_mitra;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\SimpanProdukMitraRequest;
 use App\Models\Kategori;
 use App\Models\Mitra;
 use App\Models\Notifikasi;
@@ -11,21 +12,12 @@ use App\Services\ModerasiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class MitraProdukController extends Controller
 {
-    // Cadangan bila tabel kategoris belum ada. Sumber utama: tabel kategoris (diatur admin).
-    private const KATEGORI = [
-        // Kategori Manusia
-        'Roti & Pastry', 'Roti Tawar', 'Siap Santap', 'Sayur & Buah',
-        // Kategori Olahan Dapur
-        'Olahan Dapur',
-    ];
-
     /** POST /api/mitra/produk : simpan produk (terbit) atau draf */
-    public function store(Request $request)
+    public function store(SimpanProdukMitraRequest $request)
     {
         $mitra = $this->mitraDariRequest($request);
 
@@ -42,58 +34,9 @@ class MitraProdukController extends Controller
             ], 403);
         }
 
-        // VALIDASI DIPERBARUI (Menambahkan skema_harga, deskripsi, tipe, kuota, waktu_mulai)
-        $skemaHarga = $request->input('skema_harga');
-        if (empty($skemaHarga)) {
-            $skemaHarga = ((int) $request->input('harga', 1) === 0) ? 'sedekah' : 'diskon';
-        }
+        $data = $request->validated();
+        $skemaHarga = $data['skema_harga'] ?? (((int) ($data['harga'] ?? 1) === 0) ? 'sedekah' : 'diskon');
         $isSedekah = $skemaHarga === 'sedekah';
-
-        $hargaRule = $isSedekah
-            ? 'nullable|integer|in:0'
-            : 'required|integer|min:1|lt:harga_asli';
-
-        if ($request->input('tipe') === 'olahan dapur' || $request->input('tipe') === 'kompos' || $request->input('tipe') === 'pakan') {
-            $request->merge(['tipe' => 'olahan_dapur']);
-        }
-
-        $data = $request->validate([
-            'phone'         => 'required|string',
-            'nama'          => 'required|string|max:255',
-            'deskripsi'     => 'nullable|string',
-            'tipe'          => 'required|string|in:dimakan,olahan_dapur',
-            'kategori'      => ['required', Rule::in($this->namaKategori())],
-            'skema_harga'   => 'nullable|string|in:diskon,sedekah',
-            'harga_asli'    => $isSedekah ? 'nullable|integer|min:0|max:99999999' : 'required|integer|min:1|max:99999999',
-            'harga'         => $hargaRule,
-            'stok'          => 'required|integer|min:1|max:999',
-            'kuota'         => 'required|integer|min:1|max:999',
-            'waktu_mulai'   => 'required|date_format:H:i',
-            'waktu_selesai' => 'required|date_format:H:i',
-            'kadaluarsa'    => 'required_if:tipe,dimakan|nullable|date',
-            'terbit'        => 'required|boolean',
-            'foto'          => 'nullable|image|max:5120',
-            'gambar_lama'   => 'nullable|string|max:255',
-            'bersedia_dialihkan'        => 'nullable|boolean',
-            'target_kategori_pengalihan' => 'nullable|string|max:255',
-            'perkiraan_berat_per_paket'  => 'nullable|numeric|min:0',
-        ], [
-            'nama.required'      => 'Nama produk wajib diisi.',
-            'kategori.required'  => 'Pilih kategori produk.',
-            'kategori.in'        => 'Kategori tidak valid.',
-            'harga_asli.required' => 'Harga asli wajib diisi.',
-            'harga_asli.min'     => 'Harga asli harus lebih dari Rp 0.',
-            'harga.required'     => 'Harga diskon wajib diisi.',
-            'harga.min'          => 'Harga diskon harus lebih besar dari Rp 0.',
-            'harga.lt'           => 'Harga Lastbite harus lebih hemat dari harga normal toko.',
-            'harga.in'           => 'Untuk produk Sedekah, harga produk harus Rp 0.',
-            'stok.min'           => 'Jumlah stok minimal 1.',
-            'waktu_selesai.date_format' => 'Format jam batas pengambilan tidak valid.',
-            'kadaluarsa.required' => 'Tanggal dan jam kadaluarsa wajib diisi.',
-            'kadaluarsa.date'    => 'Format tanggal kadaluarsa tidak valid.',
-            'foto.image'         => 'File harus berupa gambar.',
-            'foto.max'           => 'Ukuran foto maksimal 5 MB.',
-        ]);
 
         $terbit = $request->boolean('terbit');
 
@@ -331,18 +274,6 @@ class MitraProdukController extends Controller
                 'waktu_selesai' => ["Batas pengambilan ({$selesai}) melewati jam tutup toko ({$atur['tutup']}). Ubah batas pengambilan atau atur ulang Jam Buka."],
             ]);
         }
-    }
-
-    /** Nama kategori aktif dari tabel kategoris (cadangan: daftar tetap di atas). */
-    private function namaKategori(): array
-    {
-        try {
-            $nama = Kategori::aktif()->pluck('nama')->all();
-        } catch (\Throwable $e) {
-            $nama = [];
-        }
-
-        return $nama ?: self::KATEGORI;
     }
 
     /**

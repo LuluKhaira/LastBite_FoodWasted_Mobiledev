@@ -3,10 +3,25 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 class Kategori extends Model
 {
     public const TIPE = ['dimakan', 'olahan_dapur'];
+    public const MAX_AKTIF_PER_TIPE = 5;
+
+    public static function labelTipe(string $tipe): string
+    {
+        return $tipe === 'olahan_dapur' ? 'Olahan Dapur' : 'Konsumsi Manusia';
+    }
+
+    public static function jumlahAktifPerTipe(string $tipe, ?int $ignoreId = null): int
+    {
+        return static::where('aktif', true)
+            ->where('tipe', $tipe)
+            ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->count();
+    }
 
     protected $guarded = [];
 
@@ -45,6 +60,24 @@ class Kategori extends Model
 
     protected static function booted(): void
     {
+        static::saving(function (Kategori $kategori) {
+            if (
+                $kategori->aktif
+                && (! $kategori->exists || $kategori->isDirty('aktif') || $kategori->isDirty('tipe'))
+            ) {
+                $terpakai = static::jumlahAktifPerTipe(
+                    (string) $kategori->tipe,
+                    $kategori->exists ? (int) $kategori->id : null
+                );
+                if ($terpakai >= self::MAX_AKTIF_PER_TIPE) {
+                    $label = self::labelTipe((string) $kategori->tipe);
+                    throw ValidationException::withMessages([
+                        'tipe' => "Kategori {$label} sudah mencapai batas maksimal " . self::MAX_AKTIF_PER_TIPE . '.',
+                    ]);
+                }
+            }
+        });
+
         static::deleting(function (Kategori $kategori) {
             $dipakai = \Illuminate\Support\Facades\DB::table('produks')
                 ->where('kategori_id', $kategori->id)

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\TambahProdukRequest;
 use App\Models\Kategori;
 use App\Models\PengalihanKategori;
 use App\Models\Produk;
@@ -134,21 +135,11 @@ class ProdukController extends Controller
     }
 
     // --- TAMBAH PRODUK ---
-    public function tambah(Request $request)
+    public function tambah(TambahProdukRequest $request)
     {
+        $request->validated();
         $skemaHarga = $request->skema_harga ?? (((int) $request->harga === 0) ? 'sedekah' : 'diskon');
         $isSedekah = ($skemaHarga === 'sedekah') || ((int) $request->harga === 0);
-
-        $request->validate([
-            'phone' => 'required',
-            'nama' => 'required|string',
-            'kategori' => 'required|string',
-            'harga'      => $isSedekah ? 'nullable|numeric|in:0' : 'required|numeric|min:1|lte:harga_asli',
-            'harga_asli' => $isSedekah ? 'nullable|numeric|min:0' : 'required|numeric|min:1',
-            'stok' => 'required|numeric',
-            'kadaluarsa' => 'nullable|date',
-            'target_kategori_pengalihan' => 'nullable|string',
-        ]);
 
         $mitra = \App\Models\Mitra::where('no_whatsapp', $request->phone)->first();
         if (!$mitra) {

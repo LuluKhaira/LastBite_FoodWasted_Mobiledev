@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/config/api_config.dart';
+import '../../../core/utils/image_upload_helper.dart';
 import '../beranda/api_service.dart';
 import '../beranda/beranda_widgets.dart';
 import 'halaman_profil.dart';
@@ -20,7 +21,6 @@ class HalamanEditProfil extends StatefulWidget {
 
 class _HalamanEditProfilState extends State<HalamanEditProfil> {
   final _form = GlobalKey<FormState>();
-  final _picker = ImagePicker();
 
   late final TextEditingController _nama;
   late final TextEditingController _username;
@@ -162,26 +162,23 @@ class _HalamanEditProfilState extends State<HalamanEditProfil> {
 
   Future<void> _ambilGambar(ImageSource source) async {
     try {
-      XFile? picked;
-      try {
-        picked = await _picker.pickImage(
-          source: source,
-          imageQuality: 82,
-          maxWidth: 1024,
-        );
-      } catch (_) {
-        picked = await _picker.pickImage(source: source);
-      }
+      final picked = await ImageUploadHelper.pickValidatedImage(
+        source: source,
+        onError: (msg) {
+          if (mounted) _snack(msg, error: true);
+        },
+      );
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-      if (bytes.lengthInBytes > 4 * 1024 * 1024) {
-        _snack('Ukuran foto maksimal 4 MB', error: true);
+      final err = ImageUploadHelper.validateBytes(bytes, fileName: picked.name);
+      if (err != null) {
+        _snack(err, error: true);
         return;
       }
       setState(() {
         _fotoBytes = bytes;
-        _fotoNama = picked!.name.isEmpty ? 'profil.jpg' : picked.name;
+        _fotoNama = picked.name.isEmpty ? 'profil.jpg' : picked.name;
         _hapusFoto = false;
       });
     } catch (e) {

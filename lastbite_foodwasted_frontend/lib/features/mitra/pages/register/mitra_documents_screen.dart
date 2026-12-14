@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/image_upload_helper.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 
 import 'mitra_menunggu_verifikasi_screen.dart';
@@ -32,7 +33,6 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
 
   bool _setujuSyarat = false;
   bool _isLoading = false;
-  final ImagePicker _picker = ImagePicker();
 
   Future<void> _pilihSumberFile(Function(File) onFileSelected) async {
     showModalBottomSheet(
@@ -41,7 +41,7 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) => Padding(
+      builder: (sheetCtx) => Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -62,13 +62,22 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
                 style: GoogleFonts.nunito(fontWeight: FontWeight.w600),
               ),
               onTap: () async {
-                Navigator.pop(context);
-                final pickedFile = await _picker.pickImage(
+                Navigator.pop(sheetCtx);
+                final pickedFile = await ImageUploadHelper.pickValidatedImage(
                   source: ImageSource.camera,
-                  imageQuality: 80,
+                  onError: (msg) {
+                    if (mounted) _showError(msg);
+                  },
                 );
                 if (pickedFile != null) {
-                  setState(() => onFileSelected(File(pickedFile.path)));
+                  final file = File(pickedFile.path);
+                  final err = await ImageUploadHelper.validateImageSize(file);
+                  if (!mounted) return;
+                  if (err != null) {
+                    _showError(err);
+                    return;
+                  }
+                  setState(() => onFileSelected(file));
                 }
               },
             ),
@@ -82,13 +91,22 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
                 style: GoogleFonts.nunito(fontWeight: FontWeight.w600),
               ),
               onTap: () async {
-                Navigator.pop(context);
-                final pickedFile = await _picker.pickImage(
+                Navigator.pop(sheetCtx);
+                final pickedFile = await ImageUploadHelper.pickValidatedImage(
                   source: ImageSource.gallery,
-                  imageQuality: 80,
+                  onError: (msg) {
+                    if (mounted) _showError(msg);
+                  },
                 );
                 if (pickedFile != null) {
-                  setState(() => onFileSelected(File(pickedFile.path)));
+                  final file = File(pickedFile.path);
+                  final err = await ImageUploadHelper.validateImageSize(file);
+                  if (!mounted) return;
+                  if (err != null) {
+                    _showError(err);
+                    return;
+                  }
+                  setState(() => onFileSelected(file));
                 }
               },
             ),

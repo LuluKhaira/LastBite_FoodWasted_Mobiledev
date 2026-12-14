@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/api_config.dart';
+import '../core/utils/image_upload_helper.dart';
 
 class ApiService {
   static String get baseUrl => ApiConfig.baseUrl;
@@ -176,6 +177,10 @@ class ApiService {
 
   static Future<http.MultipartFile> _filePart(String field, String path) async {
     final xfile = XFile(path);
+    final err = await ImageUploadHelper.validateXFile(xfile);
+    if (err != null) {
+      throw FormatException(err);
+    }
     final bytes = await xfile.readAsBytes();
 
     var name = xfile.name;
@@ -262,16 +267,15 @@ class ApiService {
         return {'success': true};
       }
 
-      try {
-        final body = jsonDecode(response.body);
-        final msg = body['message'] ?? 'Gagal mengunggah dokumen (Kode ${response.statusCode})';
-        return {'success': false, 'message': msg};
-      } catch (_) {
-        return {
-          'success': false,
-          'message': 'Gagal mengunggah dokumen (Kode ${response.statusCode})',
-        };
-      }
+      return {
+        'success': false,
+        'message': ImageUploadHelper.friendlyUploadError(
+          response.statusCode,
+          response.body,
+        ),
+      };
+    } on FormatException catch (e) {
+      return {'success': false, 'message': e.message};
     } catch (e) {
       debugPrint('Error Set Documents: $e');
       return {'success': false, 'message': 'Gagal koneksi: $e'};
@@ -395,6 +399,16 @@ class ApiService {
     try {
       http.Response response;
 
+      if (fotoBytes != null) {
+        final err = ImageUploadHelper.validateBytes(
+          fotoBytes,
+          fileName: fotoNama,
+        );
+        if (err != null) {
+          return {'ok': false, 'message': err};
+        }
+      }
+
       if (fotoBytes != null || hapusFoto) {
         final req = http.MultipartRequest(
           'POST',
@@ -444,7 +458,12 @@ class ApiService {
         );
       }
 
-      final decoded = jsonDecode(response.body);
+      dynamic decoded;
+      try {
+        decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+      } catch (_) {
+        decoded = null;
+      }
       if (response.statusCode == 200 && decoded is Map && decoded['success'] == true) {
         return {
           'ok': true,
@@ -454,7 +473,10 @@ class ApiService {
       }
       return {
         'ok': false,
-        'message': (decoded is Map ? decoded['message'] : null) ?? _pesanError(response),
+        'message': ImageUploadHelper.friendlyUploadError(
+          response.statusCode,
+          response.body,
+        ),
       };
     } catch (_) {
       return {
@@ -660,20 +682,8 @@ class ApiService {
     }
   }
 
-  static String _pesanError(http.Response r) {
-    try {
-      final b = jsonDecode(r.body);
-      if (b is Map) {
-        final e = b['errors'];
-        if (e is Map && e.isNotEmpty) {
-          final f = e.values.first;
-          if (f is List && f.isNotEmpty) return '${f.first}';
-        }
-        if (b['message'] != null) return '${b['message']}';
-      }
-    } catch (_) {}
-    return 'Terjadi kesalahan (kode ${r.statusCode}).';
-  }
+  static String _pesanError(http.Response r) =>
+      ImageUploadHelper.friendlyUploadError(r.statusCode, r.body);
 
   static Future<Map<String, dynamic>?> getTemplateProduk(
     String phoneNumber,
@@ -1048,6 +1058,13 @@ class ApiService {
       }
 
       if (fotoBytes != null) {
+        final err = ImageUploadHelper.validateBytes(
+          fotoBytes,
+          fileName: fotoNama,
+        );
+        if (err != null) {
+          return {'ok': false, 'message': err};
+        }
         var namaFile = (fotoNama == null || fotoNama.isEmpty)
             ? 'foto.jpg'
             : fotoNama;

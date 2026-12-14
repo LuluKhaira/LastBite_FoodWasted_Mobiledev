@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\dashboard_mitra;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\UpdateProfilMitraRequest;
 use App\Models\Mitra;
 use App\Models\Notifikasi;
 use App\Models\Pesanan;
@@ -266,26 +267,9 @@ class MitraDashboardController extends Controller
     }
 
     /** POST /api/mitra/profil/simpan */
-    public function updateProfil(Request $request)
+    public function updateProfil(UpdateProfilMitraRequest $request)
     {
-        $rawPhone = $request->phone ?? $request->phoneNumber;
-        $request->merge(['phone' => $rawPhone]);
-
-        $request->validate([
-            'phone'      => 'required|string',
-            'nama'       => 'required|string|min:2|max:120',
-            'alamat'     => 'required|string|min:3|max:500',
-            'deskripsi'  => 'nullable|string|max:250',
-            'foto'       => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
-            'hapus_foto' => 'nullable|boolean',
-        ], [
-            'nama.required'   => 'Nama toko wajib diisi.',
-            'nama.min'        => 'Nama toko minimal 2 karakter.',
-            'alamat.required' => 'Alamat toko wajib diisi.',
-            'foto.image'      => 'File foto profil harus berupa gambar.',
-            'foto.mimes'      => 'Format foto harus JPG, PNG, atau WEBP.',
-            'foto.max'        => 'Ukuran foto maksimal 4 MB.',
-        ]);
+        $request->validated();
 
         $mitra = $this->mitraDariRequest($request);
         if (! $mitra) {

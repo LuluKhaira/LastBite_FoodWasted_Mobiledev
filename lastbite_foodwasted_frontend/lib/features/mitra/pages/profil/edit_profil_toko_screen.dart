@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/config/api_config.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
+import 'package:lastbite_foodwasted_mobiledev/core/utils/image_upload_helper.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 import 'widgets/profil_ui.dart';
 
@@ -28,7 +29,6 @@ class EditProfilTokoScreen extends StatefulWidget {
 
 class _EditProfilTokoScreenState extends State<EditProfilTokoScreen> {
   final _form = GlobalKey<FormState>();
-  final _picker = ImagePicker();
   late final TextEditingController _nama;
   late final TextEditingController _alamat;
   late final TextEditingController _telepon;
@@ -170,27 +170,23 @@ class _EditProfilTokoScreenState extends State<EditProfilTokoScreen> {
 
   Future<void> _ambilGambar(ImageSource source) async {
     try {
-      XFile? picked;
-      try {
-        picked = await _picker.pickImage(
-          source: source,
-          imageQuality: 82,
-          maxWidth: 1024,
-        );
-      } catch (_) {
-        // Fallback tanpa kompresi jika browser/perangkat menolak opsi resize
-        picked = await _picker.pickImage(source: source);
-      }
+      final picked = await ImageUploadHelper.pickValidatedImage(
+        source: source,
+        onError: (msg) {
+          if (mounted) profilSnack(context, msg, error: true);
+        },
+      );
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
-      if (bytes.lengthInBytes > 4 * 1024 * 1024) {
-        profilSnack(context, 'Ukuran foto maksimal 4 MB', error: true);
+      final err = ImageUploadHelper.validateBytes(bytes, fileName: picked.name);
+      if (err != null) {
+        profilSnack(context, err, error: true);
         return;
       }
       setState(() {
         _fotoBytes = bytes;
-        _fotoNama = picked!.name.isEmpty ? 'profil.jpg' : picked.name;
+        _fotoNama = picked.name.isEmpty ? 'profil.jpg' : picked.name;
         _hapusFoto = false;
       });
     } catch (e) {

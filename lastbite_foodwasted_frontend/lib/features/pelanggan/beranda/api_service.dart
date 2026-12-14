@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/config/api_config.dart';
+import '../../../../core/utils/image_upload_helper.dart';
 import 'package:cross_file/cross_file.dart';
 
 /// Dilempar saat server membalas 401 di endpoint yang butuh login
@@ -35,7 +36,18 @@ class ApiService {
 
   static dynamic _handle(http.Response r) {
     debugPrint('HTTP [${r.statusCode}] ${r.request?.url}: ${r.body}');
-    final body = r.body.isEmpty ? {} : jsonDecode(r.body);
+    if (r.statusCode == 413) {
+      throw Exception(ImageUploadHelper.friendlyUploadError(413, r.body));
+    }
+
+    dynamic body = {};
+    if (r.body.isNotEmpty) {
+      try {
+        body = jsonDecode(r.body);
+      } catch (_) {
+        body = {};
+      }
+    }
     if (r.statusCode >= 200 && r.statusCode < 300) return body;
 
     // 401 di endpoint yang butuh login -> token hilang/tidak valid.
@@ -49,18 +61,9 @@ class ApiService {
       throw BelumLoginException();
     }
 
-    var msg = 'Terjadi kesalahan (${r.statusCode})';
-    if (body is Map) {
-      // Error validasi Laravel (422): ambil pesan field pertama
-      final errs = body['errors'];
-      if (errs is Map &&
-          errs.isNotEmpty &&
-          errs.values.first is List &&
-          (errs.values.first as List).isNotEmpty) {
-        msg = (errs.values.first as List).first.toString();
-      } else if (body['message'] != null) {
-        msg = body['message'].toString();
-      }
+    final msg = ImageUploadHelper.friendlyUploadError(r.statusCode, r.body);
+    if (r.statusCode == 422) {
+      throw Exception(msg);
     }
     throw Exception('Status ${r.statusCode}: $msg');
   }
@@ -383,6 +386,16 @@ class ApiService {
     String? fotoNama,
     bool hapusFoto = false,
   }) async {
+    if (fotoBytes != null) {
+      final err = ImageUploadHelper.validateBytes(
+        fotoBytes,
+        fileName: fotoNama,
+      );
+      if (err != null) {
+        throw Exception(err);
+      }
+    }
+
     if (fotoBytes != null || hapusFoto) {
       final token = await _token();
       final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/profil'));
@@ -441,10 +454,12 @@ class ApiService {
   }
 
   /// Cabut semua token KECUALI perangkat ini.
-  static Future<void> keluarPerangkatLain() async {
+  static Future<String> keluarPerangkatLain() async {
     final r = await _kirim(http.post(Uri.parse('$baseUrl/akun/logout-lainnya'),
         headers: await _headers(auth: true)));
-    _handle(r);
+    final d = _handle(r);
+    return (d['message'] ?? 'Semua perangkat lain berhasil dikeluarkan.')
+        .toString();
   }
 
   // ---------- MITRA FAVORIT ----------
@@ -559,6 +574,10 @@ static Future<void> mitraAksiPesanan(String kode, String aksi,
     }
 
     if (foto != null) {
+      final err = await ImageUploadHelper.validateXFile(foto);
+      if (err != null) {
+        throw Exception(err);
+      }
       final bytes = await foto.readAsBytes();
       var nama = foto.name;
       if (!nama.contains('.')) nama = 'ulasan.jpg';

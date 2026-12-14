@@ -3,6 +3,7 @@
   import 'package:flutter/material.dart';
   import 'package:image_picker/image_picker.dart';
   import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
+  import 'package:lastbite_foodwasted_mobiledev/core/utils/image_upload_helper.dart';
   import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 
   import 'models/surplus_draft.dart';
@@ -142,14 +143,20 @@
       if (sumber == null) return;
 
       try {
-        final x = await ImagePicker().pickImage(
+        final x = await ImageUploadHelper.pickValidatedImage(
           source: sumber,
-          imageQuality: 80,
-          maxWidth: 1600,
+          onError: (msg) {
+            if (mounted) _snack(msg);
+          },
         );
         if (x == null) return;
         final bytes = await x.readAsBytes();
         if (!mounted) return;
+        final err = ImageUploadHelper.validateBytes(bytes, fileName: x.name);
+        if (err != null) {
+          _snack(err);
+          return;
+        }
         setState(() {
           _fotoBytes = bytes;
           _fotoNama = x.name.isEmpty ? 'foto.jpg' : x.name;

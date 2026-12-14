@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\SimpanUlasanRequest;
 use App\Models\Notifikasi;
 use App\Models\Pesanan;
 use App\Models\Produk;
@@ -219,7 +220,7 @@ class PesananController extends Controller
     }
 
     /** POST /api/pesanan/{kode}/rating */
-    public function rating(Request $r, string $kode)
+    public function rating(SimpanUlasanRequest $r, string $kode)
     {
         $r->merge(['kode_pesanan' => $kode]);
         return app(UlasanController::class)->store($r);

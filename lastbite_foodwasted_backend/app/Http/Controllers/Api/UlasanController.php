@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\SimpanUlasanRequest;
 use App\Models\Mitra;
 use App\Models\Pesanan;
 use App\Models\Produk;
@@ -16,28 +17,9 @@ class UlasanController extends Controller
      * POST /api/ulasan
      * Simpan ulasan pelanggan untuk pesanan yang sudah selesai.
      */
-    public function store(Request $request)
+    public function store(SimpanUlasanRequest $request)
     {
-        $request->validate([
-            'kode_pesanan'   => 'nullable|string',
-            'id_pesanan'     => 'nullable|integer',
-            'rating'         => 'required|integer|min:1|max:5',
-            'komentar'       => 'nullable|string|max:500',
-            'ulasan'         => 'nullable|string|max:500',
-            'tag'            => 'nullable|array|max:10',
-            'tag.*'          => 'string|max:100',
-            'tampilkan_nama' => 'nullable|boolean',
-            'foto'           => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-        ], [
-            'rating.required' => 'Pilih bintang 1 sampai 5 terlebih dahulu.',
-            'rating.min'      => 'Rating minimal 1 bintang.',
-            'rating.max'      => 'Rating maksimal 5 bintang.',
-            'komentar.max'    => 'Komentar maksimal 500 karakter.',
-            'ulasan.max'      => 'Komentar maksimal 500 karakter.',
-            'foto.image'      => 'File foto tidak valid.',
-            'foto.mimes'      => 'Foto harus berformat JPG, PNG, atau WEBP.',
-            'foto.max'        => 'Ukuran foto maksimal 2 MB.',
-        ]);
+        $request->validated();
 
         // Pastikan maksimal hanya 1 foto (tolak jika caller mengirim array multi-foto > 1)
         if (is_array($request->file('foto')) && count($request->file('foto')) > 1) {

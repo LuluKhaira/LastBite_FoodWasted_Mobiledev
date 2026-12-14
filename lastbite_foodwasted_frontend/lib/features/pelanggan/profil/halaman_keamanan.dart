@@ -4,8 +4,8 @@ import '../beranda/beranda_widgets.dart';
 
 // ============================================================
 // LAYAR KEAMANAN AKUN
-// Data dari GET /api/profil (email, phone, email_terverifikasi,
-// punya_password, password_diubah_hari).
+// Data dari GET /api/profil (phone, no_hp_terverifikasi,
+// punya_password, password_diubah_pada, password_diubah_hari).
 // ============================================================
 class KeamananAkunScreen extends StatefulWidget {
   const KeamananAkunScreen({super.key});
@@ -17,6 +17,7 @@ class KeamananAkunScreen extends StatefulWidget {
 class _KeamananAkunScreenState extends State<KeamananAkunScreen> {
   Map<String, dynamic>? _d;
   bool _loading = true;
+  bool _keluarLainLoading = false;
   String? _error;
 
   @override
@@ -47,25 +48,27 @@ class _KeamananAkunScreenState extends State<KeamananAkunScreen> {
         _loading = false;
         if (_d == null) _error = msg;
       });
-      if (_d != null) _snack(msg);
+      if (_d != null) _snack(msg, error: true);
     }
   }
 
   // ---------- data turunan ----------
-  String get _email => '${_d?['email'] ?? ''}';
-  String get _phone => '${_d?['phone'] ?? ''}';
-  bool get _emailOk => _d?['email_terverifikasi'] == true;
+  String get _phone => '${_d?['phone'] ?? ''}'.trim();
+  bool get _phoneVerified =>
+      _phone.isNotEmpty && _d?['no_hp_terverifikasi'] == true;
   bool get _punyaPassword => _d?['punya_password'] != false;
-  int? get _hariPassword => (_d?['password_diubah_hari'] as num?)?.toInt();
+  String? get _passwordDiubahPada {
+    final s = '${_d?['password_diubah_pada'] ?? ''}'.trim();
+    return s.isEmpty ? null : s;
+  }
 
-  bool get _terlindungi => _phone.isNotEmpty || _emailOk;
+  bool get _terlindungi => _phoneVerified;
 
   String get _subSandi {
     if (!_punyaPassword) return 'Belum ada kata sandi';
-    final h = _hariPassword;
-    if (h == null) return 'Belum pernah diubah';
-    if (h == 0) return 'Terakhir diubah hari ini';
-    return 'Terakhir diubah $h hari lalu';
+    final pada = _passwordDiubahPada;
+    if (pada == null) return 'Belum pernah diubah';
+    return 'Terakhir diubah: $pada';
   }
 
   /// 6281261976531 / 0812... -> +62 812-6197-6531
@@ -81,12 +84,12 @@ class _KeamananAkunScreenState extends State<KeamananAkunScreen> {
   }
 
   // ---------- aksi ----------
-  void _snack(String msg) {
+  void _snack(String msg, {bool error = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(msg, style: LbText.body(13, color: Colors.white)),
-        backgroundColor: LbColors.forest,
+        backgroundColor: error ? const Color(0xFFC62828) : LbColors.forest,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ));
@@ -106,6 +109,7 @@ class _KeamananAkunScreenState extends State<KeamananAkunScreen> {
   }
 
   Future<void> _keluarPerangkatLain() async {
+    if (_keluarLainLoading) return;
     final yakin = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -131,15 +135,20 @@ class _KeamananAkunScreenState extends State<KeamananAkunScreen> {
         ],
       ),
     );
-    if (yakin != true) return;
+    if (yakin != true || !mounted) return;
 
+    setState(() => _keluarLainLoading = true);
     try {
-      await ApiService.keluarPerangkatLain();
+      final pesan = await ApiService.keluarPerangkatLain();
       if (!mounted) return;
-      _snack('Semua perangkat lain sudah dikeluarkan');
+      _snack(pesan);
     } catch (e) {
       if (!mounted) return;
-      _snack(e.toString().replaceFirst('Exception: ', ''));
+      _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+    } finally {
+      if (mounted) {
+        setState(() => _keluarLainLoading = false);
+      }
     }
   }
 
@@ -244,20 +253,11 @@ class _KeamananAkunScreenState extends State<KeamananAkunScreen> {
           const _Label('INFORMASI AKUN'),
           _Group(children: [
             _BarisInfo(
-              icon: Icons.mail_outline_rounded,
-              label: 'Surel',
-              value: _email.isEmpty ? 'Belum ditambahkan' : _email,
-              status: _email.isEmpty
-                  ? null
-                  : (_emailOk ? 'Terverifikasi' : 'Belum diverifikasi'),
-              statusOk: _emailOk,
-            ),
-            _BarisInfo(
               icon: Icons.chat_bubble_outline_rounded,
               label: 'Nomor WhatsApp',
               value: _phone.isEmpty ? 'Belum ditambahkan' : _formatHp(_phone),
-              status: _phone.isEmpty ? null : 'Terverifikasi',
-              statusOk: true,
+              status: _phoneVerified ? 'Terverifikasi' : null,
+              statusOk: _phoneVerified,
             ),
           ]),
           const SizedBox(height: 18),
@@ -300,7 +300,7 @@ class _KeamananAkunScreenState extends State<KeamananAkunScreen> {
                 Text(
                   ok
                       ? 'Pengamanan akun aktif dan terverifikasi'
-                      : 'Tambahkan nomor WhatsApp atau verifikasi surelmu',
+                      : 'Verifikasi nomor WhatsApp untuk mengamankan akunmu',
                   style: LbText.body(12.5, height: 1.35),
                 ),
               ],
@@ -317,7 +317,7 @@ class _KeamananAkunScreenState extends State<KeamananAkunScreen> {
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
-        onTap: _keluarPerangkatLain,
+        onTap: _keluarLainLoading ? null : _keluarPerangkatLain,
         child: Container(
           height: 56,
           alignment: Alignment.center,
@@ -325,17 +325,24 @@ class _KeamananAkunScreenState extends State<KeamananAkunScreen> {
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: LbColors.border),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.phonelink_erase_rounded,
-                  size: 21, color: LbColors.peachDeep),
-              const SizedBox(width: 9),
-              Text('Keluar dari Semua Perangkat Lain',
-                  style: LbText.heading(14,
-                      weight: FontWeight.w600, color: LbColors.peachDeep)),
-            ],
-          ),
+          child: _keluarLainLoading
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2.4, color: LbColors.peachDeep),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.phonelink_erase_rounded,
+                        size: 21, color: LbColors.peachDeep),
+                    const SizedBox(width: 9),
+                    Text('Keluar dari Semua Perangkat Lain',
+                        style: LbText.heading(14,
+                            weight: FontWeight.w600, color: LbColors.peachDeep)),
+                  ],
+                ),
         ),
       ),
     );
@@ -416,14 +423,12 @@ Widget _ikon(IconData icon) => Container(
       child: Icon(icon, size: 22, color: LbColors.forest),
     );
 
-/// Baris pengaturan: judul + subjudul, lalu teks aksi / chip / saklar di kanan.
+/// Baris pengaturan: judul + subjudul, lalu teks aksi di kanan.
 class _Baris extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
   final String? trailingText; // mis. "Ubah"
-  final String? chip; // mis. "Segera"
-  final bool? switchValue; // non-null -> tampil saklar
   final VoidCallback onTap;
 
   const _Baris({
@@ -432,8 +437,6 @@ class _Baris extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
     this.trailingText,
-    this.chip,
-    this.switchValue,
   });
 
   @override
@@ -450,44 +453,15 @@ class _Baris extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 2,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(title,
-                          style: LbText.heading(14.5, weight: FontWeight.w600)),
-                      if (chip != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: LbColors.peachLight,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(chip!,
-                              style: LbText.body(10.5,
-                                  weight: FontWeight.w800,
-                                  color: LbColors.peachDeep)),
-                        ),
-                    ],
-                  ),
+                  Text(title,
+                      style: LbText.heading(14.5, weight: FontWeight.w600)),
                   const SizedBox(height: 2),
                   Text(subtitle, style: LbText.body(12.5, height: 1.3)),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            if (switchValue != null)
-              IgnorePointer(
-                child: Switch(
-                  value: switchValue!,
-                  onChanged: (_) {},
-                  activeColor: Colors.white,
-                  activeTrackColor: LbColors.sageDeep,
-                ),
-              )
-            else if (trailingText != null)
+            if (trailingText != null)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
