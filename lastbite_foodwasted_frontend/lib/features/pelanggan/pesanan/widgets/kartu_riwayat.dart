@@ -92,29 +92,6 @@ class KartuRiwayat extends StatelessWidget {
             ]),
           ),
         ]),
-        // Dampak lingkungan
-        if (selesai) ...[
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE8F5DC),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: LbColors.sage.withValues(alpha: 0.3)),
-            ),
-            child: Row(children: [
-              const Icon(Icons.eco_rounded, size: 18, color: LbColors.sageDeep),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Cegah ${p['co2'] ?? '1.25'} kg CO₂e • ${p['makanan'] ?? '0.5'} kg Makanan',
-                  style: LbText.body(12,
-                      weight: FontWeight.w700, color: LbColors.forest),
-                ),
-              ),
-            ]),
-          ),
-        ],
         // Info refund
         if (dibatalkan) ...[
           const SizedBox(height: 10),

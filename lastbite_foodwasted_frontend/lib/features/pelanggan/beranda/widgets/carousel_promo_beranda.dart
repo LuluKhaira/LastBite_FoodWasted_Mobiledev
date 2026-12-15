@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../../core/komponen/animasi_lb.dart';
 import '../../../../core/tema/tema_lb.dart';
 
 class _DataPromo {
@@ -8,24 +7,20 @@ class _DataPromo {
   final IconData badgeIcon;
   final String judul;
   final String subjudul;
-  final String teksTombol;
   final String gambarAsset;
   final IconData ikonCadangan;
   final List<Color> gradien;
   final Color warnaBayangan;
-  final Color warnaTeksTombol;
 
   const _DataPromo({
     required this.badge,
     required this.badgeIcon,
     required this.judul,
     required this.subjudul,
-    required this.teksTombol,
     required this.gambarAsset,
     required this.ikonCadangan,
     required this.gradien,
     required this.warnaBayangan,
-    required this.warnaTeksTombol,
   });
 }
 
@@ -35,6 +30,7 @@ class _DataPromo {
 /// - Auto-play tiap 4.5 detik, berhenti sementara saat disentuh/digeser
 /// - Indikator titik yang memanjang menjadi pill secara halus
 class CarouselPromoBeranda extends StatefulWidget {
+  // Dipertahankan agar pemanggil lama tidak error (saat ini tidak dipakai).
   final VoidCallback? onJelajahi;
 
   const CarouselPromoBeranda({
@@ -56,7 +52,6 @@ class _CarouselPromoBerandaState extends State<CarouselPromoBeranda> {
       badgeIcon: Icons.eco_rounded,
       judul: 'Bantu Kurangi\nFood Waste Hari Ini',
       subjudul: 'Makan enak sambil jaga bumi',
-      teksTombol: 'Lihat Toko',
       gambarAsset: 'assets/images/holland_bakery.jpg',
       ikonCadangan: Icons.storefront_rounded,
       gradien: [
@@ -65,14 +60,12 @@ class _CarouselPromoBerandaState extends State<CarouselPromoBeranda> {
         Color(0xFF1B5E20),
       ],
       warnaBayangan: Color(0xFF2E7D32),
-      warnaTeksTombol: Color(0xFF1B5E20),
     ),
     _DataPromo(
       badge: '100% Layak Santap',
       badgeIcon: Icons.verified_rounded,
       judul: 'Surplus Makanan\nDiskon Hingga 70%',
       subjudul: 'Segar, higienis, siap dijemput',
-      teksTombol: 'Jelajahi',
       gambarAsset: 'assets/images/roti_sisa.jpg',
       ikonCadangan: Icons.bakery_dining_rounded,
       gradien: [
@@ -81,14 +74,12 @@ class _CarouselPromoBerandaState extends State<CarouselPromoBeranda> {
         Color(0xFF256029),
       ],
       warnaBayangan: Color(0xFF388E3C),
-      warnaTeksTombol: Color(0xFF256029),
     ),
     _DataPromo(
       badge: 'Olahan Dapur',
       badgeIcon: Icons.recycling_rounded,
       judul: 'Selamatkan Surplus\n& Olahan Dapur',
       subjudul: 'Dukung UMKM & olahan lokal',
-      teksTombol: 'Cek Paket',
       gambarAsset: 'assets/images/pakan_ternak.jpg',
       ikonCadangan: Icons.grass_rounded,
       gradien: [
@@ -97,7 +88,6 @@ class _CarouselPromoBerandaState extends State<CarouselPromoBeranda> {
         Color(0xFF145238),
       ],
       warnaBayangan: Color(0xFF145238),
-      warnaTeksTombol: Color(0xFF145238),
     ),
   ];
 
@@ -198,7 +188,6 @@ class _CarouselPromoBerandaState extends State<CarouselPromoBeranda> {
                             child: _KartuPromo(
                               data: _daftarSlide[index],
                               parallaxOffset: delta * 26,
-                              onTapTombol: widget.onJelajahi,
                             ),
                           ),
                         ),
@@ -251,12 +240,10 @@ class _CarouselPromoBerandaState extends State<CarouselPromoBeranda> {
 class _KartuPromo extends StatelessWidget {
   final _DataPromo data;
   final double parallaxOffset;
-  final VoidCallback? onTapTombol;
 
   const _KartuPromo({
     required this.data,
     required this.parallaxOffset,
-    this.onTapTombol,
   });
 
   @override
@@ -357,12 +344,12 @@ class _KartuPromo extends StatelessWidget {
                   ),
                 ),
 
-                // Konten teks & tombol CTA di kiri
+                // Konten teks di kiri
                 Padding(
-                  padding: EdgeInsets.fromLTRB(18, 15, jarakKananTeks, 15),
+                  padding: EdgeInsets.fromLTRB(18, 18, jarakKananTeks, 18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       // Badge atas
                       Container(
@@ -402,6 +389,7 @@ class _KartuPromo extends StatelessWidget {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 14),
 
                       // Judul & subjudul
                       Column(
@@ -431,47 +419,6 @@ class _KartuPromo extends StatelessWidget {
                             ),
                           ),
                         ],
-                      ),
-
-                      // Tombol putih dengan ikon panah kecil
-                      LbTekan(
-                        onTap: onTapTombol,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(999),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.12),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                data.teksTombol,
-                                style: LbText.heading(
-                                  12,
-                                  weight: FontWeight.w700,
-                                  color: data.warnaTeksTombol,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 14,
-                                color: data.warnaTeksTombol,
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ],
                   ),

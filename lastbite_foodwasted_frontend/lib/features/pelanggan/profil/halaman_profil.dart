@@ -333,19 +333,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
         const SizedBox(height: 22),
         _TombolKeluar(onTap: _keluar),
         const SizedBox(height: 18),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Flexible(
-              child: Text(
-                '“Setiap butir terselamatkan adalah senyuman untuk bumi.”',
-                textAlign: TextAlign.center,
-                style: LbText.body(12, height: 1.4),
-              ),
-            ),
-            const SizedBox(width: 6),
-            const Icon(Icons.eco_rounded, size: 16, color: LbColors.sageDeep),
-          ],
+        Center(
+          child: Text(
+            '“Setiap butir terselamatkan adalah senyuman untuk bumi.”',
+            textAlign: TextAlign.center,
+            style: LbText.body(12, height: 1.4),
+          ),
         ),
         const SizedBox(height: 30),
       ],
@@ -421,21 +414,6 @@ class _KartuProfil extends StatelessWidget {
                                   ),
                                 ),
                         ),
-                      ),
-                    ),
-                    Positioned(
-                      right: -2,
-                      bottom: -2,
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: LbColors.forest,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2.5),
-                        ),
-                        child: const Icon(Icons.eco_rounded,
-                            size: 14, color: Colors.white),
                       ),
                     ),
                   ],
