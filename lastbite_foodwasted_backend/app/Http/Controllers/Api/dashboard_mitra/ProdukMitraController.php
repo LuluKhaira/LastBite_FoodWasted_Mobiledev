@@ -11,12 +11,29 @@ use Illuminate\Support\Facades\DB;
 
 class ProdukMitraController extends Controller
 {
+    private function cariMitra(?string $phone): ?object
+    {
+        if (! $phone) {
+            return null;
+        }
+        $bersih = preg_replace('/[^0-9]/', '', $phone);
+        $kandidat = array_unique(array_filter([
+            $phone,
+            $bersih,
+            $bersih !== '' ? ('0' . ltrim($bersih, '0')) : null,
+            $bersih !== '' ? ('62' . ltrim($bersih, '0')) : null,
+            $bersih !== '' ? ('+' . $bersih) : null,
+        ]));
+
+        return DB::table('mitras')->whereIn('no_whatsapp', $kandidat)->first();
+    }
+
     public function index(Request $request)
     {
         $phone = $request->phone; // Nomor WA dari Flutter
 
-        // 1. Cari ID Mitra berdasarkan nomor WhatsApp
-        $mitra = DB::table('mitras')->where('no_whatsapp', $phone)->first();
+        // 1. Cari ID Mitra berdasarkan nomor WhatsApp (mendukung 08xx / 628xx / +628xx)
+        $mitra = $this->cariMitra($phone);
 
         if (!$mitra) {
             return response()->json([
@@ -154,8 +171,7 @@ class ProdukMitraController extends Controller
      */
     public function menungguKonfirmasi(Request $request)
     {
-        $phone = $request->phone;
-        $mitra = DB::table('mitras')->where('no_whatsapp', $phone)->first();
+        $mitra = $this->cariMitra($request->phone);
 
         if (!$mitra) {
             return response()->json(['success' => false, 'message' => 'Mitra tidak ditemukan'], 404);
@@ -195,7 +211,7 @@ class ProdukMitraController extends Controller
             'target_kategori.required_if'=> 'Kategori tujuan pengalihan wajib dipilih.',
         ]);
 
-        $mitra = DB::table('mitras')->where('no_whatsapp', $request->phone)->first();
+        $mitra = $this->cariMitra($request->phone);
         if (!$mitra) {
             return response()->json(['success' => false, 'message' => 'Data mitra tidak ditemukan.'], 404);
         }

@@ -15,7 +15,7 @@
                 <thead class="bg-[#A7C957]/20 text-xs font-bold uppercase tracking-wide text-[#4E7554]">
                     <tr>
                         <th class="px-6 py-4">Nama Pengguna</th>
-                        <th class="px-4 py-4">Email</th>
+                        <th class="px-4 py-4">Username</th>
                         <th class="px-4 py-4">No. HP</th>
                         <th class="px-4 py-4">Bergabung</th>
                         <th class="px-4 py-4 text-center">Peringatan</th>
@@ -35,13 +35,19 @@
                         <tr class="border-t border-[#A7C957]/15 hover:bg-[#F8F6F2] transition">
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-3">
-                                    <div class="grid h-10 w-10 place-items-center rounded-full bg-[#A7C957]/40 text-[#2F5D34]">
-                                        <span class="material-symbols-outlined">person</span>
-                                    </div>
+                                    @php $fotoUserUrl = $user->fotoProfilUrl(); @endphp
+                                    @if($fotoUserUrl)
+                                        <img src="{{ $fotoUserUrl }}" alt="{{ $user->name }}"
+                                             class="h-10 w-10 shrink-0 rounded-full object-cover border border-[#A7C957]/40 bg-[#A7C957]/20">
+                                    @else
+                                        <div class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#A7C957]/40 text-[#2F5D34]">
+                                            <span class="material-symbols-outlined">person</span>
+                                        </div>
+                                    @endif
                                     <p class="font-bold text-[#2F5D34]">{{ $user->name }}</p>
                                 </div>
                             </td>
-                            <td class="px-4 py-4">{{ $user->email ?? '-' }}</td>
+                            <td class="px-4 py-4 font-medium text-[#4E7554]">{{ $user->username ? '@' . $user->username : ($user->email ?? '-') }}</td>
                             <td class="px-4 py-4 font-semibold">{{ $user->no_hp ?? '-' }}</td>
                             <td class="px-4 py-4 text-xs text-[#4E7554]">{{ $user->created_at->format('d M Y') }}</td>
                             <td class="px-4 py-4 text-center">

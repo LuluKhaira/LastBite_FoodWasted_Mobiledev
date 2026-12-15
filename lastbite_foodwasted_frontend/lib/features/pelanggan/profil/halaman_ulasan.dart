@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/config/api_config.dart';
+import '../../../core/tema/tema_lb.dart';
 import '../beranda/api_service.dart';
 import '../beranda/beranda_widgets.dart';
 import '../pesanan/halaman_beri_nilai.dart';
@@ -7,9 +8,9 @@ import '../pesanan/pesanan_model.dart';
 import 'profil_widgets.dart';
 
 // ============================================================
-// ULASAN & PENILAIAN RESTO
-// Menampilkan pesanan "Menunggu Penilaian" (GET /api/ulasan/menunggu)
-// dan riwayat "Ulasan Saya" (GET /api/ulasan/saya).
+// ULASAN & PENILAIAN TOKO
+// Menampilkan tab "Belum Dinilai" (GET /api/ulasan/menunggu)
+// dan tab "Penilaian Saya" (GET /api/ulasan/saya).
 // ============================================================
 class UlasanScreen extends StatefulWidget {
   const UlasanScreen({super.key});
@@ -18,7 +19,9 @@ class UlasanScreen extends StatefulWidget {
   State<UlasanScreen> createState() => _UlasanScreenState();
 }
 
-class _UlasanScreenState extends State<UlasanScreen> {
+class _UlasanScreenState extends State<UlasanScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabCtrl;
   List<Pesanan> _belum = [];
   List<Map<String, dynamic>> _sudah = [];
   bool _loading = true;
@@ -27,7 +30,14 @@ class _UlasanScreenState extends State<UlasanScreen> {
   @override
   void initState() {
     super.initState();
+    _tabCtrl = TabController(length: 2, vsync: this);
     _muat();
+  }
+
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _muat({bool senyap = false}) async {
@@ -73,14 +83,54 @@ class _UlasanScreenState extends State<UlasanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: LbColors.offWhite,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const PkHeader(title: 'Ulasan & Penilaian Resto'),
-            Expanded(child: _isi()),
-          ],
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, color: LbColors.forest),
+          onPressed: () => Navigator.pop(context),
+        ),
+        titleSpacing: 0,
+        title: Text(
+          'Ulasan & Penilaian Toko',
+          style: LbText.heading(17, weight: FontWeight.w700, color: LbColors.forest),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(46),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(
+                bottom: BorderSide(color: Color(0xFFEBE9E1)),
+              ),
+            ),
+            child: TabBar(
+              controller: _tabCtrl,
+              labelColor: LbColors.forest,
+              unselectedLabelColor: const Color(0xFF6E766E),
+              indicatorColor: const Color(0xFF2F5D34),
+              indicatorWeight: 2.5,
+              indicatorSize: TabBarIndicatorSize.tab,
+              labelStyle: LbText.heading(13.5, weight: FontWeight.w700),
+              unselectedLabelStyle: LbText.heading(13.5, weight: FontWeight.w500),
+              tabs: [
+                Tab(
+                  text: _belum.isEmpty
+                      ? 'Belum Dinilai'
+                      : 'Belum Dinilai (${_belum.length})',
+                ),
+                Tab(
+                  text: _sudah.isEmpty
+                      ? 'Penilaian Saya'
+                      : 'Penilaian Saya (${_sudah.length})',
+                ),
+              ],
+            ),
+          ),
         ),
       ),
+      body: _isi(),
     );
   }
 
@@ -90,62 +140,84 @@ class _UlasanScreenState extends State<UlasanScreen> {
         child: SizedBox(
           width: 30,
           height: 30,
-          child: CircularProgressIndicator(strokeWidth: 3, color: LbColors.sageDeep),
+          child: CircularProgressIndicator(
+            strokeWidth: 3,
+            color: LbColors.sageDeep,
+          ),
         ),
       );
     }
     if (_error != null) return PkError(pesan: _error!, onRetry: _muat);
 
+    return TabBarView(
+      controller: _tabCtrl,
+      children: [
+        _tabDaftar(
+          kosongJudul: 'Belum ada pesanan untuk dinilai',
+          kosongSub:
+              'Setelah pesanan selesai diambil, kamu bisa memberi penilaian untuk toko di sini.',
+          jumlah: _belum.length,
+          itemBuilder: (i) => _kartuMenunggu(_belum[i]),
+        ),
+        _tabDaftar(
+          kosongJudul: 'Belum ada ulasan terkirim',
+          kosongSub:
+              'Ulasan yang sudah kamu kirim akan tampil di sini sebagai riwayat penilaianmu.',
+          jumlah: _sudah.length,
+          itemBuilder: (i) => _kartuUlasan(_sudah[i]),
+        ),
+      ],
+    );
+  }
+
+  Widget _tabDaftar({
+    required String kosongJudul,
+    required String kosongSub,
+    required int jumlah,
+    required Widget Function(int index) itemBuilder,
+  }) {
     return RefreshIndicator(
       color: LbColors.sageDeep,
       onRefresh: () => _muat(senyap: true),
-      child: ListView(
-        physics:
-            const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-        children: [
-          if (_belum.isEmpty && _sudah.isEmpty) _kosong(),
-          if (_belum.isNotEmpty) ...[
-            _label('MENUNGGU PENILAIAN', _belum.length),
-            for (final p in _belum) ...[_kartuMenunggu(p), const SizedBox(height: 12)],
-          ],
-          if (_sudah.isNotEmpty) ...[
-            _label('ULASAN SAYA', _sudah.length),
-            for (final u in _sudah) ...[_kartuUlasan(u), const SizedBox(height: 12)],
-          ],
-        ],
-      ),
+      child: jumlah == 0
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 28, 16, 28),
+              children: [_kosong(kosongJudul, kosongSub)],
+            )
+          : ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+              itemCount: jumlah,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (_, i) => itemBuilder(i),
+            ),
     );
   }
 
-  Widget _label(String teks, int n) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 14, 0, 10),
-      child: Text('$teks ($n)',
-          style: LbText.heading(12,
-              weight: FontWeight.w700,
-              color: LbColors.textGrey,
-              letterSpacing: 0.8)),
-    );
-  }
-
-  Widget _kosong() {
+  Widget _kosong(String judul, String sub) {
     return Container(
-      margin: const EdgeInsets.only(top: 30),
       padding: const EdgeInsets.all(24),
-      decoration: pkKartuDeco(),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFEAE8E0)),
+      ),
       child: Column(
         children: [
           const Icon(Icons.star_border_rounded,
               size: 42, color: LbColors.sageDeep),
           const SizedBox(height: 10),
-          Text('Belum ada pesanan selesai',
-              style: LbText.heading(15, weight: FontWeight.w600)),
+          Text(judul, style: LbText.heading(15, weight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(
-            'Setelah pesananmu diambil, kamu bisa memberi ulasan untuk resto di sini.',
+            sub,
             textAlign: TextAlign.center,
-            style: LbText.body(12.5, height: 1.4),
+            style: LbText.body(12.5, height: 1.4, color: LbColors.textGrey),
           ),
         ],
       ),
@@ -155,59 +227,95 @@ class _UlasanScreenState extends State<UlasanScreen> {
   Widget _kartuMenunggu(Pesanan p) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: pkKartuDeco(),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              width: 62,
-              height: 62,
-              child: LbNetImage(url: p.gambar),
-            ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFEAE8E0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(p.penjual,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: LbText.heading(14, weight: FontWeight.w600, height: 1.25)),
-                const SizedBox(height: 2),
-                Text('${p.qty}x ${p.produk}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: LbText.body(12.5, weight: FontWeight.w600)),
-                const SizedBox(height: 2),
-                Text(p.waktuLengkap, style: LbText.body(11.5)),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: () => _nilai(p),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      gradient: const LinearGradient(
-                        colors: [LbColors.sage, LbColors.sageDeep],
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.star_rounded,
-                            size: 16, color: Colors.white),
-                        const SizedBox(width: 5),
-                        Text('Beri Nilai',
-                            style: LbText.heading(12.5,
-                                weight: FontWeight.w600, color: Colors.white)),
-                      ],
-                    ),
-                  ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.storefront_outlined,
+                  size: 18, color: LbColors.forest),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  p.penjual,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: LbText.heading(15,
+                      weight: FontWeight.w700, color: LbColors.forest),
                 ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 58,
+                  height: 58,
+                  child: LbNetImage(url: p.gambar),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${p.qty}x ${p.produk}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: LbText.heading(13.5,
+                          weight: FontWeight.w600, color: LbColors.forest),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      p.waktuLengkap.isNotEmpty
+                          ? p.waktuLengkap
+                          : 'Pesanan selesai diambil',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LbText.body(12, color: LbColors.textGrey),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: ElevatedButton(
+              onPressed: () => _nilai(p),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: LbColors.sage,
+                foregroundColor: const Color(0xFF1F3B1F),
+                elevation: 0,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: Text(
+                'Beri Nilai',
+                style: LbText.heading(13,
+                    weight: FontWeight.w700, color: const Color(0xFF1F3B1F)),
+              ),
             ),
           ),
         ],
@@ -221,74 +329,139 @@ class _UlasanScreenState extends State<UlasanScreen> {
     final foto = ApiConfig.resolveImageUrl(u['foto']);
     final gambarProduk = ApiConfig.resolveImageUrl(u['gambar_produk']);
     final tampilNama = u['tampilkan_nama'] == true;
+    final tags = (u['tag'] is List)
+        ? List<String>.from((u['tag'] as List).map((e) => e.toString()))
+        : const <String>[];
 
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: pkKartuDeco(),
-      child: Row(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFEAE8E0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              width: 62,
-              height: 62,
-              child: LbNetImage(url: gambarProduk),
-            ),
+          Row(
+            children: [
+              const Icon(Icons.storefront_outlined,
+                  size: 18, color: LbColors.forest),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  '${u['nama_toko'] ?? '-'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: LbText.heading(14.5,
+                      weight: FontWeight.w700, color: LbColors.forest),
+                ),
+              ),
+              if ('${u['tanggal'] ?? ''}'.isNotEmpty)
+                Text(
+                  '${u['tanggal']}',
+                  style: LbText.body(11.5, color: LbColors.textGrey),
+                ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${u['nama_toko'] ?? '-'}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: LbText.heading(14, weight: FontWeight.w600, height: 1.25)),
-                const SizedBox(height: 2),
-                Text('${u['qty'] ?? 1}x ${u['nama_produk'] ?? ''}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: LbText.body(12.5, weight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                Row(
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: LbNetImage(url: gambarProduk),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ...List.generate(
-                      5,
-                      (i) => Icon(
-                        i < r ? Icons.star_rounded : Icons.star_outline_rounded,
-                        size: 18,
-                        color: i < r ? LbColors.peach : const Color(0xFFD5D1C7),
+                    Text(
+                      '${u['qty'] ?? 1}x ${u['nama_produk'] ?? ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LbText.heading(13.5,
+                          weight: FontWeight.w600, color: LbColors.forest),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: List.generate(
+                        5,
+                        (i) => Icon(
+                          i < r
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          size: 18,
+                          color: i < r
+                              ? const Color(0xFFF2A93B)
+                              : const Color(0xFFD5D1C7),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Text('${u['tanggal'] ?? ''}', style: LbText.body(11.5)),
+                    if (tags.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final t in tags)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 9, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: LbColors.offWhite,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                    color: const Color(0xFFE5E3DA)),
+                              ),
+                              child: Text(t,
+                                  style: LbText.body(11,
+                                      weight: FontWeight.w600,
+                                      color: LbColors.forest)),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (komentar.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(komentar,
+                          style: LbText.body(12.5,
+                              color: LbColors.forest, height: 1.4)),
+                    ],
+                    if (foto.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          width: 72,
+                          height: 72,
+                          child: LbNetImage(url: foto),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Text(
+                      tampilNama
+                          ? 'Nama ditampilkan (${u['nama_pembeli'] ?? ''})'
+                          : 'Nama disamarkan (${u['nama_pembeli'] ?? ''})',
+                      style: LbText.body(11, color: LbColors.textGrey),
+                    ),
                   ],
                 ),
-                if (komentar.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(komentar, style: LbText.body(12.5, color: LbColors.forest)),
-                ],
-                if (foto.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      width: 72,
-                      height: 72,
-                      child: LbNetImage(url: foto),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 6),
-                Text(
-                  tampilNama
-                      ? 'Nama ditampilkan (${u['nama_pembeli'] ?? ''})'
-                      : 'Nama disamarkan (${u['nama_pembeli'] ?? ''})',
-                  style: LbText.body(11, color: LbColors.textGrey),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),

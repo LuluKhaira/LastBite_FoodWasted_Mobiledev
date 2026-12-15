@@ -43,20 +43,25 @@ class KartuBintangNilai extends StatelessWidget {
             children: [
               Expanded(
                 flex: 3,
-                child: Text('Bagaimana kualitas\nmakananmu?',
-                    style: LbText.heading(17,
-                        weight: FontWeight.w700, height: 1.25)),
+                child: Text(
+                  'Bagaimana kualitas\nmakananmu?',
+                  style: LbText.heading(16,
+                      weight: FontWeight.w700,
+                      color: LbColors.forest,
+                      height: 1.25),
+                ),
               ),
               Expanded(
                 flex: 2,
-                child: Text('Bantu merchant berkembang',
-                    textAlign: TextAlign.right,
-                    style: LbText.body(12,
-                        weight: FontWeight.w600, color: LbColors.sageDeep)),
+                child: Text(
+                  'Bantu toko berkembang',
+                  textAlign: TextAlign.right,
+                  style: LbText.body(12, color: LbColors.textGrey),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -64,23 +69,26 @@ class KartuBintangNilai extends StatelessWidget {
                 GestureDetector(
                   onTap: () => onBintang(i),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
                     child: Icon(
-                      i <= bintang
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 42,
+                      Icons.star_rounded,
+                      size: 38,
                       color: i <= bintang
                           ? const Color(0xFFF2A93B)
-                          : const Color(0xFFD5D1C7),
+                          : const Color(0xFFE0DDD5),
                     ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(_label[bintang],
-              textAlign: TextAlign.center, style: LbText.body(13.5)),
+          const SizedBox(height: 8),
+          Text(
+            _label[bintang],
+            textAlign: TextAlign.center,
+            style: LbText.body(13,
+                color: bintang > 0 ? LbColors.forest : LbColors.textGrey,
+                weight: bintang > 0 ? FontWeight.w600 : FontWeight.w500),
+          ),
           const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerLeft,
@@ -101,20 +109,21 @@ class KartuBintangNilai extends StatelessWidget {
       onTap: () => onTag(t),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: pilih
-              ? LbColors.sage.withValues(alpha: 0.45)
-              : LbColors.offWhite,
-          borderRadius: BorderRadius.circular(20),
+          color: pilih ? const Color(0xFFEFF6E4) : Colors.white,
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: pilih ? LbColors.sageDeep : Colors.transparent,
-            width: 1.2,
+            color: pilih ? LbColors.sageDeep : const Color(0xFFE5E3DA),
+            width: 1.1,
           ),
         ),
-        child: Text(t,
-            style: LbText.body(13,
-                weight: FontWeight.w600, color: LbColors.forest)),
+        child: Text(
+          t,
+          style: LbText.body(12.5,
+              weight: FontWeight.w600,
+              color: pilih ? LbColors.sageDeep : LbColors.forest),
+        ),
       ),
     );
   }

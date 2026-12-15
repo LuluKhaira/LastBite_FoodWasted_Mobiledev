@@ -322,7 +322,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           ),
           _MenuTile(
             icon: Icons.star_border_rounded,
-            title: 'Ulasan & Penilaian Resto',
+            title: 'Ulasan & Penilaian Toko',
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const UlasanScreen()),

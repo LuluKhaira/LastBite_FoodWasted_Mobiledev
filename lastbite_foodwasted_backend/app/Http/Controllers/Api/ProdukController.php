@@ -13,12 +13,19 @@ class ProdukController extends Controller
 {
     public function index(Request $r)
     {
-        $q = Produk::with(['mitra', 'kategori', 'kategoriAsli', 'targetKategori'])->where('aktif', true);
+        $q = Produk::with(['mitra', 'kategori', 'kategoriAsli', 'targetKategori'])
+            ->where('aktif', true)
+            ->where(function ($w) {
+                $w->where('draf', false)->orWhereNull('draf');
+            });
 
         $now = now('Asia/Jakarta');
         $q->whereHas('mitra', function ($m) use ($now) {
-            $m->whereNull('dinonaktifkan_sampai')
-                ->orWhere('dinonaktifkan_sampai', '<=', $now);
+            $m->where('status_verifikasi', 'disetujui')
+                ->where(function ($w) use ($now) {
+                    $w->whereNull('dinonaktifkan_sampai')
+                        ->orWhere('dinonaktifkan_sampai', '<=', $now);
+                });
         });
 
         // Produk konsumsi manusia yang sudah lewat kadaluarsa tidak ditampilkan.
@@ -141,7 +148,15 @@ class ProdukController extends Controller
         $skemaHarga = $request->skema_harga ?? (((int) $request->harga === 0) ? 'sedekah' : 'diskon');
         $isSedekah = ($skemaHarga === 'sedekah') || ((int) $request->harga === 0);
 
-        $mitra = \App\Models\Mitra::where('no_whatsapp', $request->phone)->first();
+        $rawPhone = (string) $request->phone;
+        $bersih = preg_replace('/[^0-9]/', '', $rawPhone);
+        $mitra = \App\Models\Mitra::whereIn('no_whatsapp', array_unique([
+            $rawPhone,
+            $bersih,
+            '0' . ltrim($bersih, '0'),
+            '62' . ltrim($bersih, '0'),
+            '+' . $bersih,
+        ]))->first();
         if (!$mitra) {
             return response()->json(['message' => 'Mitra tidak ditemukan'], 404);
         }

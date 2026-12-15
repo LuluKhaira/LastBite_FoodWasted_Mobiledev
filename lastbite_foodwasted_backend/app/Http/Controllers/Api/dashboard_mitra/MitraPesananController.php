@@ -132,20 +132,30 @@ class MitraPesananController extends Controller
             ]);
         }
 
-        $p->update(['status' => 'dibatalkan']);
+        DB::transaction(function () use ($p) {
+            if ($p->produk_id) {
+                \App\Models\Produk::where('id', $p->produk_id)->increment('stok', (int) $p->qty);
+            }
 
-        if ($p->user_id) {
-            Notifikasi::create([
-                'penerima_tipe'  => 'pelanggan',
-                'penerima_id'    => $p->user_id,
-                'judul'          => 'Pesanan Dibatalkan Toko',
-                'pesan'          => "Maaf, pesanan #{$p->kode} tidak dapat diproses oleh toko.",
-                'jenis'          => 'pesanan_ditolak',
-                'is_peringatan'  => false,
-                'referensi_tipe' => 'pesanan',
-                'referensi_id'   => $p->id,
-            ]);
-        }
+            $updateData = ['status' => 'dibatalkan'];
+            if ($p->status_bayar === 'lunas') {
+                $updateData['status_bayar'] = 'refund';
+            }
+            $p->update($updateData);
+
+            if ($p->user_id) {
+                Notifikasi::create([
+                    'penerima_tipe'  => 'pelanggan',
+                    'penerima_id'    => $p->user_id,
+                    'judul'          => 'Pesanan Dibatalkan Toko',
+                    'pesan'          => "Maaf, pesanan #{$p->kode} tidak dapat diproses oleh toko.",
+                    'jenis'          => 'pesanan_ditolak',
+                    'is_peringatan'  => false,
+                    'referensi_tipe' => 'pesanan',
+                    'referensi_id'   => $p->id,
+                ]);
+            }
+        });
 
         return response()->json(['data' => $p->fresh()->toApi()]);
     }

@@ -65,8 +65,14 @@ class PesananController extends Controller
 
         $pesanan = DB::transaction(function () use ($data, $r) {
             $produk = Produk::with('mitra')->lockForUpdate()->findOrFail($data['produk_id']);
-            if (!$produk->aktif || $produk->stok < $data['qty']) {
+            if ($produk->draf || !$produk->aktif || $produk->stok < $data['qty']) {
                 abort(422, 'Stok produk tidak mencukupi.');
+            }
+            if (!$produk->mitra || $produk->mitra->status_verifikasi !== 'disetujui' || ModerasiService::apakahMitraNonaktif($produk->mitra)) {
+                abort(422, 'Toko sedang tidak aktif atau belum terverifikasi.');
+            }
+            if ($produk->tipe === Produk::TIPE_DIMAKAN && $produk->kadaluarsa && $produk->kadaluarsa->lessThanOrEqualTo(now('Asia/Jakarta'))) {
+                abort(422, 'Produk sudah melewati batas kedaluwarsa.');
             }
             $produk->decrement('stok', $data['qty']);
 
@@ -115,7 +121,7 @@ class PesananController extends Controller
                     $baru->id
                 );
 
-                $sisaStok = max(0, (int) ($produk->stok - $data['qty']));
+                $sisaStok = max(0, (int) $produk->stok);
                 if ($sisaStok > 0 && $sisaStok <= 3) {
                     Notifikasi::kirimKeMitra(
                         (int) $produk->id_mitra,

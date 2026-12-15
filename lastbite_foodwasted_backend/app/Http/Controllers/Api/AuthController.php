@@ -293,6 +293,9 @@ class AuthController extends Controller
 
     public function loginMitra(Request $r)
     {
+        $identifier = $r->input('identifier') ?? $r->input('phone') ?? $r->input('no_whatsapp');
+        $r->merge(['identifier' => $identifier]);
+
         $data = $r->validate([
             'identifier' => 'required|string',
             'password'   => 'required|string',

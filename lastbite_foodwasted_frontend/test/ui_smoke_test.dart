@@ -9,6 +9,7 @@ import 'package:lastbite_foodwasted_mobiledev/features/auth/masuk_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/edit_profil_toko_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/mitra_profil_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/beranda/widgets/header_beranda.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/pesanan/halaman_beri_nilai.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/profil/halaman_edit_profil.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/profil/halaman_keamanan.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/profil/halaman_lokasi_favorit.dart';
@@ -44,6 +45,16 @@ void main() {
       const LokasiFavoritScreen(),
       const HalamanNotifikasiPelanggan(),
       const UlasanScreen(),
+      const HalamanBeriNilai(
+        kode: 'LB-261030-0402',
+        penjual: 'ulul',
+        alamat: 'perumahan',
+        produk: 'Paket Roti',
+        gambar: '',
+        qty: 1,
+        hargaSatuan: 5000,
+        hargaAsliSatuan: 10000,
+      ),
       const Scaffold(
         body: LbHeaderHijau(
           tampilkanSapaan: true,

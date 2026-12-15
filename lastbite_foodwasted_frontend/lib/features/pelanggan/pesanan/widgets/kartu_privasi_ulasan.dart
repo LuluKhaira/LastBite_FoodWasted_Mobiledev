@@ -19,22 +19,14 @@ class KartuPrivasiUlasan extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
-              color: LbColors.sageLight,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              tampilkanNama
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
-              size: 20,
-              color: LbColors.sageDeep,
-            ),
+          Icon(
+            tampilkanNama
+                ? Icons.visibility_outlined
+                : Icons.visibility_off_outlined,
+            size: 22,
+            color: const Color(0xFF5D665C),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -42,7 +34,7 @@ class KartuPrivasiUlasan extends StatelessWidget {
                 Text(
                   'Tampilkan nama saya',
                   style: LbText.heading(
-                    14.5,
+                    14,
                     weight: FontWeight.w700,
                     color: LbColors.forest,
                   ),

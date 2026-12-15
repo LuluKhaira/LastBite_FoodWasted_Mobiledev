@@ -162,10 +162,8 @@ class _HalamanBeriNilaiState extends State<HalamanBeriNilai> {
             _header(),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                 children: [
-                  _barisStatus(),
-                  const SizedBox(height: 14),
                   KartuTokoNilai(
                     penjual: widget.penjual,
                     alamat: widget.alamat,
@@ -175,7 +173,7 @@ class _HalamanBeriNilaiState extends State<HalamanBeriNilai> {
                     hargaSatuan: widget.hargaSatuan,
                     hargaAsliSatuan: widget.hargaAsliSatuan,
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   KartuBintangNilai(
                     bintang: _bintang,
                     onBintang: (n) => setState(() => _bintang = n),
@@ -183,15 +181,15 @@ class _HalamanBeriNilaiState extends State<HalamanBeriNilai> {
                     onTag: (t) => setState(
                         () => _tag.contains(t) ? _tag.remove(t) : _tag.add(t)),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   KartuCatatanUlasan(controller: _ulasan),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   KartuFotoUlasan(
                     foto: _foto,
                     onTambah: _pilihFoto,
                     onHapus: (i) => setState(() => _foto.removeAt(i)),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   KartuPrivasiUlasan(
                     tampilkanNama: _tampilkanNama,
                     onChanged: (v) => setState(() => _tampilkanNama = v),
@@ -206,8 +204,14 @@ class _HalamanBeriNilaiState extends State<HalamanBeriNilai> {
     );
   }
 
-  Widget _header() => Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+  Widget _header() => Container(
+        padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(
+            bottom: BorderSide(color: Color(0xFFEAE8E0)),
+          ),
+        ),
         child: Row(
           children: [
             IconButton(
@@ -215,113 +219,74 @@ class _HalamanBeriNilaiState extends State<HalamanBeriNilai> {
               icon: const Icon(Icons.arrow_back_rounded,
                   color: LbColors.forest),
             ),
-            const SizedBox(width: 4),
-            Text('Beri Nilai',
-                style: LbText.heading(20,
-                    weight: FontWeight.w700, color: LbColors.forest)),
+            const SizedBox(width: 2),
+            Expanded(
+              child: Text('Beri Nilai',
+                  style: LbText.heading(18,
+                      weight: FontWeight.w700, color: LbColors.forest)),
+            ),
+            if (widget.kode.isNotEmpty)
+              Text(
+                '#${widget.kode}',
+                style: LbText.body(12.5,
+                    color: LbColors.textGrey, weight: FontWeight.w600),
+              ),
           ],
         ),
-      );
-
-  Widget _barisStatus() => Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text('Pesanan #${widget.kode}',
-                style: LbText.heading(12.5,
-                    weight: FontWeight.w700, color: LbColors.forest)),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: LbColors.sage.withValues(alpha: 0.35),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.verified_rounded,
-                    size: 15, color: LbColors.sageDeep),
-                const SizedBox(width: 5),
-                Text('Selesai',
-                    style: LbText.heading(12.5,
-                        weight: FontWeight.w700, color: LbColors.sageDeep)),
-              ],
-            ),
-          ),
-        ],
       );
 
   Widget _tombolKirim() {
     final aktif = _bintang > 0 && !_mengirim;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-      decoration: BoxDecoration(
-        color: LbColors.offWhite,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, -3),
-          ),
-        ],
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Color(0xFFEAE8E0))),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Opacity(
-            opacity: aktif ? 1 : 0.55,
-            child: GestureDetector(
-              onTap: _kirim,
-              child: Container(
-                width: double.infinity,
-                height: 54,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  gradient: const LinearGradient(
-                    colors: [LbColors.sage, LbColors.sageDeep],
-                  ),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: _kirim,
+              style: ElevatedButton.styleFrom(
+                backgroundColor:
+                    aktif ? LbColors.sage : const Color(0xFFCDE09D),
+                foregroundColor: const Color(0xFF1F3B1F),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: _mengirim
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.5, color: Colors.white),
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.auto_awesome_rounded,
-                              size: 20, color: Colors.white),
-                          const SizedBox(width: 8),
-                          Text('Kirim Penilaian',
-                              style: LbText.heading(16,
-                                  weight: FontWeight.w700,
-                                  color: Colors.white)),
-                        ],
-                      ),
               ),
+              child: _mengirim
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2.5, color: LbColors.forest),
+                    )
+                  : Text(
+                      'Kirim Penilaian',
+                      style: LbText.heading(15,
+                          weight: FontWeight.w700,
+                          color: const Color(0xFF1F3B1F)),
+                    ),
             ),
           ),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.shield_outlined,
+              const Icon(Icons.verified_user_outlined,
                   size: 14, color: LbColors.textGrey),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   'Ulasanmu membantu UMKM lokal Batam berkembang.',
                   textAlign: TextAlign.center,
-                  style: LbText.body(11.5),
+                  style: LbText.body(11.5, color: LbColors.textGrey),
                 ),
               ),
             ],

@@ -72,7 +72,7 @@ class PembayaranController extends Controller
                 ]],
                 'customer_details' => [
                     'first_name' => $request->user()->name,
-                    'email'      => $request->user()->email,
+                    'email'      => $request->user()->email ?: (($request->user()->username ?: $request->user()->no_hp ?: 'pelanggan' . $request->user()->id) . '@lastbite.local'),
                     'phone'      => $request->user()->no_hp ?: '',
                 ],
             ]);
