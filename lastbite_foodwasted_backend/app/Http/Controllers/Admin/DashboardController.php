@@ -43,8 +43,8 @@ class DashboardController extends Controller
         });
 
         $stats = [
-            ['label' => 'Total Transaksi', 'value' => $this->rupiah($this->sum('pesanans', 'total_harga')), 'badge' => null],
-            ['label' => 'Pendapatan Biaya Admin', 'value' => $this->rupiah($this->sum('pesanans', 'biaya_admin')), 'badge' => null],
+            ['label' => 'Total Transaksi', 'value' => $this->rupiah($this->sumPesanan('total', 'total_harga')), 'badge' => null],
+            ['label' => 'Pendapatan Biaya Admin', 'value' => $this->rupiah($this->sumPesanan('biaya_layanan', 'biaya_admin')), 'badge' => null],
             ['label' => 'Mitra Aktif', 'value' => number_format(Mitra::where('status_verifikasi', 'disetujui')->count(), 0, ',', '.') . ' Toko', 'badge' => 'Terverifikasi'],
             ['label' => 'Surplus Terselamatkan', 'value' => number_format($this->porsi(), 0, ',', '.') . ' Porsi', 'badge' => null],
         ];
@@ -242,11 +242,47 @@ class DashboardController extends Controller
             : 0;
     }
 
-    // Porsi terselamatkan = pesanan yang sudah diambil pembeli.
+    private function sumPesanan(string ...$kolom): float|int
+    {
+        if (! Schema::hasTable('pesanans')) {
+            return 0;
+        }
+
+        $targetKolom = collect($kolom)->first(fn ($k) => Schema::hasColumn('pesanans', $k));
+        if (! $targetKolom) {
+            return 0;
+        }
+
+        $query = DB::table('pesanans');
+        if (Schema::hasColumn('pesanans', 'status_bayar')) {
+            $query->where('status_bayar', 'lunas');
+        } elseif (Schema::hasColumn('pesanans', 'status')) {
+            $query->where('status', 'selesai');
+        }
+
+        return (float) $query->sum($targetKolom);
+    }
+
+    // Porsi terselamatkan = jumlah porsi pesanan yang sudah selesai/diambil pembeli.
     private function porsi(): int
     {
-        return Schema::hasTable('pesanans') && Schema::hasColumn('pesanans', 'waktu_diambil')
-            ? DB::table('pesanans')->whereNotNull('waktu_diambil')->count()
-            : 0;
+        if (! Schema::hasTable('pesanans')) {
+            return 0;
+        }
+
+        $query = DB::table('pesanans');
+        if (Schema::hasColumn('pesanans', 'status')) {
+            $query->where('status', 'selesai');
+        } elseif (Schema::hasColumn('pesanans', 'diambil_at')) {
+            $query->whereNotNull('diambil_at');
+        } elseif (Schema::hasColumn('pesanans', 'waktu_diambil')) {
+            $query->whereNotNull('waktu_diambil');
+        } else {
+            return 0;
+        }
+
+        return Schema::hasColumn('pesanans', 'qty')
+            ? (int) $query->sum('qty')
+            : $query->count();
     }
 }

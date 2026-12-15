@@ -4,545 +4,640 @@
 
 @section('content')
 @php
-    $baris = $kategoris
-        ->filter(fn ($k) => in_array($k->tipe, ['dimakan', 'olahan_dapur']) || $k->nama === 'Olahan Dapur')
-        ->unique(fn ($k) => mb_strtolower(trim($k->nama)))
-        ->values();
-
-    $daftarIkon = ['🥐','🍞','🥪','🥗','🥣','🍎','🍱','🧋','🧃','☕','🍰','🍜','🍛','🍗','🍟','🥟','🧺'];
-    $kuotaAktif = $kuotaAktif ?? [
-        'dimakan'      => $baris->where('aktif', true)->where('tipe', 'dimakan')->count(),
-        'olahan_dapur' => $baris->where('aktif', true)->where('tipe', 'olahan_dapur')->count(),
+    $petaIkonMaterial = [
+        'Roti & Pastry' => 'bakery_dining',
+        'Roti Tawar'    => 'breakfast_dining',
+        'Siap Santap'   => 'lunch_dining',
+        'Sayur & Buah'  => 'nutrition',
+        'Olahan Dapur'  => 'skillet',
     ];
-    $batasAktif = (int) ($batasAktif ?? \App\Models\Kategori::MAX_AKTIF_PER_TIPE);
 
-    $bagian = [
-        [
-            'tipe'        => 'dimakan',
-            'judul'       => 'Konsumsi Manusia',
-            'deskripsi'   => 'Kategori makanan dan minuman layak makan yang tampil untuk pelanggan.',
-            'ikon'        => 'restaurant',
-            'terpakai'    => (int) ($kuotaAktif['dimakan'] ?? 0),
-            'items'       => $baris->where('tipe', 'dimakan')->values(),
-            'aksenCard'   => 'border-[#A7C957]/45',
-            'aksenHeader' => 'bg-[#F4F9EE] border-b border-[#A7C957]/30',
-            'aksenIkon'   => 'bg-[#2F5D34] text-white',
-            'aksenKuota'  => 'text-[#2F5D34]',
-        ],
-        [
-            'tipe'        => 'olahan_dapur',
-            'judul'       => 'Olahan Dapur',
-            'deskripsi'   => 'Kategori bahan olahan dapur atau produk yang dialihkan setelah kedaluwarsa.',
-            'ikon'        => 'recycling',
-            'terpakai'    => (int) ($kuotaAktif['olahan_dapur'] ?? 0),
-            'items'       => $baris->where('tipe', 'olahan_dapur')->values(),
-            'aksenCard'   => 'border-amber-200',
-            'aksenHeader' => 'bg-amber-50/80 border-b border-amber-200',
-            'aksenIkon'   => 'bg-amber-600 text-white',
-            'aksenKuota'  => 'text-amber-900',
-        ],
-    ];
+    $totalSemua     = $kategoris->count();
+    $aktifDimakan   = (int) ($kuotaAktif['dimakan'] ?? 0);
+    $aktifOlahan    = (int) ($kuotaAktif['olahan_dapur'] ?? 0);
+
+    $kategoriPayload = $kategoris->map(function ($k) use ($petaIkonMaterial, $jumlahProduk) {
+        return [
+            'id'                  => $k->id,
+            'nama'                => $k->nama,
+            'tipe'                => $k->tipe,
+            'icon'                => $k->icon ?? '',
+            'material_icon'       => $petaIkonMaterial[$k->nama] ?? null,
+            'tujuan_id'           => $k->tujuan_id,
+            'harga_per_kg'        => (int) ($k->harga_per_kg ?? 0),
+            'urutan'              => (int) ($k->urutan ?? 0),
+            'aktif'               => (bool) $k->aktif,
+            'peringatan_sensitif' => (bool) $k->peringatan_sensitif,
+            'pesan_peringatan'    => $k->pesan_peringatan ?? '',
+            'jumlah_produk'       => (int) ($jumlahProduk[$k->id] ?? 0),
+        ];
+    })->values();
 @endphp
 
 <div class="space-y-6"
      x-data="{
-        kuota: @js($kuotaAktif),
-        batas: {{ $batasAktif }},
-        clientError: '',
+        tab: 'semua',
         tambahTerbuka: false,
-        tambah: { nama: '', icon: '', tipe: 'dimakan', peringatan_sensitif: false, pesan_peringatan: '' },
         editTerbuka: false,
-        edit: { id: '', nama: '', icon: '', tipe: 'dimakan', tipe_asal: 'dimakan', aktif: true, produk: 0, peringatan_sensitif: false, pesan_peringatan: '' },
         hapusTerbuka: false,
-        hapusTarget: { id: '', nama: '', produk: 0 },
-        labelTipe(t) { return t === 'olahan_dapur' ? 'Olahan Dapur' : 'Konsumsi Manusia'; },
-        kuotaPenuh(t) { return (this.kuota[t] || 0) >= this.batas; },
-        pesanPenuh(t) { return 'Kategori ' + this.labelTipe(t) + ' sudah mencapai batas maksimal ' + this.batas + '.'; },
-        get tambahPenuh() { return this.kuotaPenuh(this.tambah.tipe); },
-        get editTipePenuh() { return this.edit.aktif && this.edit.tipe !== this.edit.tipe_asal && this.kuotaPenuh(this.edit.tipe); },
-        openTambah(tipeAwal) {
-            this.clientError = '';
-            const t = tipeAwal || (this.kuotaPenuh('dimakan') && !this.kuotaPenuh('olahan_dapur') ? 'olahan_dapur' : 'dimakan');
-            if (this.kuotaPenuh(t)) {
-                this.clientError = this.pesanPenuh(t);
-                return;
-            }
-            this.tambah = { nama: '', icon: '', tipe: t, peringatan_sensitif: false, pesan_peringatan: '' };
+
+        formTambah: {
+            nama: '',
+            tipe: 'dimakan',
+            icon: '🍽️',
+            peringatan_sensitif: false,
+            pesan_peringatan: '',
+            urutan: {{ ($kategoris->max('urutan') ?? 0) + 1 }}
+        },
+
+        formEdit: {
+            id: null,
+            nama: '',
+            tipe: 'dimakan',
+            icon: '🍽️',
+            tujuan_id: '',
+            harga_per_kg: 0,
+            urutan: 1,
+            peringatan_sensitif: false,
+            pesan_peringatan: ''
+        },
+
+        itemHapus: {
+            id: null,
+            nama: '',
+            jumlah_produk: 0
+        },
+
+        daftarIkonCepat: ['🥐', '🍞', '🍱', '🥬', '🥗', '🍛', '🧁', '🥤', '🍲', '🍽️'],
+
+        openTambah() {
+            this.formTambah = {
+                nama: '',
+                tipe: this.tab === 'olahan_dapur' ? 'olahan_dapur' : 'dimakan',
+                icon: this.tab === 'olahan_dapur' ? '🍲' : '🍽️',
+                peringatan_sensitif: this.tab === 'olahan_dapur',
+                pesan_peringatan: '',
+                urutan: {{ ($kategoris->max('urutan') ?? 0) + 1 }}
+            };
             this.tambahTerbuka = true;
             document.body.classList.add('overflow-hidden');
         },
-        closeTambah() { this.tambahTerbuka = false; document.body.classList.remove('overflow-hidden'); },
-        openEdit(k) {
-            this.clientError = '';
-            this.edit = { ...k, tipe_asal: k.tipe };
+
+        openEdit(kat) {
+            this.formEdit = {
+                id: kat.id,
+                nama: kat.nama,
+                tipe: kat.tipe,
+                icon: kat.icon || '🍽️',
+                tujuan_id: kat.tujuan_id ?? '',
+                harga_per_kg: kat.harga_per_kg ?? 0,
+                urutan: kat.urutan ?? 1,
+                peringatan_sensitif: Boolean(kat.peringatan_sensitif),
+                pesan_peringatan: kat.pesan_peringatan || ''
+            };
             this.editTerbuka = true;
             document.body.classList.add('overflow-hidden');
         },
-        closeEdit() { this.editTerbuka = false; document.body.classList.remove('overflow-hidden'); },
-        openHapus(k) {
-            this.clientError = '';
-            this.hapusTarget = k;
+
+        openHapus(kat) {
+            this.itemHapus = {
+                id: kat.id,
+                nama: kat.nama,
+                jumlah_produk: kat.jumlah_produk || 0
+            };
             this.hapusTerbuka = true;
             document.body.classList.add('overflow-hidden');
         },
-        closeHapus() { this.hapusTerbuka = false; document.body.classList.remove('overflow-hidden'); },
-        cekAktifkan(e, tipe) {
-            if (this.kuotaPenuh(tipe)) {
-                e.preventDefault();
-                this.clientError = this.pesanPenuh(tipe);
-            }
-        }
-     }">
 
-    {{-- Header Halaman --}}
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        tutupModal() {
+            this.tambahTerbuka = false;
+            this.editTerbuka = false;
+            this.hapusTerbuka = false;
+            document.body.classList.remove('overflow-hidden');
+        }
+     }"
+     @keydown.escape.window="tutupModal()">
+
+    {{-- Header --}}
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#1F3B23]">Kategori Produk</h1>
-            <p class="text-base text-[#3E5C42] mt-1">
+            <h1 class="font-heading text-2xl sm:text-[26px] font-bold tracking-tight text-[#0F2419]">Kategori Produk</h1>
+            <p class="mt-1 text-sm text-[#5F6F65]">
                 Kelola kategori produk beserta pengaturan peringatan sensitif yang tampil di aplikasi.
             </p>
-            <p class="mt-2 text-sm font-bold text-[#2F5D34]">
-                Terpakai: Konsumsi Manusia {{ $kuotaAktif['dimakan'] ?? 0 }}/{{ $batasAktif }}
-                &bull;
-                Olahan Dapur {{ $kuotaAktif['olahan_dapur'] ?? 0 }}/{{ $batasAktif }}
-            </p>
         </div>
+        <button type="button" @click="openTambah()"
+                class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B3B24] px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#082B1A] transition cursor-pointer shrink-0">
+            <span class="material-symbols-outlined text-[18px]">add</span>
+            Tambah Kategori
+        </button>
     </div>
 
-    {{-- Pesan Status --}}
-    @if (session('success'))
-        <div class="rounded-2xl border border-green-300 bg-green-50 px-5 py-3.5 text-sm sm:text-base font-bold text-green-800">
-            {{ session('success') }}
+    {{-- Alert Feedback --}}
+    @if(session('success'))
+        <div class="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+            <span class="material-symbols-outlined text-[20px] text-emerald-600">check_circle</span>
+            <span>{{ session('success') }}</span>
         </div>
     @endif
-    @if (session('error'))
-        <div class="rounded-2xl border border-red-300 bg-red-50 px-5 py-3.5 text-sm sm:text-base font-bold text-red-800">
-            {{ session('error') }}
+    @if(session('error'))
+        <div class="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+            <span class="material-symbols-outlined text-[20px] text-red-600">error</span>
+            <span>{{ session('error') }}</span>
         </div>
     @endif
-    @if ($errors->any())
-        <div class="rounded-2xl border border-red-300 bg-red-50 px-5 py-3.5 text-sm sm:text-base font-bold text-red-800">
-            {{ $errors->first() }}
+    @if($errors->any())
+        <div class="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+            <span class="material-symbols-outlined text-[20px] text-red-600">warning</span>
+            <span>{{ $errors->first() }}</span>
         </div>
     @endif
-    <div x-cloak x-show="clientError" class="rounded-2xl border border-red-300 bg-red-50 px-5 py-3.5 text-sm sm:text-base font-bold text-red-800" x-text="clientError"></div>
 
-    {{-- Datalist ikon --}}
-    <datalist id="daftar-ikon">
-        @foreach ($daftarIkon as $e)
-            <option value="{{ $e }}">
-        @endforeach
-    </datalist>
+    {{-- Tabs Filter Kelompok --}}
+    <div class="flex items-center gap-6 overflow-x-auto border-b border-[#E5E7EB]">
+        <button type="button" @click="tab = 'semua'"
+                :class="tab === 'semua'
+                    ? 'border-[#0B3B24] text-[#0F2419] font-semibold'
+                    : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'"
+                class="inline-flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 -mb-px text-sm transition cursor-pointer">
+            <span>Semua</span>
+            <span :class="tab === 'semua' ? 'bg-[#E9EFEA] text-[#0B3B24]' : 'bg-[#F3F4F6] text-[#6B7280]'"
+                  class="rounded-full px-2 py-0.5 text-xs font-semibold">
+                {{ $totalSemua }}
+            </span>
+        </button>
 
-    {{-- Dua Bagian Kategori: Konsumsi Manusia & Olahan Dapur --}}
-    @foreach ($bagian as $sec)
-        @php
-            $penuh = $sec['terpakai'] >= $batasAktif;
-        @endphp
-        <section class="rounded-3xl bg-white shadow-sm border {{ $sec['aksenCard'] }} overflow-hidden">
-            {{-- Header Bagian --}}
-            <div class="px-5 py-5 sm:px-6 {{ $sec['aksenHeader'] }} flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div class="flex items-start gap-3.5">
-                    <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl {{ $sec['aksenIkon'] }}">
-                        <span class="material-symbols-outlined text-2xl">{{ $sec['ikon'] }}</span>
-                    </div>
-                    <div>
-                        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                            <h2 class="text-lg sm:text-xl font-extrabold text-[#1F3B23]">{{ $sec['judul'] }}</h2>
-                            <span class="text-sm sm:text-base font-bold {{ $penuh ? 'text-red-700' : $sec['aksenKuota'] }}">
-                                Terpakai {{ $sec['terpakai'] }}/{{ $batasAktif }}
-                            </span>
-                        </div>
-                        <p class="text-sm text-[#3E5C42] mt-0.5">{{ $sec['deskripsi'] }}</p>
-                    </div>
-                </div>
+        <button type="button" @click="tab = 'dimakan'"
+                :class="tab === 'dimakan'
+                    ? 'border-[#0B3B24] text-[#0F2419] font-semibold'
+                    : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'"
+                class="inline-flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 -mb-px text-sm transition cursor-pointer">
+            <span>Konsumsi Manusia</span>
+            <span :class="tab === 'dimakan' ? 'bg-[#E9EFEA] text-[#0B3B24]' : 'bg-[#F3F4F6] text-[#6B7280]'"
+                  class="rounded-full px-2 py-0.5 text-xs font-semibold">
+                {{ $aktifDimakan }}/{{ $batasAktif }}
+            </span>
+        </button>
 
-                <div class="flex flex-col sm:items-end gap-1.5 shrink-0">
-                    @if ($penuh)
-                        <button type="button" disabled
-                                class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-gray-200 px-5 py-2.5 text-sm font-bold text-gray-500 cursor-not-allowed">
-                            <span class="material-symbols-outlined text-[20px]">add</span>
-                            Tambah Kategori
-                        </button>
-                        <p class="text-sm font-semibold text-red-700">
-                            Sudah penuh ({{ $batasAktif }}/{{ $batasAktif }}). Nonaktifkan salah satu untuk menambah.
-                        </p>
-                    @else
-                        <button type="button" @click="openTambah('{{ $sec['tipe'] }}')"
-                                class="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#2F5D34] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#234827] transition">
-                            <span class="material-symbols-outlined text-[20px]">add</span>
-                            Tambah Kategori
-                        </button>
-                    @endif
-                </div>
-            </div>
+        <button type="button" @click="tab = 'olahan_dapur'"
+                :class="tab === 'olahan_dapur'
+                    ? 'border-[#0B3B24] text-[#0F2419] font-semibold'
+                    : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'"
+                class="inline-flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 -mb-px text-sm transition cursor-pointer">
+            <span>Olahan Dapur</span>
+            <span :class="tab === 'olahan_dapur' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#F3F4F6] text-[#6B7280]'"
+                  class="rounded-full px-2 py-0.5 text-xs font-semibold">
+                {{ $aktifOlahan }}/{{ $batasAktif }}
+            </span>
+        </button>
+    </div>
 
-            {{-- Tabel Desktop / Tablet --}}
-            <div class="hidden lg:block overflow-x-auto">
-                <table class="w-full text-left">
-                    <thead class="bg-[#F8F6F2] border-b border-gray-200 text-sm font-bold text-[#2F5D34]">
-                        <tr>
-                            <th class="px-6 py-4">Nama Kategori</th>
-                            <th class="px-4 py-4">Produk</th>
-                            <th class="px-4 py-4">
-                                <div>Peringatan Sensitif</div>
-                                <div class="text-xs font-medium text-[#4E7554]">Peringatan sebelum pembeli melihat produk</div>
-                            </th>
-                            <th class="px-4 py-4">Status</th>
-                            <th class="px-6 py-4 text-right">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100">
-                        @forelse ($sec['items'] as $k)
-                            @php $jmlProduk = (int) ($jumlahProduk[$k->id] ?? 0); @endphp
-                            <tr class="hover:bg-[#FAF9F5] transition {{ $k->aktif ? '' : 'opacity-70 bg-gray-50/50' }}">
-                                <td class="px-6 py-5">
-                                    <div class="text-base font-bold text-[#1F3B23]">
-                                        {{ $k->icon ? $k->icon . ' ' : '' }}{{ $k->nama }}
-                                    </div>
-                                    @if ($k->peringatan_sensitif && $k->pesan_peringatan)
-                                        <p class="mt-1 text-sm text-[#4E7554]">
-                                            Pesan khusus: {{ $k->pesan_peringatan }}
+    {{-- Desktop Table Card --}}
+    <div class="hidden md:block rounded-2xl border border-[#E5E7EB] bg-white shadow-xs">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="border-b border-[#E5E7EB] bg-[#F8FAF8] text-xs font-semibold text-[#6B7280]">
+                    <th class="px-6 py-3.5 rounded-tl-2xl">Nama Kategori</th>
+                    <th class="px-4 py-3.5">Kelompok</th>
+                    <th class="px-4 py-3.5">Produk</th>
+                    <th class="px-4 py-3.5">Peringatan Sensitif</th>
+                    <th class="px-4 py-3.5">Status</th>
+                    <th class="px-6 py-3.5 text-right rounded-tr-2xl">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[#F1F3F2] text-sm">
+                @forelse($kategoris as $kat)
+                    @php
+                        $isOlahan = $kat->tipe === 'olahan_dapur';
+                        $matIcon  = $petaIkonMaterial[$kat->nama] ?? null;
+                        $jmlProd  = (int) ($jumlahProduk[$kat->id] ?? 0);
+                        $rowJson  = $kategoriPayload->firstWhere('id', $kat->id);
+                        $dropUp   = $loop->remaining < 2;
+                    @endphp
+                    <tr x-show="tab === 'semua' || tab === '{{ $kat->tipe }}'"
+                        class="hover:bg-[#FAFAFA] transition-colors">
+                        {{-- Nama Kategori --}}
+                        <td class="px-6 py-3.5">
+                            <div class="flex items-center gap-3.5">
+                                <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl {{ $isOlahan ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#F3F4F2] text-[#374151]' }}">
+                                    @if($matIcon)
+                                        <span class="material-symbols-outlined text-[20px]">{{ $matIcon }}</span>
+                                    @elseif(preg_match('/^[a-z0-9_]+$/', (string) $kat->icon))
+                                        <span class="material-symbols-outlined text-[20px]">{{ $kat->icon }}</span>
+                                    @elseif(!empty($kat->icon))
+                                        <span class="text-lg leading-none">{{ $kat->icon }}</span>
+                                    @else
+                                        <span class="material-symbols-outlined text-[20px]">category</span>
+                                    @endif
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="font-semibold text-[#111827] leading-snug">{{ $kat->nama }}</p>
+                                    @if(!empty($kat->pesan_peringatan))
+                                        <p class="text-xs text-[#6B7280] truncate max-w-[240px] mt-0.5" title="{{ $kat->pesan_peringatan }}">
+                                            {{ $kat->pesan_peringatan }}
                                         </p>
                                     @endif
-                                </td>
-
-                                <td class="px-4 py-5 text-base font-semibold text-[#1F3B23]">
-                                    <span class="inline-flex items-center gap-1.5">
-                                        <span class="material-symbols-outlined text-[18px] text-[#4E7554]">inventory_2</span>
-                                        {{ $jmlProduk }} produk
-                                    </span>
-                                </td>
-
-                                <td class="px-4 py-5">
-                                    <form action="{{ route('admin.kategori.toggleSensitif', $k->id) }}" method="POST" class="inline-block">
-                                        @csrf
-                                        <button type="submit"
-                                                title="Klik untuk ubah Peringatan Sensitif"
-                                                class="inline-flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2 text-sm font-bold transition {{ $k->peringatan_sensitif ? 'border-red-300 bg-red-50 text-red-800 hover:bg-red-100' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100' }}">
-                                            <span class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition {{ $k->peringatan_sensitif ? 'bg-red-600' : 'bg-gray-400' }}">
-                                                <span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white transition {{ $k->peringatan_sensitif ? 'translate-x-4' : 'translate-x-0.5' }}"></span>
-                                            </span>
-                                            <span>{{ $k->peringatan_sensitif ? 'Aktif' : 'Nonaktif' }}</span>
-                                        </button>
-                                    </form>
-                                </td>
-
-                                <td class="px-4 py-5">
-                                    @if ($k->aktif)
-                                        <span class="inline-flex items-center gap-2 text-base font-bold text-green-800">
-                                            <span class="h-2.5 w-2.5 rounded-full bg-green-600"></span>
-                                            Aktif
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center gap-2 text-base font-semibold text-gray-600">
-                                            <span class="h-2.5 w-2.5 rounded-full bg-gray-400"></span>
-                                            Nonaktif
-                                        </span>
-                                    @endif
-                                </td>
-
-                                <td class="px-6 py-5">
-                                    <div class="flex items-center justify-end gap-2">
-                                        <button type="button"
-                                                @click="openEdit(@js([
-                                                    'id' => $k->id,
-                                                    'nama' => $k->nama,
-                                                    'icon' => $k->icon ?? '',
-                                                    'tipe' => $k->tipe,
-                                                    'aktif' => (bool) $k->aktif,
-                                                    'produk' => $jmlProduk,
-                                                    'peringatan_sensitif' => (bool) $k->peringatan_sensitif,
-                                                    'pesan_peringatan' => $k->pesan_peringatan ?? '',
-                                                ]))"
-                                                class="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#2F5D34]/25 bg-[#F4F9EE] px-4 py-2 text-sm font-bold text-[#2F5D34] hover:bg-[#E4F0D5] transition">
-                                            <span class="material-symbols-outlined text-[18px]">edit</span>
-                                            Ubah
-                                        </button>
-
-                                        <form action="{{ route('admin.kategori.toggle', $k->id) }}" method="POST"
-                                              @if (! $k->aktif) @submit="cekAktifkan($event, '{{ $k->tipe }}')" @endif>
-                                            @csrf
-                                            <button type="submit"
-                                                    class="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-bold transition {{ $k->aktif ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100' : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100' }}">
-                                                <span class="material-symbols-outlined text-[18px]">{{ $k->aktif ? 'visibility_off' : 'check_circle' }}</span>
-                                                {{ $k->aktif ? 'Nonaktifkan' : 'Aktifkan' }}
-                                            </button>
-                                        </form>
-
-                                        <button type="button"
-                                                @click="openHapus(@js(['id' => $k->id, 'nama' => $k->nama, 'produk' => $jmlProduk]))"
-                                                class="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 transition">
-                                            <span class="material-symbols-outlined text-[18px]">delete</span>
-                                            Hapus
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5" class="px-6 py-10 text-center text-base text-[#4E7554]">
-                                    Belum ada kategori di bagian {{ $sec['judul'] }}.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            {{-- Tampilan Layar Kecil / Mobile --}}
-            <div class="lg:hidden divide-y divide-gray-100">
-                @forelse ($sec['items'] as $k)
-                    @php $jmlProduk = (int) ($jumlahProduk[$k->id] ?? 0); @endphp
-                    <div class="p-5 space-y-4 {{ $k->aktif ? '' : 'opacity-75 bg-gray-50/50' }}">
-                        <div class="flex items-start justify-between gap-3">
-                            <div>
-                                <h3 class="text-base font-bold text-[#1F3B23]">
-                                    {{ $k->icon ? $k->icon . ' ' : '' }}{{ $k->nama }}
-                                </h3>
-                                <p class="mt-1 text-sm font-semibold text-[#3E5C42]">
-                                    {{ $jmlProduk }} produk
-                                </p>
+                                </div>
                             </div>
-                            @if ($k->aktif)
-                                <span class="inline-flex items-center gap-1.5 text-sm font-bold text-green-800">
-                                    <span class="h-2.5 w-2.5 rounded-full bg-green-600"></span>
+                        </td>
+
+                        {{-- Kelompok --}}
+                        <td class="px-4 py-3.5 whitespace-nowrap">
+                            @if($isOlahan)
+                                <span class="inline-flex items-center rounded-full bg-[#FEF3C7] px-3 py-1 text-xs font-medium text-[#92400E]">
+                                    Olahan Dapur
+                                </span>
+                            @else
+                                <span class="inline-flex items-center rounded-full bg-[#F1F3EF] px-3 py-1 text-xs font-medium text-[#4B5548]">
+                                    Konsumsi Manusia
+                                </span>
+                            @endif
+                        </td>
+
+                        {{-- Produk --}}
+                        <td class="px-4 py-3.5 whitespace-nowrap text-[#4B5563]">
+                            {{ $jmlProd }} produk
+                        </td>
+
+                        {{-- Peringatan Sensitif (Toggle Switch) --}}
+                        <td class="px-4 py-3.5">
+                            <form action="{{ route('admin.kategori.toggleSensitif', $kat->id) }}" method="POST" class="inline-flex items-center">
+                                @csrf
+                                <button type="submit"
+                                        role="switch"
+                                        aria-checked="{{ $kat->peringatan_sensitif ? 'true' : 'false' }}"
+                                        title="{{ $kat->peringatan_sensitif ? 'Nonaktifkan peringatan sensitif' : 'Aktifkan peringatan sensitif' }}"
+                                        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[#0B3B24]/30 {{ $kat->peringatan_sensitif ? 'bg-[#0B3B24]' : 'bg-[#E5E7EB]' }}">
+                                    <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition duration-200 {{ $kat->peringatan_sensitif ? 'translate-x-5' : 'translate-x-0' }}"></span>
+                                </button>
+                            </form>
+                        </td>
+
+                        {{-- Status --}}
+                        <td class="px-4 py-3.5 whitespace-nowrap">
+                            @if($kat->aktif)
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-semibold text-[#15803D]">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-[#16A34A]"></span>
                                     Aktif
                                 </span>
                             @else
-                                <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600">
-                                    <span class="h-2.5 w-2.5 rounded-full bg-gray-400"></span>
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F3F4F6] px-3 py-1 text-xs font-semibold text-[#6B7280]">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-[#9CA3AF]"></span>
                                     Nonaktif
                                 </span>
                             @endif
-                        </div>
+                        </td>
 
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl bg-[#F8F6F2] p-3.5">
-                            <div>
-                                <p class="text-sm font-bold text-[#1F3B23]">Peringatan Sensitif</p>
-                                <p class="text-xs text-[#4E7554]">Peringatan sebelum pembeli melihat produk</p>
+                        {{-- Aksi --}}
+                        <td class="px-6 py-3.5 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center justify-end gap-1" x-data="{ openMenu: false }">
+                                <button type="button"
+                                        @click="openEdit(@js($rowJson))"
+                                        title="Ubah kategori"
+                                        class="grid h-8 w-8 place-items-center rounded-lg text-[#4B5563] hover:bg-gray-100 hover:text-[#0B3B24] transition cursor-pointer">
+                                    <span class="material-symbols-outlined text-[18px]">edit</span>
+                                </button>
+
+                                <div class="relative">
+                                    <button type="button"
+                                            @click="openMenu = !openMenu"
+                                            title="Opsi lainnya"
+                                            class="grid h-8 w-8 place-items-center rounded-lg text-[#4B5563] hover:bg-gray-100 hover:text-[#111827] transition cursor-pointer">
+                                        <span class="material-symbols-outlined text-[18px]">more_vert</span>
+                                    </button>
+
+                                    <div x-cloak x-show="openMenu" @click.outside="openMenu = false" x-transition
+                                         class="absolute right-0 {{ $dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5' }} z-30 w-44 rounded-xl border border-gray-200 bg-white py-1.5 text-left shadow-lg">
+                                        <form action="{{ route('admin.kategori.toggle', $kat->id) }}" method="POST">
+                                            @csrf
+                                            <button type="submit"
+                                                    class="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-[#374151] hover:bg-[#F8FAF8] transition cursor-pointer">
+                                                <span class="material-symbols-outlined text-[17px]">{{ $kat->aktif ? 'pause_circle' : 'check_circle' }}</span>
+                                                <span>{{ $kat->aktif ? 'Nonaktifkan' : 'Aktifkan' }}</span>
+                                            </button>
+                                        </form>
+                                        <button type="button"
+                                                @click="openMenu = false; openHapus(@js($rowJson))"
+                                                class="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition cursor-pointer">
+                                            <span class="material-symbols-outlined text-[17px]">delete</span>
+                                            <span>Hapus Kategori</span>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
-                            <form action="{{ route('admin.kategori.toggleSensitif', $k->id) }}" method="POST">
-                                @csrf
-                                <button type="submit"
-                                        class="inline-flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2 text-sm font-bold transition {{ $k->peringatan_sensitif ? 'border-red-300 bg-red-50 text-red-800 hover:bg-red-100' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100' }}">
-                                    <span class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition {{ $k->peringatan_sensitif ? 'bg-red-600' : 'bg-gray-400' }}">
-                                        <span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white transition {{ $k->peringatan_sensitif ? 'translate-x-4' : 'translate-x-0.5' }}"></span>
-                                    </span>
-                                    <span>{{ $k->peringatan_sensitif ? 'Aktif' : 'Nonaktif' }}</span>
-                                </button>
-                            </form>
-                        </div>
-
-                        <div class="flex flex-wrap gap-2">
-                            <button type="button"
-                                    @click="openEdit(@js([
-                                        'id' => $k->id,
-                                        'nama' => $k->nama,
-                                        'icon' => $k->icon ?? '',
-                                        'tipe' => $k->tipe,
-                                        'aktif' => (bool) $k->aktif,
-                                        'produk' => $jmlProduk,
-                                        'peringatan_sensitif' => (bool) $k->peringatan_sensitif,
-                                        'pesan_peringatan' => $k->pesan_peringatan ?? '',
-                                    ]))"
-                                    class="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#2F5D34]/25 bg-[#F4F9EE] px-4 py-2 text-sm font-bold text-[#2F5D34] hover:bg-[#E4F0D5] transition">
-                                <span class="material-symbols-outlined text-[18px]">edit</span>
-                                Ubah
-                            </button>
-
-                            <form action="{{ route('admin.kategori.toggle', $k->id) }}" method="POST" class="flex-1"
-                                  @if (! $k->aktif) @submit="cekAktifkan($event, '{{ $k->tipe }}')" @endif>
-                                @csrf
-                                <button type="submit"
-                                        class="w-full inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-bold transition {{ $k->aktif ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100' : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100' }}">
-                                    {{ $k->aktif ? 'Nonaktifkan' : 'Aktifkan' }}
-                                </button>
-                            </form>
-
-                            <button type="button"
-                                    @click="openHapus(@js(['id' => $k->id, 'nama' => $k->nama, 'produk' => $jmlProduk]))"
-                                    class="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 transition">
-                                <span class="material-symbols-outlined text-[18px]">delete</span>
-                                Hapus
-                            </button>
-                        </div>
-                    </div>
+                        </td>
+                    </tr>
                 @empty
-                    <div class="p-8 text-center text-base text-[#4E7554]">
-                        Belum ada kategori di bagian {{ $sec['judul'] }}.
-                    </div>
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center text-sm text-[#6B7280]">
+                            Belum ada kategori produk. Klik tombol <b>+ Tambah Kategori</b> untuk menambahkan.
+                        </td>
+                    </tr>
                 @endforelse
-            </div>
-        </section>
-    @endforeach
+            </tbody>
+        </table>
+    </div>
 
-    {{-- Modal Tambah Kategori --}}
-    <div x-cloak x-show="tambahTerbuka" class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-        <div @click="closeTambah()" class="absolute inset-0 bg-[#10260F]/60 backdrop-blur-sm"></div>
-        <div class="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-            <div class="flex items-start justify-between mb-4">
-                <h3 class="text-xl font-extrabold text-[#1F3B23]">Tambah Kategori</h3>
-                <button type="button" @click="closeTambah()" class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-gray-500 hover:bg-gray-100">
-                    <span class="material-symbols-outlined">close</span>
+    {{-- Mobile Cards View --}}
+    <div class="space-y-3 md:hidden">
+        @forelse($kategoris as $kat)
+            @php
+                $isOlahan = $kat->tipe === 'olahan_dapur';
+                $matIcon  = $petaIkonMaterial[$kat->nama] ?? null;
+                $jmlProd  = (int) ($jumlahProduk[$kat->id] ?? 0);
+                $rowJson  = $kategoriPayload->firstWhere('id', $kat->id);
+            @endphp
+            <div x-show="tab === 'semua' || tab === '{{ $kat->tipe }}'"
+                 class="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-xs space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl {{ $isOlahan ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#F3F4F2] text-[#374151]' }}">
+                            @if($matIcon)
+                                <span class="material-symbols-outlined text-[20px]">{{ $matIcon }}</span>
+                            @elseif(!empty($kat->icon))
+                                <span class="text-lg leading-none">{{ $kat->icon }}</span>
+                            @else
+                                <span class="material-symbols-outlined text-[20px]">category</span>
+                            @endif
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-[#111827] truncate">{{ $kat->nama }}</p>
+                            <div class="mt-1 flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium {{ $isOlahan ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#F1F3EF] text-[#4B5548]' }}">
+                                    {{ $isOlahan ? 'Olahan Dapur' : 'Konsumsi Manusia' }}
+                                </span>
+                                <span class="text-xs text-[#6B7280]">{{ $jmlProd }} produk</span>
+                            </div>
+                        </div>
+                    </div>
+                    @if($kat->aktif)
+                        <span class="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D] shrink-0">
+                            <span class="h-1.5 w-1.5 rounded-full bg-[#16A34A]"></span> Aktif
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1 rounded-full bg-[#F3F4F6] px-2.5 py-0.5 text-[11px] font-semibold text-[#6B7280] shrink-0">
+                            <span class="h-1.5 w-1.5 rounded-full bg-[#9CA3AF]"></span> Nonaktif
+                        </span>
+                    @endif
+                </div>
+
+                <div class="flex items-center justify-between border-t border-[#F1F3F2] pt-3">
+                    <form action="{{ route('admin.kategori.toggleSensitif', $kat->id) }}" method="POST" class="flex items-center gap-2">
+                        @csrf
+                        <span class="text-xs font-medium text-[#4B5563]">Peringatan Sensitif</span>
+                        <button type="submit"
+                                class="relative inline-flex h-5 w-10 items-center rounded-full p-0.5 transition-colors {{ $kat->peringatan_sensitif ? 'bg-[#0B3B24]' : 'bg-[#E5E7EB]' }}">
+                            <span class="inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition {{ $kat->peringatan_sensitif ? 'translate-x-5' : 'translate-x-0' }}"></span>
+                        </button>
+                    </form>
+
+                    <div class="flex items-center gap-1">
+                        <button type="button" @click="openEdit(@js($rowJson))"
+                                class="rounded-lg p-1.5 text-[#4B5563] hover:bg-gray-100">
+                            <span class="material-symbols-outlined text-[18px]">edit</span>
+                        </button>
+                        <form action="{{ route('admin.kategori.toggle', $kat->id) }}" method="POST">
+                            @csrf
+                            <button type="submit" class="rounded-lg p-1.5 text-[#4B5563] hover:bg-gray-100" title="{{ $kat->aktif ? 'Nonaktifkan' : 'Aktifkan' }}">
+                                <span class="material-symbols-outlined text-[18px]">{{ $kat->aktif ? 'pause_circle' : 'check_circle' }}</span>
+                            </button>
+                        </form>
+                        <button type="button" @click="openHapus(@js($rowJson))"
+                                class="rounded-lg p-1.5 text-red-600 hover:bg-red-50">
+                            <span class="material-symbols-outlined text-[18px]">delete</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        @empty
+            <div class="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280]">
+                Belum ada kategori produk.
+            </div>
+        @endforelse
+    </div>
+
+    {{-- ================= MODAL TAMBAH KATEGORI ================= --}}
+    <div x-cloak x-show="tambahTerbuka" x-transition.opacity
+         class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div @click="tutupModal()" class="absolute inset-0 bg-black/40 backdrop-blur-xs"></div>
+
+        <div class="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-gray-100 overflow-hidden">
+            <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+                <div>
+                    <h2 class="font-heading text-lg font-bold text-[#0F2419]">Tambah Kategori</h2>
+                    <p class="text-xs text-[#6B7280]">Kategori aktif akan langsung tampil di aplikasi.</p>
+                </div>
+                <button type="button" @click="tutupModal()" class="grid h-8 w-8 place-items-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px]">close</span>
                 </button>
             </div>
-            <form action="{{ route('admin.kategori.simpan') }}" method="POST" class="space-y-4">
+
+            <form action="{{ route('admin.kategori.simpan') }}" method="POST" class="p-6 space-y-4">
                 @csrf
                 <div>
-                    <label class="block text-sm font-bold text-[#2F5D34] mb-1">Nama Kategori</label>
-                    <input type="text" name="nama" required maxlength="100" x-model="tambah.nama"
-                           placeholder="Contoh: Minuman Segar"
-                           class="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#F8F6F2] px-3.5 py-2.5 text-base font-semibold text-[#1F3B23] focus:border-[#2F5D34] focus:ring-2 focus:ring-[#A7C957]/30">
+                    <label class="block text-xs font-semibold text-[#374151] mb-1.5">Kelompok Kategori</label>
+                    <select name="tipe" x-model="formTambah.tipe" required
+                            class="w-full rounded-xl border border-gray-200 bg-[#FAFAFA] px-3.5 py-2.5 text-sm font-medium text-[#111827] focus:border-[#0B3B24] focus:outline-none focus:ring-2 focus:ring-[#0B3B24]/15">
+                        <option value="dimakan">Konsumsi Manusia ({{ $aktifDimakan }}/{{ $batasAktif }} aktif)</option>
+                        <option value="olahan_dapur">Olahan Dapur ({{ $aktifOlahan }}/{{ $batasAktif }} aktif)</option>
+                    </select>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-sm font-bold text-[#2F5D34] mb-1">Ikon (Emoji)</label>
-                        <input type="text" name="icon" maxlength="16" list="daftar-ikon" x-model="tambah.icon"
-                               placeholder="Contoh: 🥐"
-                               class="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#F8F6F2] px-3.5 py-2.5 text-base font-semibold text-[#1F3B23] focus:border-[#2F5D34] focus:ring-2 focus:ring-[#A7C957]/30">
+
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div class="sm:col-span-3">
+                        <label class="block text-xs font-semibold text-[#374151] mb-1.5">Nama Kategori</label>
+                        <input type="text" name="nama" x-model="formTambah.nama" required maxlength="60"
+                               placeholder="Contoh: Minuman & Dessert"
+                               class="w-full rounded-xl border border-gray-200 bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#0B3B24] focus:outline-none focus:ring-2 focus:ring-[#0B3B24]/15">
                     </div>
                     <div>
-                        <label class="block text-sm font-bold text-[#2F5D34] mb-1">Tipe Kategori</label>
-                        <select name="tipe" required x-model="tambah.tipe"
-                                class="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#F8F6F2] px-3.5 py-2.5 text-sm font-semibold text-[#1F3B23] focus:border-[#2F5D34] focus:ring-2 focus:ring-[#A7C957]/30">
-                            <option value="dimakan">Konsumsi Manusia ({{ $kuotaAktif['dimakan'] ?? 0 }}/{{ $batasAktif }})</option>
-                            <option value="olahan_dapur">Olahan Dapur ({{ $kuotaAktif['olahan_dapur'] ?? 0 }}/{{ $batasAktif }})</option>
-                        </select>
+                        <label class="block text-xs font-semibold text-[#374151] mb-1.5">Ikon</label>
+                        <input type="text" name="icon" x-model="formTambah.icon" maxlength="12"
+                               class="w-full rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2.5 text-center text-base focus:border-[#0B3B24] focus:outline-none">
                     </div>
                 </div>
 
-                <div x-show="tambahPenuh" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700" x-text="pesanPenuh(tambah.tipe)"></div>
+                <div>
+                    <p class="text-[11px] font-medium text-[#6B7280] mb-1.5">Pilih cepat ikon:</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        <template x-for="ico in daftarIkonCepat" :key="ico">
+                            <button type="button" @click="formTambah.icon = ico"
+                                    :class="formTambah.icon === ico ? 'border-[#0B3B24] bg-[#E9EFEA]' : 'border-gray-200 bg-white hover:bg-gray-50'"
+                                    class="grid h-8 w-8 place-items-center rounded-lg border text-base transition cursor-pointer"
+                                    x-text="ico"></button>
+                        </template>
+                    </div>
+                </div>
 
-                <div class="rounded-2xl border border-red-200 bg-red-50/70 p-4 space-y-3">
+                <div class="rounded-xl border border-gray-200 bg-[#FAFAFA] p-3.5 space-y-3">
                     <label class="flex items-center justify-between gap-3 cursor-pointer">
                         <div>
-                            <span class="block text-sm font-extrabold text-[#1F3B23]">Aktifkan Peringatan Sensitif</span>
-                            <span class="block text-xs text-[#3E5C42] mt-0.5">Pembeli akan melihat pesan peringatan sebelum membuka kategori ini.</span>
+                            <p class="text-xs font-semibold text-[#111827]">Peringatan Sensitif</p>
+                            <p class="text-[11px] text-[#6B7280]">Tampilkan pengingat khusus saat mitra memilih kategori ini.</p>
                         </div>
-                        <input type="checkbox" name="peringatan_sensitif" value="1"
-                               x-model="tambah.peringatan_sensitif"
-                               class="h-6 w-6 cursor-pointer rounded border-gray-300 text-red-600 focus:ring-red-500">
+                        <input type="hidden" name="peringatan_sensitif" :value="formTambah.peringatan_sensitif ? '1' : '0'">
+                        <button type="button" @click="formTambah.peringatan_sensitif = !formTambah.peringatan_sensitif"
+                                :class="formTambah.peringatan_sensitif ? 'bg-[#0B3B24]' : 'bg-[#D1D5DB]'"
+                                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer">
+                            <span :class="formTambah.peringatan_sensitif ? 'translate-x-5' : 'translate-x-0'"
+                                  class="inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition"></span>
+                        </button>
                     </label>
 
-                    <div x-show="tambah.peringatan_sensitif">
-                        <label class="block text-sm font-bold text-[#2F5D34] mb-1">Pesan Peringatan (Opsional)</label>
-                        <textarea name="pesan_peringatan" rows="2" maxlength="500"
-                                  x-model="tambah.pesan_peringatan"
-                                  placeholder="Kosongkan untuk memakai pesan peringatan bawaan aplikasi."
-                                  class="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm font-medium text-[#1F3B23] focus:border-red-400 focus:ring-2 focus:ring-red-200"></textarea>
+                    <div x-show="formTambah.peringatan_sensitif" x-transition>
+                        <label class="block text-[11px] font-semibold text-[#374151] mb-1">Pesan Peringatan (opsional)</label>
+                        <textarea name="pesan_peringatan" x-model="formTambah.pesan_peringatan" rows="2" maxlength="300"
+                                  placeholder="Contoh: Pastikan makanan masih layak olah dan bebas bau menyengat."
+                                  class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#0B3B24] focus:outline-none"></textarea>
                     </div>
                 </div>
 
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" @click="closeTambah()" class="min-h-[44px] cursor-pointer rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-bold text-gray-800 hover:bg-gray-200 transition">Batal</button>
-                    <button type="submit" :disabled="tambahPenuh"
-                            :class="tambahPenuh ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-[#234827]'"
-                            class="min-h-[44px] rounded-xl bg-[#2F5D34] px-6 py-2.5 text-sm font-bold text-white transition">Simpan</button>
+                <input type="hidden" name="urutan" :value="formTambah.urutan">
+
+                <div class="flex items-center justify-end gap-2.5 pt-2">
+                    <button type="button" @click="tutupModal()"
+                            class="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-[#4B5563] hover:bg-gray-50 cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit"
+                            class="rounded-xl bg-[#0B3B24] px-4 py-2 text-xs font-semibold text-white hover:bg-[#082B1A] cursor-pointer">
+                        Simpan Kategori
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 
-    {{-- Modal Ubah Kategori --}}
-    <div x-cloak x-show="editTerbuka" class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-        <div @click="closeEdit()" class="absolute inset-0 bg-[#10260F]/60 backdrop-blur-sm"></div>
-        <div class="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-            <div class="flex items-start justify-between mb-4">
-                <h3 class="text-xl font-extrabold text-[#1F3B23]">Ubah Kategori</h3>
-                <button type="button" @click="closeEdit()" class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-gray-500 hover:bg-gray-100">
-                    <span class="material-symbols-outlined">close</span>
+    {{-- ================= MODAL EDIT KATEGORI ================= --}}
+    <div x-cloak x-show="editTerbuka" x-transition.opacity
+         class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div @click="tutupModal()" class="absolute inset-0 bg-black/40 backdrop-blur-xs"></div>
+
+        <div class="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-gray-100 overflow-hidden">
+            <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+                <div>
+                    <h2 class="font-heading text-lg font-bold text-[#0F2419]">Ubah Kategori</h2>
+                    <p class="text-xs text-[#6B7280]">Perbarui nama, kelompok, atau pesan peringatan sensitif.</p>
+                </div>
+                <button type="button" @click="tutupModal()" class="grid h-8 w-8 place-items-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px]">close</span>
                 </button>
             </div>
-            <form :action="'/admin/kategori/' + edit.id" method="POST" class="space-y-4">
+
+            <form :action="'{{ url('/admin/kategori') }}/' + formEdit.id" method="POST" class="p-6 space-y-4">
                 @csrf
                 @method('PUT')
+
                 <div>
-                    <label class="block text-sm font-bold text-[#2F5D34] mb-1">Nama Kategori</label>
-                    <input type="text" name="nama" required maxlength="100" x-model="edit.nama"
-                           class="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#F8F6F2] px-3.5 py-2.5 text-base font-semibold text-[#1F3B23] focus:border-[#2F5D34] focus:ring-2 focus:ring-[#A7C957]/30">
-                    <p class="mt-1 text-sm text-[#3E5C42]" x-show="edit.produk > 0">
-                        Mengubah nama ikut memperbarui <b x-text="edit.produk"></b> produk yang memakai kategori ini.
-                    </p>
+                    <label class="block text-xs font-semibold text-[#374151] mb-1.5">Kelompok Kategori</label>
+                    <select name="tipe" x-model="formEdit.tipe" required
+                            class="w-full rounded-xl border border-gray-200 bg-[#FAFAFA] px-3.5 py-2.5 text-sm font-medium text-[#111827] focus:border-[#0B3B24] focus:outline-none focus:ring-2 focus:ring-[#0B3B24]/15">
+                        <option value="dimakan">Konsumsi Manusia</option>
+                        <option value="olahan_dapur">Olahan Dapur</option>
+                    </select>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-sm font-bold text-[#2F5D34] mb-1">Ikon (Emoji)</label>
-                        <input type="text" name="icon" maxlength="16" list="daftar-ikon" x-model="edit.icon"
-                               class="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#F8F6F2] px-3.5 py-2.5 text-base font-semibold text-[#1F3B23] focus:border-[#2F5D34] focus:ring-2 focus:ring-[#A7C957]/30">
+
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div class="sm:col-span-3">
+                        <label class="block text-xs font-semibold text-[#374151] mb-1.5">Nama Kategori</label>
+                        <input type="text" name="nama" x-model="formEdit.nama" required maxlength="60"
+                               class="w-full rounded-xl border border-gray-200 bg-[#FAFAFA] px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#0B3B24] focus:outline-none focus:ring-2 focus:ring-[#0B3B24]/15">
                     </div>
                     <div>
-                        <label class="block text-sm font-bold text-[#2F5D34] mb-1">Tipe Kategori</label>
-                        <select name="tipe" required x-model="edit.tipe"
-                                class="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#F8F6F2] px-3.5 py-2.5 text-sm font-semibold text-[#1F3B23] focus:border-[#2F5D34] focus:ring-2 focus:ring-[#A7C957]/30">
-                            <option value="dimakan">Konsumsi Manusia ({{ $kuotaAktif['dimakan'] ?? 0 }}/{{ $batasAktif }})</option>
-                            <option value="olahan_dapur">Olahan Dapur ({{ $kuotaAktif['olahan_dapur'] ?? 0 }}/{{ $batasAktif }})</option>
-                        </select>
+                        <label class="block text-xs font-semibold text-[#374151] mb-1.5">Ikon</label>
+                        <input type="text" name="icon" x-model="formEdit.icon" maxlength="12"
+                               class="w-full rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2.5 text-center text-base focus:border-[#0B3B24] focus:outline-none">
                     </div>
                 </div>
 
-                <div x-show="editTipePenuh" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700" x-text="pesanPenuh(edit.tipe)"></div>
+                <div>
+                    <p class="text-[11px] font-medium text-[#6B7280] mb-1.5">Pilih cepat ikon:</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        <template x-for="ico in daftarIkonCepat" :key="ico">
+                            <button type="button" @click="formEdit.icon = ico"
+                                    :class="formEdit.icon === ico ? 'border-[#0B3B24] bg-[#E9EFEA]' : 'border-gray-200 bg-white hover:bg-gray-50'"
+                                    class="grid h-8 w-8 place-items-center rounded-lg border text-base transition cursor-pointer"
+                                    x-text="ico"></button>
+                        </template>
+                    </div>
+                </div>
 
-                <div class="rounded-2xl border border-red-200 bg-red-50/70 p-4 space-y-3">
+                <div class="rounded-xl border border-gray-200 bg-[#FAFAFA] p-3.5 space-y-3">
                     <label class="flex items-center justify-between gap-3 cursor-pointer">
                         <div>
-                            <span class="block text-sm font-extrabold text-[#1F3B23]">Aktifkan Peringatan Sensitif</span>
-                            <span class="block text-xs text-[#3E5C42] mt-0.5">Pembeli akan melihat pesan peringatan sebelum membuka kategori ini.</span>
+                            <p class="text-xs font-semibold text-[#111827]">Peringatan Sensitif</p>
+                            <p class="text-[11px] text-[#6B7280]">Aktifkan pengingat khusus untuk kategori ini.</p>
                         </div>
-                        <input type="checkbox" name="peringatan_sensitif" value="1"
-                               x-model="edit.peringatan_sensitif"
-                               class="h-6 w-6 cursor-pointer rounded border-gray-300 text-red-600 focus:ring-red-500">
+                        <input type="hidden" name="peringatan_sensitif" :value="formEdit.peringatan_sensitif ? '1' : '0'">
+                        <button type="button" @click="formEdit.peringatan_sensitif = !formEdit.peringatan_sensitif"
+                                :class="formEdit.peringatan_sensitif ? 'bg-[#0B3B24]' : 'bg-[#D1D5DB]'"
+                                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer">
+                            <span :class="formEdit.peringatan_sensitif ? 'translate-x-5' : 'translate-x-0'"
+                                  class="inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition"></span>
+                        </button>
                     </label>
 
-                    <div x-show="edit.peringatan_sensitif">
-                        <label class="block text-sm font-bold text-[#2F5D34] mb-1">Pesan Peringatan (Opsional)</label>
-                        <textarea name="pesan_peringatan" rows="2" maxlength="500"
-                                  x-model="edit.pesan_peringatan"
-                                  placeholder="Kosongkan untuk memakai pesan peringatan bawaan aplikasi."
-                                  class="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm font-medium text-[#1F3B23] focus:border-red-400 focus:ring-2 focus:ring-red-200"></textarea>
+                    <div x-show="formEdit.peringatan_sensitif" x-transition>
+                        <label class="block text-[11px] font-semibold text-[#374151] mb-1">Pesan Peringatan (opsional)</label>
+                        <textarea name="pesan_peringatan" x-model="formEdit.pesan_peringatan" rows="2" maxlength="300"
+                                  placeholder="Contoh: Pastikan makanan masih layak konsumsi atau olah sebelum diserahkan."
+                                  class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#0B3B24] focus:outline-none"></textarea>
                     </div>
                 </div>
 
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" @click="closeEdit()" class="min-h-[44px] cursor-pointer rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-bold text-gray-800 hover:bg-gray-200 transition">Batal</button>
-                    <button type="submit" :disabled="editTipePenuh"
-                            :class="editTipePenuh ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-[#234827]'"
-                            class="min-h-[44px] rounded-xl bg-[#2F5D34] px-6 py-2.5 text-sm font-bold text-white transition">Simpan</button>
+                <input type="hidden" name="tujuan_id" :value="formEdit.tujuan_id">
+                <input type="hidden" name="harga_per_kg" :value="formEdit.harga_per_kg">
+                <input type="hidden" name="urutan" :value="formEdit.urutan">
+
+                <div class="flex items-center justify-end gap-2.5 pt-2">
+                    <button type="button" @click="tutupModal()"
+                            class="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-[#4B5563] hover:bg-gray-50 cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit"
+                            class="rounded-xl bg-[#0B3B24] px-4 py-2 text-xs font-semibold text-white hover:bg-[#082B1A] cursor-pointer">
+                        Simpan Perubahan
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 
-    {{-- Modal Konfirmasi Hapus Kategori --}}
-    <div x-cloak x-show="hapusTerbuka" class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-        <div @click="closeHapus()" class="absolute inset-0 bg-[#10260F]/60 backdrop-blur-sm"></div>
-        <div class="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+    {{-- ================= MODAL HAPUS KATEGORI ================= --}}
+    <div x-cloak x-show="hapusTerbuka" x-transition.opacity
+         class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div @click="tutupModal()" class="absolute inset-0 bg-black/40 backdrop-blur-xs"></div>
+
+        <div class="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-gray-100 space-y-4">
             <div class="flex items-start gap-3">
-                <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-red-100 text-red-700">
-                    <span class="material-symbols-outlined text-2xl">delete_forever</span>
+                <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-red-50 text-red-600">
+                    <span class="material-symbols-outlined text-[22px]">delete</span>
                 </div>
                 <div>
-                    <h3 class="text-xl font-extrabold text-[#1F3B23]">Hapus Kategori?</h3>
-                    <p class="mt-1 text-sm text-[#3E5C42]">
-                        Kamu yakin ingin menghapus kategori <b class="text-[#1F3B23]" x-text="hapusTarget.nama"></b>?
+                    <h3 class="font-heading text-base font-bold text-[#111827]">Hapus Kategori?</h3>
+                    <p class="mt-1 text-xs text-[#6B7280]">
+                        Kategori <span class="font-semibold text-[#111827]" x-text="itemHapus.nama"></span> akan dihapus permanen.
                     </p>
-                    <p x-show="hapusTarget.produk > 0" class="mt-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-sm font-semibold text-amber-900">
-                        Kategori ini masih dipakai oleh <b x-text="hapusTarget.produk"></b> produk aktif. Gunakan tombol Nonaktifkan jika ingin menyembunyikannya.
+                    <p x-show="itemHapus.jumlah_produk > 0" class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                        Kategori ini masih dipakai oleh <span class="font-bold" x-text="itemHapus.jumlah_produk"></span> produk dan disarankan untuk dinonaktifkan saja.
                     </p>
                 </div>
             </div>
 
-            <form :action="'/admin/kategori/' + hapusTarget.id" method="POST" class="mt-6 flex justify-end gap-2">
+            <form :action="'{{ url('/admin/kategori') }}/' + itemHapus.id" method="POST" class="flex items-center justify-end gap-2.5 pt-2">
                 @csrf
                 @method('DELETE')
-                <button type="button" @click="closeHapus()" class="min-h-[44px] cursor-pointer rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-bold text-gray-800 hover:bg-gray-200 transition">
+                <button type="button" @click="tutupModal()"
+                        class="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-[#4B5563] hover:bg-gray-50 cursor-pointer">
                     Batal
                 </button>
-                <button type="submit" class="min-h-[44px] cursor-pointer rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-700 transition">
+                <button type="submit"
+                        class="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer">
                     Ya, Hapus
                 </button>
             </form>
         </div>
     </div>
+
 </div>
 @endsection
