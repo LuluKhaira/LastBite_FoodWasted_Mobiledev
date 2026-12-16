@@ -14,8 +14,8 @@
             <table class="w-full min-w-[700px] text-left text-sm">
                 <thead class="bg-[#A7C957]/20 text-xs font-bold uppercase tracking-wide text-[#4E7554]">
                     <tr>
-                        <th class="px-6 py-4">Nama Pengguna</th>
-                        <th class="px-4 py-4">Username</th>
+                        <th class="px-6 py-4">Nama</th>
+                        <th class="px-4 py-4">Nama Pengguna</th>
                         <th class="px-4 py-4">No. HP</th>
                         <th class="px-4 py-4">Bergabung</th>
                         <th class="px-4 py-4 text-center">Peringatan</th>
@@ -47,7 +47,7 @@
                                     <p class="font-bold text-[#2F5D34]">{{ $user->name }}</p>
                                 </div>
                             </td>
-                            <td class="px-4 py-4 font-medium text-[#4E7554]">{{ $user->username ? '@' . $user->username : ($user->email ?? '-') }}</td>
+                            <td class="px-4 py-4 font-medium text-[#4E7554]">{{ $user->nama_pengguna ? '@' . $user->nama_pengguna : ($user->email ?? '-') }}</td>
                             <td class="px-4 py-4 font-semibold">{{ $user->no_hp ?? '-' }}</td>
                             <td class="px-4 py-4 text-xs text-[#4E7554]">{{ $user->created_at->format('d M Y') }}</td>
                             <td class="px-4 py-4 text-center">

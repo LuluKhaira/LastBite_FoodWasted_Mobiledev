@@ -22,32 +22,32 @@ class AuthController extends Controller
     }
 
     /**
-     * Login khusus dashboard admin menggunakan username dan password.
+     * Login khusus dashboard admin menggunakan nama pengguna dan password.
      */
     public function adminLogin(Request $r)
     {
         $data = $r->validate([
-            'username' => 'required|string',
-            'password' => 'required|string',
+            'nama_pengguna' => 'required|string',
+            'password'      => 'required|string',
         ], [
-            'username.required' => 'Username wajib diisi.',
-            'password.required' => 'Kata sandi wajib diisi.',
+            'nama_pengguna.required' => 'Nama pengguna wajib diisi.',
+            'password.required'      => 'Kata sandi wajib diisi.',
         ]);
 
-        // Menggunakan tabel admin dengan kolom id_admin, username, password.
+        // Menggunakan tabel admins dengan kolom id_admin, nama_pengguna, password.
         $admin = DB::table('admins')
-            ->where('username', $data['username'])
+            ->where('nama_pengguna', $data['nama_pengguna'])
             ->first();
 
         if (!$admin || !Hash::check($data['password'], $admin->password)) {
             throw ValidationException::withMessages([
-                'username' => ['Username atau kata sandi salah.'],
+                'nama_pengguna' => ['Nama pengguna atau kata sandi salah.'],
             ]);
         }
 
         $r->session()->regenerate();
         $r->session()->put('admin_id', $admin->id_admin);
-        $r->session()->put('admin_username', $admin->username);
+        $r->session()->put('admin_nama_pengguna', $admin->nama_pengguna);
 
         return redirect()->route('admin.dashboard');
     }
@@ -57,7 +57,7 @@ class AuthController extends Controller
      */
     public function adminLogout(Request $r)
     {
-        $r->session()->forget(['admin_id', 'admin_username']);
+        $r->session()->forget(['admin_id', 'admin_nama_pengguna']);
         $r->session()->invalidate();
         $r->session()->regenerateToken();
 

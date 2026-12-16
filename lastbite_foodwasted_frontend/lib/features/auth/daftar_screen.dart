@@ -16,7 +16,7 @@ class DaftarScreen extends StatefulWidget {
 class _DaftarScreenState extends State<DaftarScreen> {
   final _form = GlobalKey<FormState>();
   final _nama = TextEditingController();
-  final _username = TextEditingController();
+  final _namaPengguna = TextEditingController();
   final _phone = TextEditingController();
   final _sandi = TextEditingController();
   bool _setuju = false;
@@ -25,7 +25,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
   @override
   void dispose() {
     _nama.dispose();
-    _username.dispose();
+    _namaPengguna.dispose();
     _phone.dispose();
     _sandi.dispose();
     super.dispose();
@@ -47,7 +47,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
     final phoneInput = _phone.text.trim();
     final success = await ApiService.registerPhonePembeli(
       name: _nama.text.trim(),
-      username: _username.text.trim(),
+      namaPengguna: _namaPengguna.text.trim(),
       phone: phoneInput,
       password: _sandi.text.trim(),
     );
@@ -78,7 +78,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
     return AuthShell(
       title: 'Daftar',
       subtitle:
-          'Buat akun pelanggan baru dengan username dan nomor HP aktif untuk mulai menyelamatkan makanan.',
+          'Buat akun pelanggan baru dengan nama pengguna dan nomor HP aktif untuk mulai menyelamatkan makanan.',
       badgeText: 'Akun Baru',
       headerIcon: Icons.volunteer_activism_rounded,
       formKey: _form,
@@ -98,8 +98,8 @@ class _DaftarScreenState extends State<DaftarScreen> {
           },
         ),
         AuthField(
-          controller: _username,
-          label: 'Username (maks. 8 karakter)',
+          controller: _namaPengguna,
+          label: 'Nama Pengguna (maks. 8 karakter)',
           hint: 'Contoh: budi_99',
           icon: Icons.alternate_email_rounded,
           maxLength: 8,
@@ -108,7 +108,7 @@ class _DaftarScreenState extends State<DaftarScreen> {
             FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9_]')),
           ],
           helperText: 'Dipakai untuk masuk sebagai pelanggan (3–8 karakter).',
-          validator: authValidasiUsername,
+          validator: authValidasiNamaPengguna,
         ),
         AuthField(
           controller: _phone,

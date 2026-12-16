@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../beranda/api_service.dart';
 import '../beranda/lb_nav.dart';
+import '../pembayaran/halaman_menunggu_pembayaran.dart';
+import '../pembayaran/halaman_pembayaran_berhasil.dart';
+import '../pembayaran/halaman_pesanan_kedaluwarsa.dart';
+import '../pembayaran/model_hasil_pembayaran.dart';
+import '../pembayaran/service_polling_pembayaran.dart';
 import 'widgets/dialog_pesanan.dart';
 import 'widgets/kartu_pesanan.dart';
 import 'widgets/kartu_riwayat.dart';
@@ -237,8 +242,29 @@ class _PesananScreenState extends State<PesananScreen> {
 
   Future<void> _bayar(Map p) async {
     try {
-      final url = await ApiService.buatPembayaran('${p['kode']}');
+      final kode = '${p['kode']}';
+      final bayar = await ApiService.buatPembayaranDetail(kode);
+      final url = (bayar['redirect_url'] ?? '').toString();
+      final rawExpiry = bayar['bayar_kedaluwarsa_at']?.toString();
+      final menit = (bayar['expiry_minutes'] as num?)?.toInt() ?? 15;
+      final kedaluwarsa = (rawExpiry != null && rawExpiry.isNotEmpty)
+          ? (DateTime.tryParse(rawExpiry)?.toLocal() ??
+              DateTime.now().add(Duration(minutes: menit)))
+          : DateTime.now().add(Duration(minutes: menit));
       await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => HalamanMenungguPembayaran(
+            kode: kode,
+            namaPaket: '${p['produk'] ?? 'Paket Makanan'}',
+            nominalTotal: (p['total'] as num?)?.toInt() ?? 0,
+            redirectUrl: url,
+            kedaluwarsaPada: kedaluwarsa,
+          ),
+        ),
+      );
+      if (mounted) _muat();
     } catch (e) {
       _snack(e.toString().replaceFirst('Exception: ', ''));
     }
@@ -246,10 +272,40 @@ class _PesananScreenState extends State<PesananScreen> {
 
   Future<void> _cekBayar(Map p) async {
     try {
-      final s = await ApiService.cekBayar('${p['kode']}');
-      _snack(s == 'lunas'
-          ? 'Pembayaran lunas! Toko segera menyiapkan pesanan.'
-          : 'Status pembayaran: $s');
+      final kode = '${p['kode']}';
+      final res = await ApiService.cekBayarDetail(kode);
+      final s = (res['status_bayar'] ?? '').toString();
+      if (!mounted) return;
+      if (s == 'lunas') {
+        if (ServicePollingPembayaran.sudahTampilSukses(kode)) {
+          _muat();
+          return;
+        }
+        final detailMap = res['data'] is Map
+            ? Map<String, dynamic>.from(res['data'] as Map)
+            : Map<String, dynamic>.from(p);
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (_) => HalamanPembayaranBerhasil(
+              data: HasilPembayaranData.fromJson(detailMap),
+            ),
+          ),
+          (_) => false,
+        );
+        return;
+      }
+      if (s == 'kedaluwarsa') {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => HalamanPesananKedaluwarsa(
+              namaPaket: '${p['produk'] ?? 'Paket Makanan'}',
+              nominalTotal: (p['total'] as num?)?.toInt() ?? 0,
+            ),
+          ),
+        );
+        return;
+      }
+      _snack('Status pembayaran: $s');
       _muat();
     } catch (e) {
       _snack(e.toString().replaceFirst('Exception: ', ''));

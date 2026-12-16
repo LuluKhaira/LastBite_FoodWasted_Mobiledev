@@ -164,7 +164,7 @@
                                     'tanggal_selesai' => $tanggalSelesaiFormatted,
                                     'tanggal_selesai_iso' => $tanggalSelesaiIso,
                                     'pembeli_nama' => $order->user->name ?? 'Pelanggan',
-                                    'pembeli_kontak' => $order->user?->no_hp ?? ($order->user?->username ? '@' . $order->user->username : $order->user?->email) ?? '-',
+                                    'pembeli_kontak' => $order->user?->no_hp ?? ($order->user?->nama_pengguna ? '@' . $order->user->nama_pengguna : $order->user?->email) ?? '-',
                                     'produk' => $order->produk,
                                     'qty' => $order->qty,
                                     'harga_satuan' => number_format($order->harga_satuan, 0, ',', '.'),

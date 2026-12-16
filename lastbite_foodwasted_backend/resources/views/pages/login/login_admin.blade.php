@@ -118,12 +118,12 @@
             <form method="POST" action="{{ route('admin.login.submit') }}" class="space-y-5">
                 @csrf
 
-                {{-- Username --}}
+                {{-- Nama Pengguna --}}
                 <div>
-                    <label for="username" class="mb-1.5 block text-sm font-semibold text-[#10260F]">Username</label>
+                    <label for="nama_pengguna" class="mb-1.5 block text-sm font-semibold text-[#10260F]">Nama Pengguna</label>
                     <div class="relative">
                         <span class="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#10260F]/40">person</span>
-                        <input id="username" type="text" name="username" value="{{ old('username') }}" required autofocus autocomplete="username" placeholder="Masukkan username"
+                        <input id="nama_pengguna" type="text" name="nama_pengguna" value="{{ old('nama_pengguna') }}" required autofocus autocomplete="off" placeholder="Masukkan nama pengguna"
                                class="w-full rounded-lg border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm outline-none transition-colors placeholder-[#10260F]/30 focus:border-[#1F6B3A] focus:ring-1 focus:ring-[#1F6B3A]">
                     </div>
                 </div>

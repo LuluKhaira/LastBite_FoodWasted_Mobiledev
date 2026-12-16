@@ -19,7 +19,7 @@ class Pesanan extends Model
         'penjual', 'inisial', 'alamat', 'produk', 'skema_harga', 'gambar',
         'metode', 'qty', 'harga_satuan', 'harga_asli_satuan', 'biaya_layanan', 'total',
         'co2', 'makanan', 'status', 'rating', 'catatan',
-        'midtrans_order_id', 'status_bayar', 'nilai_sedekah',
+        'midtrans_order_id', 'status_bayar', 'bayar_kedaluwarsa_at', 'snap_redirect_url', 'nilai_sedekah',
         'kode_ambil', 'estimasi_menit', 'siap_at', 'batas_ambil', 'diambil_at',
     ];
 
@@ -33,6 +33,7 @@ class Pesanan extends Model
     protected $casts = [
         'co2' => 'float', 'makanan' => 'float', 'qty' => 'integer', 'rating' => 'integer',
         'siap_at' => 'datetime', 'batas_ambil' => 'datetime', 'diambil_at' => 'datetime',
+        'bayar_kedaluwarsa_at' => 'datetime',
     ];
 
     public function user()   { return $this->belongsTo(User::class); }
@@ -65,7 +66,7 @@ class Pesanan extends Model
             self::STATUS_READY_FOR_PICKUP    => 'Siap Diambil',
             self::STATUS_COMPLETED           => 'Selesai',
             'EXPIRED_NOT_PICKED_UP'          => 'Tidak Diambil',
-            self::STATUS_CANCELLED           => 'Dibatalkan',
+            self::STATUS_CANCELLED           => $this->status_bayar === 'kedaluwarsa' ? 'Kedaluwarsa' : 'Dibatalkan',
         };
 
         $estMin = (int) ($this->estimasi_menit ?: 20);
@@ -93,16 +94,29 @@ class Pesanan extends Model
             ?: $this->getRelationValue('produk')?->nama
             ?: '';
 
+        $waktuBayar = ($this->status_bayar === 'lunas' && $this->updated_at)
+            ? $this->updated_at->copy()->timezone('Asia/Jakarta')
+            : $t;
+        $subtotal = (int) ($this->qty * $this->harga_satuan);
+        $potonganVoucher = (int) ($this->potongan_voucher ?? 0);
+
         return [
             'id'                => $this->id,
             'kode'              => $this->kode,
             'tanggal'           => $t->isToday() ? 'Hari ini' : $t->locale('id')->translatedFormat('d M Y'),
             'jam'               => $t->format('H.i'),
+            'waktu_transaksi'   => $waktuBayar->locale('id')->translatedFormat('d M Y, H.i'),
             'penjual'           => $this->penjual ?: $this->mitra?->nama_usaha,
             'inisial'           => $this->inisial,
             'foto_toko'         => $this->mitra?->fotoProfilUrl(),
             'alamat'            => $this->alamat,
             'produk'            => $namaProduk,
+            'items'             => [[
+                'nama'         => $namaProduk,
+                'qty'          => (int) $this->qty,
+                'harga_satuan' => (int) $this->harga_satuan,
+                'subtotal'     => $subtotal,
+            ]],
             'skema_harga'       => $this->skema_harga ?? 'diskon',
             'is_sedekah'        => ($this->skema_harga === 'sedekah') || ((int) $this->harga_satuan === 0),
             'nilai_sedekah'     => (int) ($this->nilai_sedekah ?? 0),
@@ -112,14 +126,18 @@ class Pesanan extends Model
             'qty'               => $this->qty,
             'harga_satuan'      => (int) $this->harga_satuan,
             'harga_asli_satuan' => (int) $this->harga_asli_satuan,
+            'subtotal'          => $subtotal,
             'biaya_layanan'     => (int) $this->biaya_layanan,
+            'potongan_voucher'  => $potonganVoucher,
             'total'             => $this->total,
             'co2'               => $this->co2,
             'makanan'           => $this->makanan,
             'status'            => $this->status,        // 'menunggu' | 'siap' | 'selesai' | 'dibatalkan'
             'status_enum'       => $statusEnum,          // PENDING_PAYMENT | WAITING_PREPARATION | READY_FOR_PICKUP | COMPLETED | CANCELLED
             'status_label'      => $statusLabel,
-            'status_bayar'      => $this->status_bayar,  // 'belum' | 'menunggu' | 'lunas' | 'gagal' | 'refund'
+            'status_bayar'        => $this->status_bayar,  // 'belum' | 'menunggu' | 'lunas' | 'kedaluwarsa' | 'gagal' | 'refund'
+            'bayar_kedaluwarsa_at' => $this->bayar_kedaluwarsa_at?->toIso8601String(),
+            'snap_redirect_url'   => $this->snap_redirect_url,
             'rating'            => $this->ulasan?->rating ?? $this->rating,
             'catatan'           => $this->catatan,
             'estimasi_menit'    => $estMin,

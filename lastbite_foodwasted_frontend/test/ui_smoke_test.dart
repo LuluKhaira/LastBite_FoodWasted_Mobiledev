@@ -28,7 +28,7 @@ void main() {
 
     final profil = ProfilData.fromJson({
       'name': 'rara',
-      'username': null,
+      'nama_pengguna': null,
       'email': null,
       'phone': '6281372448140',
       'foto_profil': null,

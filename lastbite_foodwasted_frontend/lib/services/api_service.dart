@@ -1410,7 +1410,7 @@ class ApiService {
 
   static Future<bool> registerPhonePembeli({
     required String name,
-    required String username,
+    required String namaPengguna,
     required String phone,
     String? password,
   }) async {
@@ -1421,7 +1421,7 @@ class ApiService {
         headers: _jsonHeaders,
         body: jsonEncode({
           'name': name,
-          'username': username.trim().toLowerCase(),
+          'nama_pengguna': namaPengguna.trim().toLowerCase(),
           'phone': phone,
           if (password != null && password.isNotEmpty) 'password': password,
         }),

@@ -10,7 +10,7 @@ class AdminSeeder extends Seeder
     public function run(): void
     {
         Admin::updateOrCreate(
-            ['username' => 'admin_lastbite'],
+            ['nama_pengguna' => 'admin_lastbite'],
             ['password' => 'admin123']
         );
     }

@@ -132,7 +132,7 @@ class _LupaKataSandiScreenState extends State<LupaKataSandiScreen> {
       title: 'Lupa Kata Sandi',
       subtitle: _kodeTerkirim
           ? 'Masukkan kode 6 digit dari WhatsApp dan buat kata sandi baru.'
-          : 'Masukkan username (maks. 8) atau nomor WhatsApp terdaftar untuk menerima kode reset.',
+          : 'Masukkan nama pengguna (maks. 8) atau nomor WhatsApp terdaftar untuk menerima kode reset.',
       badgeText: 'Pemulihan Akun',
       headerIcon: Icons.lock_reset_rounded,
       formKey: _form,
@@ -140,13 +140,13 @@ class _LupaKataSandiScreenState extends State<LupaKataSandiScreen> {
         if (!_kodeTerkirim) ...[
           AuthField(
             controller: _idCtrl,
-            label: 'Username atau Nomor WhatsApp',
-            hint: 'username atau 0812xxxxxxxx',
+            label: 'Nama Pengguna atau Nomor WhatsApp',
+            hint: 'nama pengguna atau 0812xxxxxxxx',
             icon: Icons.person_outline_rounded,
             keyboardType: TextInputType.text,
             textInputAction: TextInputAction.done,
             helperText: 'Kode OTP akan dikirim ke WhatsApp yang terhubung.',
-            validator: authValidasiUsernameAtauHp,
+            validator: authValidasiNamaPenggunaAtauHp,
           ),
           const SizedBox(height: 8),
           AuthButton(

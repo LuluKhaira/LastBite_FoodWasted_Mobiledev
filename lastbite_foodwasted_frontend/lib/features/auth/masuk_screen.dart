@@ -94,7 +94,7 @@ class _MasukScreenState extends State<MasukScreen> {
     } else {
       authSnack(
         context,
-        'Username/nomor HP atau kata sandi salah.',
+        'Nama pengguna/nomor HP atau kata sandi salah.',
         error: true,
       );
     }
@@ -125,12 +125,12 @@ class _MasukScreenState extends State<MasukScreen> {
       children: [
         AuthField(
           controller: _id,
-          label: 'Username atau Nomor HP',
-          hint: 'username (maks. 8) atau 0812xxxxxxxx',
+          label: 'Nama Pengguna atau Nomor HP',
+          hint: 'nama pengguna (maks. 8) atau 0812xxxxxxxx',
           icon: Icons.person_outline_rounded,
           keyboardType: TextInputType.text,
           textInputAction: TextInputAction.next,
-          validator: authValidasiUsernameAtauHp,
+          validator: authValidasiNamaPenggunaAtauHp,
         ),
         AuthField(
           controller: _sandi,
@@ -184,7 +184,7 @@ class _MasukScreenState extends State<MasukScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Mitra masuk dengan nomor HP terdaftar. Pelanggan masuk dengan username atau nomor HP.',
+                  'Mitra masuk dengan nomor HP terdaftar. Pelanggan masuk dengan nama pengguna atau nomor HP.',
                   style: AppColors.body(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,

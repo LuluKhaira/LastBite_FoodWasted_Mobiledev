@@ -13,7 +13,7 @@ const String kVersiAplikasi = 'v2.4.1';
 
 class ProfilData {
   final String name;
-  final String username;
+  final String namaPengguna;
   final String email;
   final String phone;
   final String? fotoProfil;
@@ -33,7 +33,7 @@ class ProfilData {
 
   const ProfilData({
     required this.name,
-    this.username = '',
+    this.namaPengguna = '',
     required this.email,
     required this.phone,
     this.fotoProfil,
@@ -58,7 +58,7 @@ class ProfilData {
     final resolvedFoto = ApiConfig.resolveImageUrl(j['foto_profil']);
     return ProfilData(
       name: nama,
-      username: (j['username'] ?? '').toString().trim(),
+      namaPengguna: (j['nama_pengguna'] ?? '').toString().trim(),
       email: (j['email'] ?? '').toString(),
       phone: (j['phone'] ?? '').toString(),
       fotoProfil: resolvedFoto.isNotEmpty ? resolvedFoto : null,
@@ -428,9 +428,9 @@ class _KartuProfil extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: LbText.heading(18, weight: FontWeight.w700, height: 1.2)),
-                    if (data.username.isNotEmpty) ...[
+                    if (data.namaPengguna.isNotEmpty) ...[
                       const SizedBox(height: 2),
-                      Text('@${data.username}',
+                      Text('@${data.namaPengguna}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: LbText.body(12.5,

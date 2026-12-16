@@ -7,6 +7,7 @@ use App\Models\Pesanan;
 use App\Models\Produk;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Midtrans\Config;
 use Midtrans\Snap;
@@ -14,7 +15,7 @@ use Midtrans\Transaction;
 
 class PembayaranController extends Controller
 {
-    private function setupMidtrans(): void
+    public static function konfigurasiMidtrans(): void
     {
         Config::$serverKey    = config('services.midtrans.server_key');
         Config::$isProduction = (bool) config('services.midtrans.is_production');
@@ -32,11 +33,14 @@ class PembayaranController extends Controller
     /** POST /api/pesanan/{kode}/bayar */
     public function buat(Request $request, string $kode): JsonResponse
     {
-        $this->setupMidtrans();
+        self::konfigurasiMidtrans();
         $pesanan = $this->milik($request, $kode);
 
         if ($pesanan->status_bayar === 'lunas') {
             return response()->json(['message' => 'Pesanan ini sudah dibayar.'], 422);
+        }
+        if ($pesanan->status === 'dibatalkan' || $pesanan->status_bayar === 'kedaluwarsa') {
+            return response()->json(['message' => 'Pesanan ini sudah kedaluwarsa atau dibatalkan.'], 422);
         }
 
         $total = ($pesanan->qty * $pesanan->harga_satuan) + $pesanan->biaya_layanan;
@@ -51,7 +55,10 @@ class PembayaranController extends Controller
         }
 
         // order_id harus unik tiap kali membuat transaksi baru
-        $orderId = $pesanan->kode . '-' . time();
+        $orderId     = $pesanan->kode . '-' . time();
+        $expiryMenit = max(1, (int) config('services.midtrans.expiry_minutes', 15));
+        $mulai       = now('Asia/Jakarta');
+        $kedaluwarsa = $mulai->copy()->addMinutes($expiryMenit);
 
         try {
             $snap = Snap::createTransaction([
@@ -72,8 +79,13 @@ class PembayaranController extends Controller
                 ]],
                 'customer_details' => [
                     'first_name' => $request->user()->name,
-                    'email'      => $request->user()->email ?: (($request->user()->username ?: $request->user()->no_hp ?: 'pelanggan' . $request->user()->id) . '@lastbite.local'),
+                    'email'      => $request->user()->email ?: (($request->user()->nama_pengguna ?: $request->user()->no_hp ?: 'pelanggan' . $request->user()->id) . '@lastbite.local'),
                     'phone'      => $request->user()->no_hp ?: '',
+                ],
+                'expiry' => [
+                    'start_time' => $mulai->format('Y-m-d H:i:s O'),
+                    'unit'       => 'minute',
+                    'duration'   => $expiryMenit,
                 ],
             ]);
         } catch (\Throwable $e) {
@@ -83,62 +95,37 @@ class PembayaranController extends Controller
             ], 500);
         }
 
-        $pesanan->midtrans_order_id = $orderId;
-        $pesanan->status_bayar      = 'menunggu';
+        $pesanan->midtrans_order_id    = $orderId;
+        $pesanan->status_bayar         = 'menunggu';
+        $pesanan->bayar_kedaluwarsa_at = $kedaluwarsa;
+        $pesanan->snap_redirect_url    = $snap->redirect_url;
         $pesanan->save();
 
         return response()->json([
-            'redirect_url' => $snap->redirect_url,
-            'token'        => $snap->token,
+            'redirect_url'         => $snap->redirect_url,
+            'token'                => $snap->token,
+            'bayar_kedaluwarsa_at' => $kedaluwarsa->toIso8601String(),
+            'expiry_minutes'       => $expiryMenit,
         ]);
     }
 
     /** GET /api/pesanan/{kode}/cek-bayar */
     public function cek(Request $request, string $kode): JsonResponse
     {
-        $this->setupMidtrans();
         $pesanan = $this->milik($request, $kode);
-
-        if (! $pesanan->midtrans_order_id) {
-            return response()->json([
-                'status_bayar' => $pesanan->status_bayar,
-                'status'       => $pesanan->status,
-                'data'         => $pesanan->toApi(),
-            ]);
-        }
-
-        try {
-            $ts          = Transaction::status($pesanan->midtrans_order_id);
-            $status      = $ts->transaction_status ?? '';
-            $fraud       = $ts->fraud_status ?? '';
-            $paymentType = $ts->payment_type ?? null;
-            if ($paymentType) {
-                $pesanan->metode = strtoupper($paymentType);
-            }
-
-            if ($status === 'settlement' || ($status === 'capture' && $fraud === 'accept')) {
-                $pesanan->status_bayar = 'lunas';
-            } elseif (in_array($status, ['expire', 'cancel', 'deny'])) {
-                $pesanan->status_bayar = 'gagal';
-            } else {
-                $pesanan->status_bayar = 'menunggu';
-            }
-            $pesanan->save();
-        } catch (\Throwable $e) {
-            Log::info("Cek bayar Midtrans ({$pesanan->kode}): " . $e->getMessage());
-        }
+        $pesanan = self::sinkronkanStatus($pesanan);
 
         return response()->json([
             'status_bayar' => $pesanan->status_bayar,
             'status'       => $pesanan->status,
-            'data'         => $pesanan->fresh(['mitra', 'produk', 'user'])->toApi(),
+            'data'         => $pesanan->fresh(['mitra', 'produk', 'user', 'ulasan'])->toApi(),
         ]);
     }
 
     /** POST /api/midtrans/webhook */
     public function webhook(Request $request): JsonResponse
     {
-        $this->setupMidtrans();
+        self::konfigurasiMidtrans();
         $payload = $request->all();
         Log::info('Midtrans Webhook Received: ', $payload);
 
@@ -177,37 +164,132 @@ class PembayaranController extends Controller
             return response()->json(['message' => 'Pesanan tidak ditemukan'], 404);
         }
 
-        if ($paymentType) {
-            $pesanan->metode = strtoupper($paymentType);
-        }
-
-        if ($transactionStatus === 'capture') {
-            if ($fraudStatus === 'accept') {
-                $pesanan->status_bayar = 'lunas';
-                Log::info("Pesanan {$pesanan->kode} capture accepted -> Lunas.");
-            } else {
-                $pesanan->status_bayar = 'menunggu';
-            }
-        } elseif ($transactionStatus === 'settlement') {
-            $pesanan->status_bayar = 'lunas';
-            Log::info("Pesanan {$pesanan->kode} settlement -> Lunas. Mitra ID {$pesanan->id_mitra}: Pesanan Baru Masuk.");
-        } elseif (in_array($transactionStatus, ['cancel', 'deny', 'expire'])) {
-            $pesanan->status_bayar = 'gagal';
-            if ($pesanan->status === 'menunggu') {
-                $pesanan->status = 'dibatalkan';
-                Produk::where('id', $pesanan->produk_id)->increment('stok', $pesanan->qty);
-            }
-        } elseif ($transactionStatus === 'refund' || $transactionStatus === 'partial_refund') {
-            $pesanan->status_bayar = 'refund';
-            $pesanan->status       = 'dibatalkan';
-        }
-
-        $pesanan->save();
+        self::terapkanStatusMidtrans($pesanan, $transactionStatus, $fraudStatus, $paymentType);
 
         return response()->json([
             'status'  => 'success',
             'message' => 'Webhook processed successfully',
-            'data'    => $pesanan->toApi(),
+            'data'    => $pesanan->fresh(['mitra', 'produk', 'user', 'ulasan'])->toApi(),
         ]);
+    }
+
+    /**
+     * Memeriksa tabel pesanan (diperbarui webhook) terlebih dahulu, lalu
+     * memanggil Midtrans Status API sebagai cadangan bila masih menunggu.
+     */
+    public static function sinkronkanStatus(Pesanan $pesanan): Pesanan
+    {
+        if (in_array($pesanan->status_bayar, ['lunas', 'kedaluwarsa', 'gagal', 'refund'], true)) {
+            return $pesanan;
+        }
+
+        if ($pesanan->midtrans_order_id) {
+            self::konfigurasiMidtrans();
+            try {
+                $ts = Transaction::status($pesanan->midtrans_order_id);
+                self::terapkanStatusMidtrans(
+                    $pesanan,
+                    $ts->transaction_status ?? null,
+                    $ts->fraud_status ?? null,
+                    $ts->payment_type ?? null
+                );
+            } catch (\Throwable $e) {
+                Log::info("Cek bayar Midtrans ({$pesanan->kode}): " . $e->getMessage());
+            }
+        }
+
+        $segar = $pesanan->fresh();
+        if (
+            $segar
+            && in_array($segar->status_bayar, ['belum', 'menunggu'], true)
+            && $segar->bayar_kedaluwarsa_at
+            && now()->greaterThanOrEqualTo($segar->bayar_kedaluwarsa_at)
+        ) {
+            self::batalkanDanKembalikanStok($segar, 'kedaluwarsa');
+            $segar = $segar->fresh();
+        }
+
+        return $segar ?: $pesanan;
+    }
+
+    /** Memetakan status transaksi Midtrans ke status aplikasi secara atomik. */
+    public static function terapkanStatusMidtrans(
+        Pesanan $pesanan,
+        ?string $transactionStatus,
+        ?string $fraudStatus,
+        ?string $paymentType
+    ): void {
+        if ($paymentType) {
+            $pesanan->metode = strtoupper($paymentType);
+            $pesanan->save();
+        }
+
+        if ($transactionStatus === 'settlement' || ($transactionStatus === 'capture' && $fraudStatus === 'accept')) {
+            DB::transaction(function () use ($pesanan, $paymentType) {
+                $locked = Pesanan::where('id', $pesanan->id)->lockForUpdate()->first();
+                if (! $locked) {
+                    return;
+                }
+                if ($paymentType) {
+                    $locked->metode = strtoupper($paymentType);
+                }
+                if ($locked->status === 'dibatalkan' && $locked->produk_id && $locked->qty > 0) {
+                    Produk::where('id', $locked->produk_id)->decrement('stok', $locked->qty);
+                    $locked->status = 'menunggu';
+                }
+                $locked->status_bayar = 'lunas';
+                $locked->save();
+            });
+            Log::info("Pesanan {$pesanan->kode} {$transactionStatus} -> Lunas.");
+            return;
+        }
+
+        if ($transactionStatus === 'expire') {
+            self::batalkanDanKembalikanStok($pesanan, 'kedaluwarsa');
+            return;
+        }
+
+        if (in_array($transactionStatus, ['cancel', 'deny'], true)) {
+            self::batalkanDanKembalikanStok($pesanan, 'gagal');
+            return;
+        }
+
+        if (in_array($transactionStatus, ['refund', 'partial_refund'], true)) {
+            DB::transaction(function () use ($pesanan) {
+                $locked = Pesanan::where('id', $pesanan->id)->lockForUpdate()->first();
+                if (! $locked) {
+                    return;
+                }
+                $locked->status_bayar = 'refund';
+                $locked->status       = 'dibatalkan';
+                $locked->save();
+            });
+            return;
+        }
+
+        if (! in_array($pesanan->status_bayar, ['lunas', 'kedaluwarsa', 'gagal', 'refund'], true)) {
+            $pesanan->status_bayar = 'menunggu';
+            $pesanan->save();
+        }
+    }
+
+    /** Menandai pesanan batal/kedaluwarsa dan mengembalikan stok produk maksimal satu kali. */
+    public static function batalkanDanKembalikanStok(Pesanan $pesanan, string $statusBayarBaru): void
+    {
+        DB::transaction(function () use ($pesanan, $statusBayarBaru) {
+            $locked = Pesanan::where('id', $pesanan->id)->lockForUpdate()->first();
+            if (! $locked || in_array($locked->status_bayar, ['lunas', 'refund'], true)) {
+                return;
+            }
+            if ($locked->status === 'menunggu' && $locked->produk_id && $locked->qty > 0) {
+                Produk::where('id', $locked->produk_id)->increment('stok', $locked->qty);
+                Log::info("Pesanan {$locked->kode} ({$statusBayarBaru}): stok produk #{$locked->produk_id} dikembalikan (+{$locked->qty}).");
+            }
+            $locked->status_bayar = $statusBayarBaru;
+            if ($locked->status === 'menunggu') {
+                $locked->status = 'dibatalkan';
+            }
+            $locked->save();
+        });
     }
 }

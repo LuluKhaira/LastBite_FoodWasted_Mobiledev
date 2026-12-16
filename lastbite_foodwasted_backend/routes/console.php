@@ -18,3 +18,8 @@ Schedule::command('produk:alihkan-expired')
 Schedule::command('pesanan:cek-tidak-diambil')
     ->everyFiveMinutes()
     ->withoutOverlapping();
+
+// Tandai pesanan belum dibayar yang melewati expiry Midtrans dan kembalikan stok tiap menit.
+Schedule::command('pesanan:cek-bayar-expired')
+    ->everyMinute()
+    ->withoutOverlapping();

@@ -216,7 +216,7 @@ class _MitraLoginScreenState extends State<MitraLoginScreen> {
                         children: [
                           const SizedBox(height: 8),
 
-                          // --- Username / Email ---
+                          // --- Nomor WhatsApp atau Email ---
                           Text(
                             'Nomor WhatsApp atau Email',
                             style: AppColors.body(

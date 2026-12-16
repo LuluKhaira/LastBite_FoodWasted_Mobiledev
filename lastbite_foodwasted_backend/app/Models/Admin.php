@@ -10,7 +10,7 @@ class Admin extends Model
 
     protected $primaryKey = 'id_admin';
 
-    protected $fillable = ['username', 'password'];
+    protected $fillable = ['nama_pengguna', 'password'];
 
     protected $hidden = ['password'];
 

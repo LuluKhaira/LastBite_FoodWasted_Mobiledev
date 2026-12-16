@@ -42,13 +42,13 @@ void authSnack(BuildContext context, String msg, {bool error = false}) {
     );
 }
 
-String? authValidasiId(String? v) => authValidasiUsernameAtauHp(v);
+String? authValidasiId(String? v) => authValidasiNamaPenggunaAtauHp(v);
 
-String? authValidasiUsername(String? v) {
+String? authValidasiNamaPengguna(String? v) {
   final t = (v ?? '').trim();
-  if (t.isEmpty) return 'Username wajib diisi';
-  if (t.length < 3) return 'Username minimal 3 karakter';
-  if (t.length > 8) return 'Username maksimal 8 karakter';
+  if (t.isEmpty) return 'Nama pengguna wajib diisi';
+  if (t.length < 3) return 'Nama pengguna minimal 3 karakter';
+  if (t.length > 8) return 'Nama pengguna maksimal 8 karakter';
   if (!RegExp(r'^[A-Za-z0-9_]+$').hasMatch(t)) {
     return 'Hanya huruf, angka, dan garis bawah (_)';
   }
@@ -70,17 +70,17 @@ String? authValidasiHp(String? v) {
   return null;
 }
 
-String? authValidasiUsernameAtauHp(String? v) {
+String? authValidasiNamaPenggunaAtauHp(String? v) {
   final t = (v ?? '').trim();
-  if (t.isEmpty) return 'Username atau nomor HP wajib diisi';
+  if (t.isEmpty) return 'Nama pengguna atau nomor HP wajib diisi';
   if (t.contains('@')) {
-    return 'Gunakan username (maks. 8 karakter) atau nomor HP';
+    return 'Gunakan nama pengguna (maks. 8 karakter) atau nomor HP';
   }
   if (RegExp(r'^[0-9+\-\s]+$').hasMatch(t)) {
     final digit = t.replaceAll(RegExp(r'[^0-9]'), '');
     return digit.length >= 9 ? null : 'Masukkan nomor HP yang valid';
   }
-  return authValidasiUsername(t);
+  return authValidasiNamaPengguna(t);
 }
 
 /// Logo LastBite (polos, tanpa wadah). Hero membuatnya berpindah mulus antar halaman.

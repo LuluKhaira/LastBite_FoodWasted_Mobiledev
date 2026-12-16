@@ -33,7 +33,7 @@ class ProfilController extends Controller
         return response()->json(['data' => $this->payload($user)]);
     }
 
-    /** PUT|POST /api/profil {name, username?, phone?, foto?, hapus_foto?} */
+    /** PUT|POST /api/profil {name, nama_pengguna?, phone?, foto?, hapus_foto?} */
     public function update(UpdateProfilPelangganRequest $r): JsonResponse
     {
         $v = $r->validated();
@@ -42,16 +42,16 @@ class ProfilController extends Controller
         abort_unless($u, 401, 'Unauthenticated.');
         $data = ['name' => trim($v['name'])];
 
-        if ($r->has('username')) {
-            $uname = strtolower(trim((string) ($v['username'] ?? '')));
+        if ($r->has('nama_pengguna')) {
+            $uname = strtolower(trim((string) ($v['nama_pengguna'] ?? '')));
             if ($uname !== '') {
-                $dipakaiUname = User::whereRaw('LOWER(username) = ?', [$uname])
+                $dipakaiUname = User::whereRaw('LOWER(nama_pengguna) = ?', [$uname])
                     ->where('id', '!=', $u->id)
                     ->exists();
                 if ($dipakaiUname) {
-                    throw ValidationException::withMessages(['username' => 'Username sudah dipakai akun lain.']);
+                    throw ValidationException::withMessages(['nama_pengguna' => 'Nama pengguna sudah dipakai akun lain.']);
                 }
-                $data['username'] = $uname;
+                $data['nama_pengguna'] = $uname;
             }
         }
 
@@ -120,7 +120,7 @@ class ProfilController extends Controller
 
         return [
             'name'               => $nama,
-            'username'           => (string) ($u->username ?? ''),
+            'nama_pengguna'      => (string) ($u->nama_pengguna ?? ''),
             'email'              => (string) ($u->email ?? ''),
             'phone'              => (string) ($u->{self::KOLOM_HP} ?? ''),
             'foto_profil'        => $u->fotoProfilUrl(),

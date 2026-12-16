@@ -9,7 +9,7 @@ import '../beranda/api_service.dart';
 import '../beranda/beranda_widgets.dart';
 import 'halaman_profil.dart';
 
-/// Halaman penuh untuk mengedit profil pelanggan (foto, nama, username, nomor HP).
+/// Halaman penuh untuk mengedit profil pelanggan (foto, nama, nama pengguna, nomor HP).
 class HalamanEditProfil extends StatefulWidget {
   final ProfilData data;
 
@@ -23,7 +23,7 @@ class _HalamanEditProfilState extends State<HalamanEditProfil> {
   final _form = GlobalKey<FormState>();
 
   late final TextEditingController _nama;
-  late final TextEditingController _username;
+  late final TextEditingController _namaPengguna;
   late final TextEditingController _phone;
 
   Uint8List? _fotoBytes;
@@ -37,7 +37,7 @@ class _HalamanEditProfilState extends State<HalamanEditProfil> {
   void initState() {
     super.initState();
     _nama = TextEditingController(text: widget.data.name);
-    _username = TextEditingController(text: widget.data.username);
+    _namaPengguna = TextEditingController(text: widget.data.namaPengguna);
     _phone = TextEditingController(text: widget.data.phone);
     final url = ApiConfig.resolveImageUrl(widget.data.fotoProfil);
     _fotoLamaUrl = url.isNotEmpty ? url : null;
@@ -46,7 +46,7 @@ class _HalamanEditProfilState extends State<HalamanEditProfil> {
   @override
   void dispose() {
     _nama.dispose();
-    _username.dispose();
+    _namaPengguna.dispose();
     _phone.dispose();
     super.dispose();
   }
@@ -198,11 +198,11 @@ class _HalamanEditProfilState extends State<HalamanEditProfil> {
     });
 
     try {
-      final uname = _username.text.trim().toLowerCase();
+      final uname = _namaPengguna.text.trim().toLowerCase();
       final phone = _phone.text.trim();
       await ApiService.updateProfil(
         name: _nama.text.trim(),
-        username: uname.isEmpty ? null : uname,
+        namaPengguna: uname.isEmpty ? null : uname,
         phone: phone.isEmpty ? null : phone,
         fotoBytes: _fotoBytes,
         fotoNama: _fotoNama,
@@ -444,7 +444,7 @@ class _HalamanEditProfilState extends State<HalamanEditProfil> {
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
-                      controller: _username,
+                      controller: _namaPengguna,
                       maxLength: 8,
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9_]')),
@@ -452,7 +452,7 @@ class _HalamanEditProfilState extends State<HalamanEditProfil> {
                       style: LbText.body(
                           14.5, weight: FontWeight.w700, color: LbColors.forest),
                       decoration: _deco(
-                        label: 'Username (maks. 8 karakter)',
+                        label: 'Nama Pengguna (maks. 8 karakter)',
                         hint: 'Contoh: rara_99',
                         icon: Icons.alternate_email_rounded,
                         helper: 'Dipakai untuk masuk (3–8 karakter, huruf/angka/_).',

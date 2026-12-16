@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api_service.dart';
 import 'beranda_widgets.dart';
+import '../pembayaran/halaman_menunggu_pembayaran.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // ============================================================
@@ -1188,11 +1189,29 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
       return;
     }
 
-    final url = await ApiService.buatPembayaran(kode);
+    final bayar = await ApiService.buatPembayaranDetail(kode);
+    final url = (bayar['redirect_url'] ?? '').toString();
+    final rawExpiry = bayar['bayar_kedaluwarsa_at']?.toString();
+    final menit = (bayar['expiry_minutes'] as num?)?.toInt() ?? 15;
+    final kedaluwarsa = (rawExpiry != null && rawExpiry.isNotEmpty)
+        ? (DateTime.tryParse(rawExpiry)?.toLocal() ??
+            DateTime.now().add(Duration(minutes: menit)))
+        : DateTime.now().add(Duration(minutes: menit));
     await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
     if (!mounted) return;
     setState(() => _memproses = false);
-    _dialogCekBayar(kode);
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => HalamanMenungguPembayaran(
+          kode: kode,
+          namaPaket: it.nama,
+          nominalTotal: _total,
+          redirectUrl: url,
+          kedaluwarsaPada: kedaluwarsa,
+          itemPaket: it,
+        ),
+      ),
+    );
   } catch (e) {
     if (!mounted) return;
     setState(() => _memproses = false);
@@ -1215,38 +1234,6 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
     }
     _pesan(msg.contains('Unauthenticated') ? 'Masuk dulu ya untuk membuat pesanan.' : msg);
   }
-}
-
-  void _dialogCekBayar(String kode) {
-  showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Selesaikan pembayaran'),
-      content: const Text(
-          'Bayar di halaman Midtrans yang terbuka, lalu tekan "Saya sudah bayar".'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Nanti')),
-        TextButton(
-          onPressed: () async {
-            try {
-              final s = await ApiService.cekBayar(kode);
-              if (!ctx.mounted) return;
-              if (s == 'lunas') {
-                Navigator.pop(ctx);
-                _tampilBerhasil(kode);
-              } else {
-                _pesan('Pembayaran belum diterima (status: $s).');
-              }
-            } catch (e) {
-              _pesan(e.toString().replaceFirst('Exception: ', ''));
-            }
-          },
-          child: const Text('Saya sudah bayar'),
-        ),
-      ],
-    ),
-  );
 }
 
   void _tampilBerhasil(String kode) {

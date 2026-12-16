@@ -298,19 +298,31 @@ class ApiService {
   }
 
   // ---------- PEMBAYARAN (Midtrans) ----------
-  /// Mengembalikan redirect_url halaman Snap Midtrans.
-  static Future<String> buatPembayaran(String kode) async {
+  /// Mengembalikan redirect_url, token, dan batas waktu kedaluwarsa Snap Midtrans.
+  static Future<Map<String, dynamic>> buatPembayaranDetail(String kode) async {
     final r = await _kirim(http.post(Uri.parse('$baseUrl/pesanan/$kode/bayar'),
         headers: await _headers(auth: true)));
-    return (_handle(r)['redirect_url'] ?? '').toString();
+    return Map<String, dynamic>.from(_handle(r));
+  }
+
+  /// Mengembalikan redirect_url halaman Snap Midtrans.
+  static Future<String> buatPembayaran(String kode) async {
+    final d = await buatPembayaranDetail(kode);
+    return (d['redirect_url'] ?? '').toString();
+  }
+
+  /// Memeriksa status pembayaran Midtrans ke backend beserta detail pesanan.
+  static Future<Map<String, dynamic>> cekBayarDetail(String kode) async {
+    final r = await _kirim(http.get(
+        Uri.parse('$baseUrl/pesanan/$kode/cek-bayar'),
+        headers: await _headers(auth: true)));
+    return Map<String, dynamic>.from(_handle(r));
   }
 
   /// Mengembalikan 'belum' | 'menunggu' | 'lunas' | 'gagal'.
   static Future<String> cekBayar(String kode) async {
-    final r = await _kirim(http.get(
-        Uri.parse('$baseUrl/pesanan/$kode/cek-bayar'),
-        headers: await _headers(auth: true)));
-    return (_handle(r)['status_bayar'] ?? '').toString();
+    final d = await cekBayarDetail(kode);
+    return (d['status_bayar'] ?? '').toString();
   }
 
   // ---------- PROFIL & NOTIFIKASI ----------
@@ -380,7 +392,7 @@ class ApiService {
 
   static Future<Map<String, dynamic>> updateProfil({
     required String name,
-    String? username,
+    String? namaPengguna,
     String? phone,
     Uint8List? fotoBytes,
     String? fotoNama,
@@ -402,8 +414,8 @@ class ApiService {
       req.headers['Accept'] = 'application/json';
       if (token != null) req.headers['Authorization'] = 'Bearer $token';
       req.fields['name'] = name;
-      if (username != null && username.isNotEmpty) {
-        req.fields['username'] = username;
+      if (namaPengguna != null && namaPengguna.isNotEmpty) {
+        req.fields['nama_pengguna'] = namaPengguna;
       }
       if (phone != null && phone.isNotEmpty) {
         req.fields['phone'] = phone;
@@ -435,7 +447,7 @@ class ApiService {
         headers: await _headers(auth: true),
         body: jsonEncode({
           'name': name,
-          if (username != null && username.isNotEmpty) 'username': username,
+          if (namaPengguna != null && namaPengguna.isNotEmpty) 'nama_pengguna': namaPengguna,
           if (phone != null && phone.isNotEmpty) 'phone': phone,
         })));
     return Map<String, dynamic>.from(_handle(r)['data']);
