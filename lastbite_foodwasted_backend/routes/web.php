@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\MitraVerifikasiController;
 use App\Http\Controllers\Admin\ManajemenController;
 use App\Http\Controllers\Admin\AturanHargaController;
 use App\Http\Controllers\Admin\KategoriController;
+use App\Http\Controllers\Admin\LaporanController;
 use App\Http\Controllers\Api\ProdukController;
 use App\Http\Middleware\AdminAuth;
 use Illuminate\Support\Facades\Route;
@@ -39,7 +40,8 @@ Route::middleware(AdminAuth::class)->group(function () {
     Route::patch('/admin/produk/{produk}/toggle', [ManajemenController::class, 'toggleProduk'])->name('admin.produk.toggle');
     Route::post('/admin/produk/{produk}/peringatan', [ManajemenController::class, 'peringatanProduk'])->name('admin.produk.peringatan');
     Route::get('/admin/pesanan', [ManajemenController::class, 'pesanan'])->name('admin.pesanan');
-    Route::get('/admin/laporan', fn () => redirect()->route('admin.dashboard'))->name('admin.laporan');
+    Route::get('/admin/laporan', fn () => redirect()->route('admin.dashboard', request()->query()))->name('admin.laporan');
+    Route::get('/admin/laporan/ekspor-csv', [LaporanController::class, 'eksporCsv'])->name('admin.laporan.ekspor');
 
     // Aturan harga (dinonaktifkan - dialihkan ke dashboard)
     Route::get('/admin/aturan-harga', fn () => redirect()->route('admin.dashboard'))->name('admin.aturan');

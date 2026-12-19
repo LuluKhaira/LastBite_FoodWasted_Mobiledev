@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Mitra;
+use App\Services\LaporanStatistikService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -15,10 +17,30 @@ class DashboardController extends Controller
     // Diskon minimum (%). Produk di bawah batas ini dianggap anomali.
     private const MIN_DISKON = 40;
 
+    public function __construct(
+        private readonly LaporanStatistikService $laporanService
+    ) {}
+
     public function index(Request $request)
     {
+        $filter = $this->laporanService->siapkanPeriode($request);
+        $statistik = $this->laporanService->ambilStatistik(
+            $filter['mulai'],
+            $filter['akhir'],
+            $filter['pakaiMingguan'],
+            $filter['valid']
+        );
+
+        $transaksi = $filter['valid'] && Schema::hasTable('pesanans')
+            ? $this->laporanService->queryLaporanTransaksi($filter['mulai'], $filter['akhir'])
+                ->paginate(10)
+                ->withQueryString()
+            : new LengthAwarePaginator([], 0, 10, 1, [
+                'path'  => $request->url(),
+                'query' => $request->query(),
+            ]);
+
         // Hanya mitra yang masih menunggu keputusan admin.
-        // Status MUA di database adalah "menunggu_verifikasi".
         $pending = Mitra::whereIn('status_verifikasi', [
                 'menunggu_verifikasi',
                 'pending',
@@ -29,7 +51,6 @@ class DashboardController extends Controller
             ->values();
 
         $anomalies = collect();
-
         $rows = $pending->map(fn ($m) => $this->mitraRow($m))->values();
 
         // Panel moderasi kosong sampai admin memilih mitra dari antrean/tabel.
@@ -42,11 +63,12 @@ class DashboardController extends Controller
             return $r;
         });
 
+        $ringkasan = $statistik['ringkasan'];
         $stats = [
-            ['label' => 'Total Transaksi', 'value' => $this->rupiah($this->sumPesanan('total', 'total_harga')), 'badge' => null],
-            ['label' => 'Pendapatan Biaya Admin', 'value' => $this->rupiah($this->sumPesanan('biaya_layanan', 'biaya_admin')), 'badge' => null],
-            ['label' => 'Mitra Aktif', 'value' => number_format(Mitra::where('status_verifikasi', 'disetujui')->count(), 0, ',', '.') . ' Toko', 'badge' => 'Terverifikasi'],
-            ['label' => 'Surplus Terselamatkan', 'value' => number_format($this->porsi(), 0, ',', '.') . ' Porsi', 'badge' => null],
+            ['label' => 'Total Transaksi', 'value' => $this->rupiah($ringkasan['totalTransaksi']), 'badge' => null],
+            ['label' => 'Pendapatan Biaya Admin', 'value' => $this->rupiah($ringkasan['pendapatanBiayaAdmin']), 'badge' => null],
+            ['label' => 'Mitra Aktif', 'value' => number_format($ringkasan['mitraAktif'], 0, ',', '.') . ' Toko', 'badge' => 'Terverifikasi'],
+            ['label' => 'Surplus Terselamatkan', 'value' => number_format($ringkasan['porsiTerjual'], 0, ',', '.') . ' Porsi', 'badge' => null],
         ];
 
         $orderCol = Schema::hasColumn('mitras', 'updated_at') ? 'updated_at' : 'id_mitra';
@@ -54,20 +76,25 @@ class DashboardController extends Controller
         $activities = Mitra::whereIn('status_verifikasi', ['disetujui', 'ditolak'])
             ->whereNotNull('nama_usaha')
             ->orderByDesc($orderCol)
-            ->limit(3)
+            ->limit(4)
             ->get()
             ->map(fn ($m) => [
                 'text' => $m->nama_usaha . ' ' . ($m->status_verifikasi === 'disetujui' ? 'disetujui' : 'ditolak'),
                 'time' => $m->updated_at ? Carbon::parse($m->updated_at)->locale('id')->diffForHumans() : '',
+                'ok'   => $m->status_verifikasi === 'disetujui',
             ]);
 
         return view('pages.admin.dashboard', [
-            'stats' => $stats,
-            'queue' => $queue,
-            'rows' => $rows,
-            'details' => $pending->map(fn ($m) => $this->mitraDetail($m))->values(),
+            'filter'     => $filter,
+            'opsiPeriode' => LaporanStatistikService::OPSI_PERIODE,
+            'statistik'  => $statistik,
+            'transaksi'  => $transaksi,
+            'stats'      => $stats,
+            'queue'      => $queue,
+            'rows'       => $rows,
+            'details'    => $pending->map(fn ($m) => $this->mitraDetail($m))->values(),
             'selectedId' => $selected?->id_mitra,
-            'anomalies' => $anomalies,
+            'anomalies'  => $anomalies,
             'activities' => $activities,
         ]);
     }
@@ -233,56 +260,5 @@ class DashboardController extends Controller
     private function rupiah($n): string
     {
         return 'Rp ' . number_format($n, 0, ',', '.');
-    }
-
-    private function sum(string $table, string $col): float
-    {
-        return Schema::hasTable($table) && Schema::hasColumn($table, $col)
-            ? (float) DB::table($table)->sum($col)
-            : 0;
-    }
-
-    private function sumPesanan(string ...$kolom): float|int
-    {
-        if (! Schema::hasTable('pesanans')) {
-            return 0;
-        }
-
-        $targetKolom = collect($kolom)->first(fn ($k) => Schema::hasColumn('pesanans', $k));
-        if (! $targetKolom) {
-            return 0;
-        }
-
-        $query = DB::table('pesanans');
-        if (Schema::hasColumn('pesanans', 'status_bayar')) {
-            $query->where('status_bayar', 'lunas');
-        } elseif (Schema::hasColumn('pesanans', 'status')) {
-            $query->where('status', 'selesai');
-        }
-
-        return (float) $query->sum($targetKolom);
-    }
-
-    // Porsi terselamatkan = jumlah porsi pesanan yang sudah selesai/diambil pembeli.
-    private function porsi(): int
-    {
-        if (! Schema::hasTable('pesanans')) {
-            return 0;
-        }
-
-        $query = DB::table('pesanans');
-        if (Schema::hasColumn('pesanans', 'status')) {
-            $query->where('status', 'selesai');
-        } elseif (Schema::hasColumn('pesanans', 'diambil_at')) {
-            $query->whereNotNull('diambil_at');
-        } elseif (Schema::hasColumn('pesanans', 'waktu_diambil')) {
-            $query->whereNotNull('waktu_diambil');
-        } else {
-            return 0;
-        }
-
-        return Schema::hasColumn('pesanans', 'qty')
-            ? (int) $query->sum('qty')
-            : $query->count();
     }
 }
