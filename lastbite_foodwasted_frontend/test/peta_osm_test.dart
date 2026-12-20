@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/peta/model_rute_pesanan.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/peta/model_toko_peta.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/osm_service.dart';
 
@@ -87,6 +88,73 @@ void main() {
         jarakMeter: 1350,
       );
       expect(sKm.jarakLabel, '1,4 km');
+    });
+
+    test('DataRutePesanan memvalidasi status pesanan & koordinat dengan benar', () {
+      final siapLunas = DataRutePesanan.fromOrderMap({
+        'kode': 'LB-261220-0001',
+        'penjual': 'Toko Harmoni',
+        'alamat': 'Jl. Engku Putri, Batam',
+        'lat': 1.1302,
+        'lng': 104.0531,
+        'status': 'siap',
+        'status_bayar': 'lunas',
+        'total': 15000,
+        'batas_ambil': '2026-12-20T16:30:00+07:00',
+      });
+      expect(siapLunas.bolehBukaRute, isTrue);
+      expect(siapLunas.punyaKoordinat, isTrue);
+      expect(siapLunas.batasAmbilLabel, contains('16.30 WIB'));
+
+      final gratis = DataRutePesanan.fromOrderMap({
+        'kode': 'LB-261220-0002',
+        'penjual': 'Toko Sedekah',
+        'alamat': 'Batam',
+        'lat': 1.13,
+        'lng': 104.05,
+        'status': 'menunggu',
+        'status_bayar': 'lunas',
+        'total': 0,
+        'waktu_selesai_produk': '21:30',
+      });
+      expect(gratis.bolehBukaRute, isTrue);
+      expect(gratis.batasAmbilLabel, 'Batas ambil toko 21.30 WIB');
+
+      final belumBayar = DataRutePesanan.fromOrderMap({
+        'kode': 'LB-261220-0003',
+        'status': 'menunggu',
+        'status_bayar': 'belum',
+        'total': 20000,
+      });
+      expect(belumBayar.bolehBukaRute, isFalse);
+      expect(belumBayar.alasanTidakBisaRute, contains('Selesaikan pembayaran'));
+
+      final batal = DataRutePesanan.fromOrderMap({
+        'kode': 'LB-261220-0004',
+        'status': 'dibatalkan',
+        'status_bayar': 'refund',
+        'total': 15000,
+      });
+      expect(batal.bolehBukaRute, isFalse);
+      expect(batal.alasanTidakBisaRute, 'Pesanan telah dibatalkan');
+
+      final selesai = DataRutePesanan.fromOrderMap({
+        'kode': 'LB-261220-0005',
+        'status': 'selesai',
+        'status_bayar': 'lunas',
+        'total': 15000,
+      });
+      expect(selesai.bolehBukaRute, isFalse);
+      expect(selesai.alasanTidakBisaRute, 'Pesanan sudah selesai diambil');
+
+      final kedaluwarsa = DataRutePesanan.fromOrderMap({
+        'kode': 'LB-261220-0006',
+        'status': 'tidak_diambil',
+        'status_bayar': 'lunas',
+        'total': 15000,
+      });
+      expect(kedaluwarsa.bolehBukaRute, isFalse);
+      expect(kedaluwarsa.alasanTidakBisaRute, 'Pesanan sudah kedaluwarsa');
     });
   });
 }

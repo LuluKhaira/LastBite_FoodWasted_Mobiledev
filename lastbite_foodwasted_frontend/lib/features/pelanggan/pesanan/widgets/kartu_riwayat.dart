@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/tema/tema_lb.dart';
 import '../../beranda/widgets/gambar_jaringan.dart';
+import '../../peta/model_rute_pesanan.dart';
 import '../pesanan_model.dart' show lbRp;
 
 /// Kartu pesanan di tab "Riwayat".
@@ -29,6 +30,7 @@ class KartuRiwayat extends StatelessWidget {
             ? 'Dibatalkan'
             : (tidakDiambil ? 'Tidak Diambil' : 'Gagal'));
     final metode = (p['metode'] ?? 'QRIS').toString().toUpperCase();
+    final ruteInfo = DataRutePesanan.fromOrderMap(p);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -118,6 +120,20 @@ class KartuRiwayat extends StatelessWidget {
             ]),
           ),
         ],
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            const Icon(Icons.directions_off_outlined,
+                size: 15, color: LbColors.textGrey),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Petunjuk Arah nonaktif • ${ruteInfo.alasanTidakBisaRute}',
+                style: LbText.body(11.5, color: LbColors.textGrey),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         // Total & tombol aksi
         Row(children: [

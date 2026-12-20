@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/tema/tema_lb.dart';
 import '../pesanan/halaman_pesanan.dart';
+import '../peta/halaman_rute_toko.dart';
+import '../peta/model_rute_pesanan.dart';
 import 'model_hasil_pembayaran.dart';
 import 'service_polling_pembayaran.dart';
 import 'widgets/kartu_rincian_pembayaran.dart';
@@ -117,6 +119,16 @@ class _HalamanPembayaranBerhasilState extends State<HalamanPembayaranBerhasil>
     _timeline.dispose();
     _pulseCtrl.dispose();
     super.dispose();
+  }
+
+  void _lihatRute() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => HalamanRuteToko(
+          pesanan: DataRutePesanan.fromHasilPembayaran(widget.data),
+        ),
+      ),
+    );
   }
 
   void _selesai() {
@@ -239,30 +251,66 @@ class _HalamanPembayaranBerhasilState extends State<HalamanPembayaranBerhasil>
                           opacity: _cardFade,
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
-                            child: SizedBox(
-                              width: double.infinity,
-                              height: 54,
-                              child: ElevatedButton(
-                                onPressed: _selesai,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  foregroundColor: LbColors.sageDeep,
-                                  elevation: 4,
-                                  shadowColor:
-                                      Colors.black.withValues(alpha: 0.16),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(28),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 50,
+                                  child: OutlinedButton.icon(
+                                    onPressed: _lihatRute,
+                                    icon: const Icon(
+                                      Icons.directions_walk_rounded,
+                                      size: 20,
+                                      color: Colors.white,
+                                    ),
+                                    label: Text(
+                                      'Lihat Rute ke Toko',
+                                      style: LbText.heading(
+                                        15,
+                                        weight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.white,
+                                      side: const BorderSide(
+                                        color: Colors.white,
+                                        width: 1.5,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(28),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                child: Text(
-                                  'Selesai',
-                                  style: LbText.heading(
-                                    16,
-                                    weight: FontWeight.w700,
-                                    color: LbColors.sageDeep,
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 52,
+                                  child: ElevatedButton(
+                                    onPressed: _selesai,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.white,
+                                      foregroundColor: LbColors.sageDeep,
+                                      elevation: 4,
+                                      shadowColor:
+                                          Colors.black.withValues(alpha: 0.16),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(28),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Selesai',
+                                      style: LbText.heading(
+                                        16,
+                                        weight: FontWeight.w700,
+                                        color: LbColors.sageDeep,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                             ),
                           ),
                         ),

@@ -8,6 +8,8 @@ import '../pembayaran/halaman_pembayaran_berhasil.dart';
 import '../pembayaran/halaman_pesanan_kedaluwarsa.dart';
 import '../pembayaran/model_hasil_pembayaran.dart';
 import '../pembayaran/service_polling_pembayaran.dart';
+import '../peta/halaman_rute_toko.dart';
+import '../peta/model_rute_pesanan.dart';
 import 'widgets/dialog_pesanan.dart';
 import 'widgets/kartu_pesanan.dart';
 import 'widgets/kartu_riwayat.dart';
@@ -313,12 +315,17 @@ class _PesananScreenState extends State<PesananScreen> {
   }
 
   Future<void> _bukaMaps(Map p) async {
-    final lat = p['lat'], lng = p['lng'];
-    final uri = (lat != null && lng != null)
-        ? Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng')
-        : Uri.parse(
-            'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('${p['alamat']}')}');
-    await launchUrl(uri, webOnlyWindowName: '_blank');
+    final ruteData = DataRutePesanan.fromOrderMap(p);
+    if (!ruteData.bolehBukaRute) {
+      _snack(ruteData.alasanTidakBisaRute);
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => HalamanRuteToko(pesanan: ruteData),
+      ),
+    );
   }
 
   Future<void> _hubungi(Map p) async {

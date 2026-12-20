@@ -73,6 +73,14 @@ class HasilPembayaranData {
   final int potonganVoucher;
   final int total;
   final List<ItemPembayaran> items;
+  final String? namaToko;
+  final String? alamatToko;
+  final double? lat;
+  final double? lng;
+  final String? status;
+  final String? statusBayar;
+  final String? batasAmbil;
+  final String? waktuSelesaiProduk;
 
   const HasilPembayaranData({
     required this.kode,
@@ -83,6 +91,14 @@ class HasilPembayaranData {
     required this.potonganVoucher,
     required this.total,
     required this.items,
+    this.namaToko,
+    this.alamatToko,
+    this.lat,
+    this.lng,
+    this.status,
+    this.statusBayar,
+    this.batasAmbil,
+    this.waktuSelesaiProduk,
   });
 
   String get metodeLabel => formatMetodePembayaran(metode);
@@ -126,6 +142,9 @@ class HasilPembayaranData {
             if (jam.isNotEmpty) jam,
           ].join(', ');
 
+    double? toDouble(dynamic v) =>
+        v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
+
     return HasilPembayaranData(
       kode: (j['kode'] ?? '-').toString(),
       metode: (j['metode'] ?? 'Midtrans').toString(),
@@ -135,6 +154,14 @@ class HasilPembayaranData {
       potonganVoucher: potonganVoucher,
       total: total,
       items: items,
+      namaToko: j['penjual']?.toString(),
+      alamatToko: j['alamat']?.toString(),
+      lat: toDouble(j['lat'] ?? j['latitude']),
+      lng: toDouble(j['lng'] ?? j['longitude']),
+      status: j['status']?.toString(),
+      statusBayar: j['status_bayar']?.toString(),
+      batasAmbil: j['batas_ambil']?.toString(),
+      waktuSelesaiProduk: j['waktu_selesai_produk']?.toString(),
     );
   }
 }

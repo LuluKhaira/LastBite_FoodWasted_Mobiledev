@@ -52,7 +52,6 @@ class _HalamanPetaState extends State<HalamanPeta> {
   bool _pakaiGps = false;
   bool _loadingLokasi = true;
   bool _loadingToko = true;
-  bool _loadingRute = false;
   bool _tileError = false;
   String? _pesanLokasi;
   String? _errorToko;
@@ -64,8 +63,6 @@ class _HalamanPetaState extends State<HalamanPeta> {
 
   List<TokoPeta> _semuaToko = const [];
   TokoPeta? _tokoTerpilih;
-  TokoPeta? _tokoTujuanRute;
-  OsmRouteResult? _ruteAktif;
 
   // Pencarian alamat manual jika GPS ditolak / mati
   bool _bukaCariManual = false;
@@ -356,48 +353,26 @@ class _HalamanPetaState extends State<HalamanPeta> {
     return result;
   }
 
-  Future<void> _tampilkanRuteJalanKaki(TokoPeta toko) async {
-    setState(() {
-      _loadingRute = true;
-      _tokoTujuanRute = toko;
-      _tokoTerpilih = toko;
-    });
-
-    final route = await OsmService.getWalkingRoute(_posisiPembeli, toko.latLng);
-    if (!mounted) return;
-
-    setState(() {
-      _ruteAktif = route;
-      _loadingRute = false;
-    });
-
-    final bounds = LatLngBounds.fromPoints([_posisiPembeli, toko.latLng, ...route.points]);
-    _mapController.fitCamera(
-      CameraFit.bounds(
-        bounds: bounds,
-        padding: const EdgeInsets.fromLTRB(48, 130, 48, 280),
-      ),
-    );
-
-    if (route.isFallbackStraightLine && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: LbColors.forest,
-          content: Text(
-            'Server rute sedang sibuk. Menampilkan garis estimasi jarak langsung.',
-            style: LbText.body(12.5, color: Colors.white),
+  void _pesanPaketDariToko(TokoPeta toko) {
+    final unggulan = toko.produkUnggulan;
+    if (unggulan == null) {
+      _bukaDetailTokoSheet(toko);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DetailPaketScreen(
+          item: unggulan.toBahanItem(
+            namaToko: toko.namaUsaha,
+            inisialToko: toko.inisial,
+            fotoToko: toko.fotoProfil,
+            alamatToko: toko.alamat,
+            jarakKm: toko.jarakKm,
           ),
         ),
-      );
-    }
-  }
-
-  void _tutupRute() {
-    setState(() {
-      _ruteAktif = null;
-      _tokoTujuanRute = null;
-    });
+      ),
+    );
   }
 
   void _onCariAlamatManual(String teks) {
@@ -675,11 +650,11 @@ class _HalamanPetaState extends State<HalamanPeta> {
                     child: ElevatedButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
-                        _tampilkanRuteJalanKaki(toko);
+                        _pesanPaketDariToko(toko);
                       },
-                      icon: const Icon(Icons.directions_walk_rounded, size: 18),
+                      icon: const Icon(Icons.shopping_bag_outlined, size: 18),
                       label: Text(
-                        'Petunjuk Arah',
+                        'Pesan Paket',
                         style: LbText.heading(
                           13,
                           weight: FontWeight.w700,
@@ -820,21 +795,6 @@ class _HalamanPetaState extends State<HalamanPeta> {
                   ),
                 ],
               ),
-              if (_ruteAktif != null)
-                PolylineLayer(
-                  polylines: [
-                    Polyline(
-                      points: _ruteAktif!.points,
-                      strokeWidth: 5.5,
-                      borderStrokeWidth: 2,
-                      borderColor: Colors.white,
-                      color: const Color(0xFF2E7D32),
-                      pattern: _ruteAktif!.isFallbackStraightLine
-                          ? StrokePattern.dashed(segments: const [8, 6])
-                          : const StrokePattern.solid(),
-                    ),
-                  ],
-                ),
               MarkerLayer(
                 markers: [
                   // Marker posisi pembeli
@@ -1308,109 +1268,6 @@ class _HalamanPetaState extends State<HalamanPeta> {
                       ),
                     ),
                   ],
-
-                  // Banner Rute Jalan Kaki Aktif (OSRM)
-                  if (_loadingRute || _ruteAktif != null) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: LbColors.forest,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.14),
-                            blurRadius: 10,
-                          ),
-                        ],
-                      ),
-                      child: _loadingRute
-                          ? Row(
-                              children: [
-                                const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  'Menghitung rute jalan kaki OSRM...',
-                                  style: LbText.body(12.5,
-                                      color: Colors.white,
-                                      weight: FontWeight.w700),
-                                ),
-                              ],
-                            )
-                          : Row(
-                              children: [
-                                const Icon(Icons.directions_walk_rounded,
-                                    color: LbColors.peach, size: 22),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _tokoTujuanRute?.namaUsaha ?? 'Tujuan',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: LbText.heading(
-                                          13,
-                                          color: Colors.white,
-                                          weight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      Text(
-                                        '${OsmService.formatJarak(_ruteAktif!.distanceMeters.round())} • '
-                                        '${OsmService.formatDurasiJalan(_ruteAktif!.durationSeconds.round())}',
-                                        style: LbText.body(
-                                          12,
-                                          color: LbColors.sageLight,
-                                          weight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () {
-                                    if (_tokoTujuanRute != null) {
-                                      OsmService.openExternalMaps(
-                                        _tokoTujuanRute!.latLng,
-                                        label: _tokoTujuanRute!.namaUsaha,
-                                      );
-                                    }
-                                  },
-                                  style: TextButton.styleFrom(
-                                    backgroundColor: LbColors.sage,
-                                    foregroundColor: LbColors.forest,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Buka Maps',
-                                    style: LbText.heading(11,
-                                        weight: FontWeight.w700),
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: _tutupRute,
-                                  icon: const Icon(Icons.close_rounded,
-                                      color: Colors.white, size: 18),
-                                ),
-                              ],
-                            ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -1765,11 +1622,11 @@ class _HalamanPetaState extends State<HalamanPeta> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: () => _tampilkanRuteJalanKaki(t),
-                        icon: const Icon(Icons.directions_walk_rounded,
+                        onPressed: () => _pesanPaketDariToko(t),
+                        icon: const Icon(Icons.shopping_bag_outlined,
                             size: 16),
                         label: Text(
-                          'Petunjuk Arah',
+                          'Pesan',
                           style: LbText.heading(
                             12,
                             weight: FontWeight.w700,

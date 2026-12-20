@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/config/api_config.dart';
 import '../../../../core/tema/tema_lb.dart';
+import '../../peta/model_rute_pesanan.dart';
 import 'kotak_belum_bayar.dart';
 import 'kotak_menunggu.dart';
 import 'langkah_status.dart';
@@ -35,6 +36,8 @@ class KartuPesananAktif extends StatelessWidget {
     final belumBayar =
         p['status_bayar'] != 'lunas' && (p['total'] as int? ?? 0) > 0;
     final step = siap ? 1 : 0;
+    final ruteInfo = DataRutePesanan.fromOrderMap(p);
+    final bolehRute = ruteInfo.bolehBukaRute;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -120,9 +123,9 @@ class KartuPesananAktif extends StatelessWidget {
         Row(children: [
           Expanded(
               child: TombolLembut(
-                  icon: Icons.near_me_outlined,
-                  label: 'Buka Maps',
-                  onTap: onMaps)),
+                  icon: Icons.directions_walk_rounded,
+                  label: 'Petunjuk Arah',
+                  onTap: bolehRute ? onMaps : null)),
           const SizedBox(width: 10),
           Expanded(
               child: TombolLembut(
@@ -131,6 +134,13 @@ class KartuPesananAktif extends StatelessWidget {
                   onTap: onHubungi,
                   kuat: true)),
         ]),
+        if (!bolehRute) ...[
+          const SizedBox(height: 6),
+          Text(
+            ruteInfo.alasanTidakBisaRute,
+            style: LbText.body(11.5, color: LbColors.textGrey),
+          ),
+        ],
         // Tombol Batalkan: hanya jika masih Menunggu & belum siap
         if (!siap && !belumBayar) ...[
           const SizedBox(height: 14),

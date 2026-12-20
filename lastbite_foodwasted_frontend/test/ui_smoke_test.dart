@@ -9,7 +9,14 @@ import 'package:lastbite_foodwasted_mobiledev/features/auth/masuk_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/edit_profil_toko_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/profil/mitra_profil_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/beranda/widgets/header_beranda.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/pembayaran/halaman_pembayaran_berhasil.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/pembayaran/model_hasil_pembayaran.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/pesanan/halaman_beri_nilai.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/pesanan/widgets/kartu_pesanan.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/pesanan/widgets/kartu_riwayat.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/peta/halaman_peta.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/peta/halaman_rute_toko.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/peta/model_rute_pesanan.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/profil/halaman_edit_profil.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/profil/halaman_keamanan.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/profil/halaman_lokasi_favorit.dart';
@@ -70,9 +77,103 @@ void main() {
       const PetaPilihTitikScreen(
         initialCenter: LatLng(1.13, 104.05),
       ),
+      const HalamanPeta(denganNavbar: false),
+      HalamanPembayaranBerhasil(
+        data: HasilPembayaranData.fromJson({
+          'kode': 'LB-261220-001',
+          'metode': 'QRIS',
+          'total': 17000,
+          'penjual': 'Toko Harmoni',
+          'alamat': 'Jl. Engku Putri',
+          'lat': 1.1302,
+          'lng': 104.0531,
+          'status': 'menunggu',
+          'status_bayar': 'lunas',
+        }),
+      ),
+      const HalamanRuteToko(
+        pesanan: DataRutePesanan(
+          kode: 'LB-261220-001',
+          namaToko: 'Toko Harmoni',
+          alamat: 'Jl. Engku Putri',
+          latitude: 1.1302,
+          longitude: 104.0531,
+          status: 'siap',
+          statusBayar: 'lunas',
+          total: 17000,
+        ),
+      ),
+      const HalamanRuteToko(
+        pesanan: DataRutePesanan(
+          kode: 'LB-261220-002',
+          namaToko: 'Toko Batal',
+          alamat: 'Batam',
+          status: 'dibatalkan',
+          statusBayar: 'refund',
+          total: 17000,
+        ),
+      ),
+      const HalamanRuteToko(
+        pesanan: DataRutePesanan(
+          kode: 'LB-261220-003',
+          namaToko: 'Toko Tanpa Pin',
+          alamat: 'Batam Center',
+          status: 'menunggu',
+          statusBayar: 'lunas',
+          total: 17000,
+        ),
+      ),
     ]) {
       await tester.pumpWidget(wrap(page));
       expect(tester.takeException(), isNull, reason: 'Failed on ${page.runtimeType}');
     }
+
+    // Pastikan tombol Petunjuk Arah aktif hanya untuk pesanan valid & nonaktif untuk riwayat
+    await tester.pumpWidget(
+      wrap(
+        Scaffold(
+          body: Column(
+            children: [
+              KartuPesananAktif(
+                p: const {
+                  'kode': 'LB-001',
+                  'penjual': 'Toko A',
+                  'produk': 'Roti',
+                  'qty': 1,
+                  'status': 'siap',
+                  'status_bayar': 'lunas',
+                  'total': 10000,
+                  'alamat': 'Batam',
+                },
+                onMaps: () {},
+                onHubungi: () {},
+                onBayar: () {},
+                onCek: () {},
+                onBatal: () {},
+                onDisalin: (_) {},
+              ),
+              KartuRiwayat(
+                p: const {
+                  'kode': 'LB-002',
+                  'penjual': 'Toko A',
+                  'produk': 'Roti',
+                  'qty': 1,
+                  'status': 'selesai',
+                  'status_bayar': 'lunas',
+                  'total': 10000,
+                  'tanggal': 'Hari ini',
+                  'jam': '10.00',
+                },
+                onNota: () {},
+                onNilai: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Petunjuk Arah'), findsOneWidget);
+    expect(find.textContaining('Petunjuk Arah nonaktif'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

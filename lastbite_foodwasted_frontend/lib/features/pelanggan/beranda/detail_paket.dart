@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'api_service.dart';
 import 'beranda_widgets.dart';
 import '../pembayaran/halaman_menunggu_pembayaran.dart';
+import '../peta/halaman_rute_toko.dart';
+import '../peta/model_rute_pesanan.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // ============================================================
@@ -257,8 +259,6 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   children: [
-                    _labelRow(),
-                    const SizedBox(height: 14),
                     _hero(),
                     const SizedBox(height: 14),
                     _infoCard(),
@@ -295,17 +295,7 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
               size: 26,
             ),
           ),
-          Container(
-            width: 36,
-            height: 36,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors: [LbColors.sage, LbColors.sageDeep],
-              ),
-            ),
-            child: const Icon(Icons.eco_rounded, color: Colors.white, size: 21),
-          ),
+          const LbLogoMark(size: 36, circle: true),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -313,44 +303,13 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
               style: LbText.heading(19, weight: FontWeight.w700),
             ),
           ),
+          _roundBtn(
+            _fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            _toggleFavorit,
+            color: _fav ? LbColors.peach : LbColors.forest,
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _labelRow() {
-    return Row(
-      children: [
-        _iconBubble(Icons.eco_rounded, size: 34),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            _ternak ? 'PENYELAMATAN BAHAN ORGANIK' : 'PENYELAMATAN MAKANAN',
-            style: LbText.body(
-              12.5,
-              weight: FontWeight.w800,
-              color: LbColors.forest,
-            ).copyWith(letterSpacing: 0.6),
-          ),
-        ),
-        _roundBtn(Icons.share_outlined, () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text(
-                'Fitur bagikan segera hadir',
-                style: LbText.body(13, color: Colors.white),
-              ),
-            ),
-          );
-        }),
-        const SizedBox(width: 8),
-        _roundBtn(
-          _fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-          _toggleFavorit,
-          color: _fav ? LbColors.peach : LbColors.forest,
-        ),
-      ],
     );
   }
 
@@ -1185,7 +1144,7 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
 
     if (_total == 0) {
       setState(() => _memproses = false);
-      _tampilBerhasil(kode);
+      _tampilBerhasil(kode, hasil);
       return;
     }
 
@@ -1236,7 +1195,17 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
   }
 }
 
-  void _tampilBerhasil(String kode) {
+  void _tampilBerhasil(String kode, Map<String, dynamic> hasil) {
+    final ruteData = DataRutePesanan.fromOrderMap({
+      ...hasil,
+      'kode': kode,
+      'penjual': hasil['penjual'] ?? it.penjual,
+      'alamat': hasil['alamat'] ?? it.alamat,
+      'status': hasil['status'] ?? 'menunggu',
+      'status_bayar': hasil['status_bayar'] ?? 'lunas',
+      'total': hasil['total'] ?? _total,
+    });
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -1288,13 +1257,41 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
                   style: LbText.body(13, height: 1.4),
                 ),
                 const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => HalamanRuteToko(pesanan: ruteData),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.directions_walk_rounded, size: 19),
+                    label: Text(
+                      'Lihat Rute ke Toko',
+                      style: LbText.heading(14.5, weight: FontWeight.w700),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: LbColors.forest,
+                      side: const BorderSide(color: LbColors.forest, width: 1.4),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 GestureDetector(
                   onTap: () {
                     Navigator.pop(ctx);
                     Navigator.pop(context);
                   },
                   child: Container(
-                    height: 52,
+                    height: 50,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(28),

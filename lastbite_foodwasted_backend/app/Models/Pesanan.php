@@ -145,6 +145,9 @@ class Pesanan extends Model
             // Kode ambil hanya dibuka ke pembeli setelah status 'siap'
             'kode_ambil'        => $isSiap ? $this->kode_ambil : null,
             'batas_ambil'       => $this->batas_ambil?->toIso8601String(),
+            'waktu_selesai_produk' => ($ws = $this->getRelationValue('produk')?->waktu_selesai)
+                ? substr((string) $ws, 0, 5)
+                : null,
             'telp_toko'         => $this->mitra?->no_whatsapp,
             'lat'               => $this->mitra?->latitude,
             'lng'               => $this->mitra?->longitude,
