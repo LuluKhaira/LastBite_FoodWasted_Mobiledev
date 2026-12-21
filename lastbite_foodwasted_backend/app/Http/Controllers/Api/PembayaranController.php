@@ -50,6 +50,9 @@ class PembayaranController extends Controller
         }
         if ($total <= 0) {
             $pesanan->status_bayar = 'lunas';
+            if ($pesanan->batas_respons === null) {
+                $pesanan->batas_respons = now('Asia/Jakarta')->addMinutes((int) config('pesanan.batas_respons_menit', 15));
+            }
             $pesanan->save();
             return response()->json(['message' => 'Pesanan gratis, tidak perlu pembayaran.'], 200);
         }
@@ -238,6 +241,9 @@ class PembayaranController extends Controller
                     $locked->status = 'menunggu';
                 }
                 $locked->status_bayar = 'lunas';
+                if ($locked->batas_respons === null) {
+                    $locked->batas_respons = now('Asia/Jakarta')->addMinutes((int) config('pesanan.batas_respons_menit', 15));
+                }
                 $locked->save();
             });
             Log::info("Pesanan {$pesanan->kode} {$transactionStatus} -> Lunas.");

@@ -258,6 +258,38 @@ class ApiService {
     return List<Map<String, dynamic>>.from(d['data']);
   }
 
+  static Future<Map<String, dynamic>> getDetailPesanan(String kode) async {
+    final d = _handle(await _kirim(http.get(Uri.parse('$baseUrl/pesanan/$kode'),
+        headers: await _headers(auth: true))));
+    return Map<String, dynamic>.from(d['data'] ?? {});
+  }
+
+  static Future<Map<String, dynamic>> perbaruiLokasiPesanan(
+    String kode, {
+    required bool berbagiLokasi,
+    double? lat,
+    double? lng,
+  }) async {
+    final r = await _kirim(http.post(
+      Uri.parse('$baseUrl/pesanan/$kode/lokasi'),
+      headers: await _headers(auth: true),
+      body: jsonEncode({
+        'berbagi_lokasi': berbagiLokasi,
+        if (lat != null) 'latitude': lat,
+        if (lng != null) 'longitude': lng,
+      }),
+    ));
+    return Map<String, dynamic>.from(_handle(r));
+  }
+
+  static Future<void> hentikanLokasiPesanan(String kode) async {
+    final r = await _kirim(http.delete(
+      Uri.parse('$baseUrl/pesanan/$kode/lokasi'),
+      headers: await _headers(auth: true),
+    ));
+    _handle(r);
+  }
+
   static Future<Map<String, dynamic>> buatPesanan(
       int produkId, int qty, String metode,
       {String? catatan}) async {

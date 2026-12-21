@@ -10,6 +10,7 @@ class Pesanan extends Model
 
     const STATUS_PENDING_PAYMENT     = 'PENDING_PAYMENT';
     const STATUS_WAITING_PREPARATION = 'WAITING_PREPARATION';
+    const STATUS_IN_PREPARATION      = 'IN_PREPARATION';
     const STATUS_READY_FOR_PICKUP    = 'READY_FOR_PICKUP';
     const STATUS_COMPLETED           = 'COMPLETED';
     const STATUS_CANCELLED           = 'CANCELLED';
@@ -20,7 +21,8 @@ class Pesanan extends Model
         'metode', 'qty', 'harga_satuan', 'harga_asli_satuan', 'biaya_layanan', 'total',
         'co2', 'makanan', 'status', 'rating', 'catatan',
         'midtrans_order_id', 'status_bayar', 'bayar_kedaluwarsa_at', 'snap_redirect_url', 'nilai_sedekah',
-        'kode_ambil', 'estimasi_menit', 'siap_at', 'batas_ambil', 'diambil_at',
+        'kode_ambil', 'estimasi_menit', 'batas_respons', 'diterima_pada', 'siap_at', 'batas_ambil', 'diambil_at',
+        'dibatalkan_pada', 'alasan_batal',
     ];
 
     protected static function booted(): void
@@ -31,15 +33,45 @@ class Pesanan extends Model
     }
 
     protected $casts = [
-        'co2' => 'float', 'makanan' => 'float', 'qty' => 'integer', 'rating' => 'integer',
-        'siap_at' => 'datetime', 'batas_ambil' => 'datetime', 'diambil_at' => 'datetime',
+        'co2'                  => 'float',
+        'makanan'              => 'float',
+        'qty'                  => 'integer',
+        'rating'               => 'integer',
+        'batas_respons'        => 'datetime',
+        'diterima_pada'        => 'datetime',
+        'siap_at'              => 'datetime',
+        'batas_ambil'          => 'datetime',
+        'diambil_at'           => 'datetime',
+        'dibatalkan_pada'      => 'datetime',
         'bayar_kedaluwarsa_at' => 'datetime',
     ];
 
-    public function user()   { return $this->belongsTo(User::class); }
-    public function mitra()  { return $this->belongsTo(Mitra::class, 'id_mitra', 'id_mitra'); }
-    public function produk() { return $this->belongsTo(Produk::class, 'produk_id'); }
-    public function ulasan() { return $this->hasOne(Ulasan::class, 'id_pesanan'); }
+    public function user()          { return $this->belongsTo(User::class); }
+    public function mitra()         { return $this->belongsTo(Mitra::class, 'id_mitra', 'id_mitra'); }
+    public function produk()        { return $this->belongsTo(Produk::class, 'produk_id'); }
+    public function ulasan()        { return $this->hasOne(Ulasan::class, 'id_pesanan'); }
+    public function lokasiPembeli() { return $this->hasOne(LokasiPembeli::class, 'pesanan_id'); }
+
+    public function hitungBatasSiap(): ?\Carbon\Carbon
+    {
+        if (! $this->diterima_pada) {
+            return null;
+        }
+        $menit = (int) ($this->estimasi_menit ?: 20) + (int) config('pesanan.toleransi_siap_menit', 10);
+        return $this->diterima_pada->copy()->addMinutes($menit);
+    }
+
+    public function apakahStatusFinal(): bool
+    {
+        return in_array($this->status, [
+            'selesai',
+            'dibatalkan',
+            'ditolak',
+            'tidak_diambil',
+            self::STATUS_COMPLETED,
+            self::STATUS_CANCELLED,
+        ], true);
+    }
 
     public function getTotalAttribute(): int
     {
@@ -51,21 +83,23 @@ class Pesanan extends Model
         $t = $this->created_at ? $this->created_at->copy()->timezone('Asia/Jakarta') : now()->timezone('Asia/Jakarta');
 
         $statusEnum = match ($this->status) {
-            'siap', self::STATUS_READY_FOR_PICKUP         => self::STATUS_READY_FOR_PICKUP,
-            'selesai', self::STATUS_COMPLETED             => self::STATUS_COMPLETED,
-            'tidak_diambil'                               => 'EXPIRED_NOT_PICKED_UP',
-            'dibatalkan', self::STATUS_CANCELLED          => self::STATUS_CANCELLED,
-            default                                       => ($this->status_bayar === 'lunas' || (int) $this->total <= 0)
+            'diproses', self::STATUS_IN_PREPARATION        => self::STATUS_IN_PREPARATION,
+            'siap', self::STATUS_READY_FOR_PICKUP          => self::STATUS_READY_FOR_PICKUP,
+            'selesai', self::STATUS_COMPLETED              => self::STATUS_COMPLETED,
+            'tidak_diambil'                                => 'EXPIRED_NOT_PICKED_UP',
+            'dibatalkan', 'ditolak', self::STATUS_CANCELLED => self::STATUS_CANCELLED,
+            default                                        => ($this->status_bayar === 'lunas' || (int) $this->total <= 0)
                 ? self::STATUS_WAITING_PREPARATION
                 : self::STATUS_PENDING_PAYMENT,
         };
 
         $statusLabel = match ($statusEnum) {
             self::STATUS_PENDING_PAYMENT     => 'Menunggu Pembayaran',
-            self::STATUS_WAITING_PREPARATION => 'Menunggu Konfirmasi & Penyiapan',
+            self::STATUS_WAITING_PREPARATION => 'Menunggu Konfirmasi Toko',
+            self::STATUS_IN_PREPARATION      => 'Sedang Disiapkan',
             self::STATUS_READY_FOR_PICKUP    => 'Siap Diambil',
             self::STATUS_COMPLETED           => 'Selesai',
-            'EXPIRED_NOT_PICKED_UP'          => 'Tidak Diambil',
+            'EXPIRED_NOT_PICKED_UP'          => 'Kedaluwarsa',
             self::STATUS_CANCELLED           => $this->status_bayar === 'kedaluwarsa' ? 'Kedaluwarsa' : 'Dibatalkan',
         };
 
@@ -143,8 +177,15 @@ class Pesanan extends Model
             'estimasi_menit'    => $estMin,
             'estimasi_waktu'    => $estimasiWaktu,
             // Kode ambil hanya dibuka ke pembeli setelah status 'siap'
-            'kode_ambil'        => $isSiap ? $this->kode_ambil : null,
-            'batas_ambil'       => $this->batas_ambil?->toIso8601String(),
+            'kode_ambil'           => $isSiap ? $this->kode_ambil : null,
+            'batas_respons'        => $this->batas_respons?->copy()->timezone('Asia/Jakarta')->toIso8601String(),
+            'diterima_pada'        => $this->diterima_pada?->copy()->timezone('Asia/Jakarta')->toIso8601String(),
+            'batas_siap'           => $this->hitungBatasSiap()?->copy()->timezone('Asia/Jakarta')->toIso8601String(),
+            'batas_ambil'          => $this->batas_ambil?->copy()->timezone('Asia/Jakarta')->toIso8601String(),
+            'dibatalkan_pada'      => $this->dibatalkan_pada?->copy()->timezone('Asia/Jakarta')->toIso8601String(),
+            'alasan_batal'         => $this->alasan_batal,
+            'waktu_server'         => now('Asia/Jakarta')->toIso8601String(),
+            'berbagi_lokasi'       => (bool) ($this->lokasiPembeli?->berbagi_lokasi ?? false),
             'waktu_selesai_produk' => ($ws = $this->getRelationValue('produk')?->waktu_selesai)
                 ? substr((string) $ws, 0, 5)
                 : null,

@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:lastbite_foodwasted_mobiledev/core/widgets/hitung_mundur_pesanan.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/widgets/peta_pilih_titik_screen.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/pesanan/mitra_pesanan_detail_screen.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/pesanan/widgets/peta_lokasi_pembeli_card.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/auth/daftar_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/auth/lupa_kata_sandi_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/auth/masuk_screen.dart';
@@ -174,6 +177,79 @@ void main() {
     );
     expect(find.text('Petunjuk Arah'), findsOneWidget);
     expect(find.textContaining('Petunjuk Arah nonaktif'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Smoke test HitungMundurPesanan (server-synced countdown), MitraPesananDetailScreen, & PetaLokasiPembeliCard
+    final serverNow = DateTime.now().toUtc();
+    final batas2Menit = serverNow.add(const Duration(minutes: 2, seconds: 10));
+    await tester.pumpWidget(
+      wrap(
+        Scaffold(
+          body: Column(
+            children: [
+              HitungMundurPesanan(
+                batasIso: batas2Menit.toIso8601String(),
+                waktuServerIso: serverNow.toIso8601String(),
+                awalan: 'Sisa ',
+              ),
+              const PetaLokasiPembeliCard(
+                phoneNumber: '08123456789',
+                kodePesanan: 'LB-261221-0001',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('Sisa 02:'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      wrap(
+        MitraPesananDetailScreen(
+          phoneNumber: '08123456789',
+          data: {
+            'kode': 'LB-261221-0001',
+            'status': 'menunggu',
+            'status_enum': 'WAITING_PREPARATION',
+            'status_bayar': 'lunas',
+            'produk': 'Paket Roti',
+            'qty': 1,
+            'total': 15000,
+            'harga_satuan': 13000,
+            'biaya_layanan': 2000,
+            'batas_respons': batas2Menit.toIso8601String(),
+            'waktu_server': serverNow.toIso8601String(),
+          },
+          onAksi: (_, _) async => true,
+        ),
+      ),
+    );
+    expect(find.text('Terima'), findsOneWidget);
+    expect(find.text('Tolak'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Status final tidak menampilkan tombol aksi
+    await tester.pumpWidget(
+      wrap(
+        MitraPesananDetailScreen(
+          phoneNumber: '08123456789',
+          data: const {
+            'kode': 'LB-261221-0002',
+            'status': 'tidak_diambil',
+            'status_enum': 'EXPIRED_NOT_PICKED_UP',
+            'status_bayar': 'lunas',
+            'produk': 'Paket Roti',
+            'qty': 1,
+            'total': 15000,
+          },
+          onAksi: (_, _) async => true,
+        ),
+      ),
+    );
+    expect(find.text('Kedaluwarsa'), findsOneWidget);
+    expect(find.text('Terima'), findsNothing);
+    expect(find.text('Tandai Siap'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

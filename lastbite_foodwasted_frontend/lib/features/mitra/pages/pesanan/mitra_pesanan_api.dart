@@ -26,6 +26,25 @@ class MitraPesananApi {
     return List<Map<String, dynamic>>.from(_handle(r)['data']);
   }
 
+  static Future<Map<String, dynamic>> detail(String phone, String kode) async {
+    final r = await http
+        .post(Uri.parse('${ApiConfig.baseUrl}/mitra/pesanan/$kode'),
+            headers: _headers,
+            body: jsonEncode({'phone': phone}))
+        .timeout(const Duration(seconds: 12));
+    return Map<String, dynamic>.from(_handle(r)['data'] ?? {});
+  }
+
+  static Future<Map<String, dynamic>> lokasiPembeli(
+      String phone, String kode) async {
+    final r = await http
+        .post(Uri.parse('${ApiConfig.baseUrl}/mitra/pesanan/$kode/lokasi-pembeli'),
+            headers: _headers,
+            body: jsonEncode({'phone': phone}))
+        .timeout(const Duration(seconds: 10));
+    return Map<String, dynamic>.from(_handle(r));
+  }
+
   static Future<void> aksi(String phone, String kode, String aksi,
       {String? kodeAmbil}) async {
     final r = await http
@@ -33,7 +52,7 @@ class MitraPesananApi {
             headers: _headers,
             body: jsonEncode({
               'phone': phone,
-              if (kodeAmbil != null) 'kode_ambil': kodeAmbil,
+              'kode_ambil': ?kodeAmbil,
             }))
         .timeout(const Duration(seconds: 12));
     _handle(r);

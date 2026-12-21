@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BantuanPesanController;
 use App\Http\Controllers\Api\FaqController;
 use App\Http\Controllers\Api\KategoriController;
+use App\Http\Controllers\Api\LokasiPembeliController;
 use App\Http\Controllers\Api\MitraFavoritController;
 use App\Http\Controllers\Api\MitraRegisterController;
 use App\Http\Controllers\Api\NotifikasiController;
@@ -111,9 +112,14 @@ Route::post('/partner/orders/verify-pickup',       [MitraPesananController::clas
 Route::post('/partner/orders/{order_id}/ready',    [MitraPesananController::class, 'siap']);
 Route::post('/mitra/pesanan',                      [MitraPesananController::class, 'index']);
 Route::post('/mitra/pesanan/verify-pickup',        [MitraPesananController::class, 'ambil']);
+Route::post('/mitra/pesanan/{kode}',               [MitraPesananController::class, 'show']);
+Route::get('/mitra/pesanan/{kode}',                [MitraPesananController::class, 'show']);
+Route::post('/mitra/pesanan/{kode}/terima',        [MitraPesananController::class, 'terima']);
 Route::post('/mitra/pesanan/{kode}/siap',          [MitraPesananController::class, 'siap']);
 Route::post('/mitra/pesanan/{kode}/ambil',         [MitraPesananController::class, 'ambil']);
 Route::post('/mitra/pesanan/{kode}/tolak',         [MitraPesananController::class, 'tolak']);
+Route::post('/mitra/pesanan/{kode}/lokasi-pembeli',[LokasiPembeliController::class, 'lokasiMitra']);
+Route::get('/mitra/pesanan/{kode}/lokasi-pembeli', [LokasiPembeliController::class, 'lokasiMitra']);
 
 // Jika URL mengarah langsung ke nama file gambar produk (misal: /api/produk/xxx.png)
 Route::get('/produk/{file}', [ProdukController::class, 'tampilFoto'])
@@ -142,6 +148,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/pesanan/{kode}', [PesananController::class, 'show']);
     Route::post('/pesanan/{kode}/batal', [PesananController::class, 'batal']);
     Route::post('/orders/{order_id}/cancel', [PesananController::class, 'batal']);
+    Route::post('/pesanan/{kode}/lokasi', [LokasiPembeliController::class, 'perbaruiPelanggan'])->middleware('throttle:20,1');
+    Route::delete('/pesanan/{kode}/lokasi', [LokasiPembeliController::class, 'hentikanPelanggan']);
     Route::post('/pesanan/{kode}/rating', [PesananController::class, 'rating']);
 
     // ulasan pelanggan

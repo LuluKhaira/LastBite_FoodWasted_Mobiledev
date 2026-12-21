@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../services/osm_service.dart';
 import '../beranda/api_service.dart';
 import '../beranda/lb_nav.dart';
 import '../pembayaran/halaman_menunggu_pembayaran.dart';
@@ -10,6 +12,7 @@ import '../pembayaran/model_hasil_pembayaran.dart';
 import '../pembayaran/service_polling_pembayaran.dart';
 import '../peta/halaman_rute_toko.dart';
 import '../peta/model_rute_pesanan.dart';
+import 'halaman_detail_pesanan.dart';
 import 'widgets/dialog_pesanan.dart';
 import 'widgets/kartu_pesanan.dart';
 import 'widgets/kartu_riwayat.dart';
@@ -27,24 +30,42 @@ class PesananScreen extends StatefulWidget {
   State<PesananScreen> createState() => _PesananScreenState();
 }
 
-class _PesananScreenState extends State<PesananScreen> {
+class _PesananScreenState extends State<PesananScreen>
+    with WidgetsBindingObserver {
   List<Map<String, dynamic>> _data = [];
   bool _loading = true;
   int _tab = 0; // 0 aktif, 1 riwayat
   Timer? _timer;
+  Timer? _timerLokasi;
   bool _menyegarkan = false;
+  bool _appDiForeground = true;
+  final Set<String> _sudahDitanyaLokasi = {};
+  final Set<String> _pesananBerbagiLokasi = {};
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _muat();
     _timer =
         Timer.periodic(const Duration(seconds: 6), (_) => _muat(diam: true));
+    _timerLokasi = Timer.periodic(
+        const Duration(seconds: 20), (_) => _kirimLokasiSemuaAktif());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appDiForeground = state == AppLifecycleState.resumed;
+    if (_appDiForeground && _pesananBerbagiLokasi.isNotEmpty) {
+      _kirimLokasiSemuaAktif();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
+    _timerLokasi?.cancel();
     super.dispose();
   }
 
@@ -56,12 +77,132 @@ class _PesananScreenState extends State<PesananScreen> {
           _data = d;
           _loading = false;
         });
+        _sinkronkanBerbagiLokasi(d);
       }
     } catch (e) {
       if (mounted && !diam) {
         setState(() => _loading = false);
         _snack(e.toString().replaceFirst('Exception: ', ''));
       }
+    }
+  }
+
+  void _sinkronkanBerbagiLokasi(List<Map<String, dynamic>> list) {
+    final siapKodes = <String>{};
+    String? kodePerluDitanya;
+
+    for (final p in list) {
+      final kode = '${p['kode'] ?? ''}';
+      final st = '${p['status'] ?? ''}'.toLowerCase();
+      final isSiap = st == 'siap' || st == 'ready_for_pickup';
+      if (!isSiap || kode.isEmpty) continue;
+
+      siapKodes.add(kode);
+      if (p['berbagi_lokasi'] == true) {
+        _pesananBerbagiLokasi.add(kode);
+      } else if (!_sudahDitanyaLokasi.contains(kode) &&
+          kodePerluDitanya == null) {
+        kodePerluDitanya = kode;
+      }
+    }
+
+    // Hentikan otomatis bila pesanan sudah final / bukan siap diambil
+    _pesananBerbagiLokasi.removeWhere((k) => !siapKodes.contains(k));
+
+    if (kodePerluDitanya != null) {
+      _sudahDitanyaLokasi.add(kodePerluDitanya);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tanyaPersetujuanBerbagi(kodePerluDitanya!);
+      });
+    }
+  }
+
+  Future<void> _tanyaPersetujuanBerbagi(String kode) async {
+    final setuju = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Bagikan Lokasi ke Toko?',
+          style: LbText.heading(16, weight: FontWeight.w700),
+        ),
+        content: Text(
+          'Bagikan lokasimu ke toko agar mereka tahu kamu sedang menuju ke sana?',
+          style: LbText.body(13.5, height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Tidak'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: LbColors.forest,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text('Bagikan'),
+          ),
+        ],
+      ),
+    );
+    if (setuju == true && mounted) {
+      await _mulaiBerbagiUntuk(kode);
+    }
+  }
+
+  Future<void> _mulaiBerbagiUntuk(String kode) async {
+    final gpsRes = await OsmService.getCurrentLocation(requestPermission: true);
+    if (!mounted) return;
+
+    if (!gpsRes.isOk || gpsRes.position == null) {
+      final msg = gpsRes.status == GpsStatus.serviceDisabled
+          ? 'GPS perangkat mati. Nyalakan GPS untuk membagikan lokasi ke toko.'
+          : (gpsRes.message ?? 'Izin lokasi ditolak. Pesanan tetap berjalan normal.');
+      _snack(msg);
+      if (gpsRes.status == GpsStatus.permissionDeniedForever) {
+        await Geolocator.openAppSettings();
+      }
+      return;
+    }
+
+    setState(() => _pesananBerbagiLokasi.add(kode));
+    try {
+      await ApiService.perbaruiLokasiPesanan(
+        kode,
+        berbagiLokasi: true,
+        lat: gpsRes.position!.latitude,
+        lng: gpsRes.position!.longitude,
+      );
+      _snack('Lokasimu dibagikan ke toko');
+    } catch (_) {}
+  }
+
+  Future<void> _hentikanBerbagiUntuk(String kode) async {
+    setState(() => _pesananBerbagiLokasi.remove(kode));
+    try {
+      await ApiService.hentikanLokasiPesanan(kode);
+      _snack('Berbagi lokasi dihentikan.');
+    } catch (_) {}
+  }
+
+  Future<void> _kirimLokasiSemuaAktif() async {
+    if (!_appDiForeground || _pesananBerbagiLokasi.isEmpty) return;
+    final gps = await OsmService.getCurrentLocation(requestPermission: false);
+    if (!gps.isOk || gps.position == null) return;
+
+    for (final kode in _pesananBerbagiLokasi.toList()) {
+      try {
+        await ApiService.perbaruiLokasiPesanan(
+          kode,
+          berbagiLokasi: true,
+          lat: gps.position!.latitude,
+          lng: gps.position!.longitude,
+        );
+      } catch (_) {}
     }
   }
 
@@ -86,8 +227,10 @@ class _PesananScreenState extends State<PesananScreen> {
 
   bool _aktif(Map p) =>
       (p['status'] == 'menunggu' ||
+          p['status'] == 'diproses' ||
           p['status'] == 'siap' ||
           p['status'] == 'WAITING_PREPARATION' ||
+          p['status'] == 'IN_PREPARATION' ||
           p['status'] == 'READY_FOR_PICKUP') &&
       (p['status_bayar'] == 'lunas' ||
           p['status_bayar'] == 'menunggu' ||
@@ -178,6 +321,30 @@ class _PesananScreenState extends State<PesananScreen> {
                                   onBatal: () => _batal(p),
                                   onDisalin: (kode) => _snack(
                                       'Kode pengambilan $kode berhasil disalin'),
+                                  onWaktuHabis: () => _muat(diam: true),
+                                  sedangBerbagiLokasi: _pesananBerbagiLokasi
+                                      .contains('${p['kode'] ?? ''}'),
+                                  onToggleBerbagiLokasi: () {
+                                    final kode = '${p['kode'] ?? ''}';
+                                    if (_pesananBerbagiLokasi.contains(kode)) {
+                                      _hentikanBerbagiUntuk(kode);
+                                    } else {
+                                      _tanyaPersetujuanBerbagi(kode);
+                                    }
+                                  },
+                                  onDetail: () async {
+                                    await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            HalamanDetailPesananPelanggan(
+                                          kode: '${p['kode'] ?? ''}',
+                                          dataAwal: p,
+                                        ),
+                                      ),
+                                    );
+                                    if (mounted) _muat(diam: true);
+                                  },
                                 )
                               : KartuRiwayat(
                                   p: p,

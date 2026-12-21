@@ -765,6 +765,35 @@ class ApiService {
     }
   }
 
+  static Future<Map<String, dynamic>> terimaPesanan(
+    String phoneNumber,
+    String kode,
+  ) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/mitra/pesanan/$kode/terima'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({'phone': phoneNumber}),
+      );
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200) {
+        return {
+          'ok': true,
+          'message': data['message'] ?? 'Pesanan diterima dan sedang disiapkan.',
+          'data': data['data'],
+        };
+      }
+      return {'ok': false, 'message': data['message'] ?? _pesanError(response)};
+    } catch (e) {
+      debugPrint('Error terimaPesanan: $e');
+      return {'ok': false, 'message': 'Gagal menghubungi server.'};
+    }
+  }
+
   static Future<Map<String, dynamic>> tandaiPesananSiap(
     String phoneNumber,
     String kode,

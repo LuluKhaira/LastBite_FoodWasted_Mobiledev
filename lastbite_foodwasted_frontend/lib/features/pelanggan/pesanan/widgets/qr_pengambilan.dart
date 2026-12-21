@@ -2,31 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../core/tema/tema_lb.dart';
+import '../../../../core/widgets/hitung_mundur_pesanan.dart';
 
-/// Status: Siap Diambil (QR + kode manual + batas waktu).
+/// Status: Siap Diambil (QR + kode manual + batas waktu hitung mundur).
 class QrPengambilan extends StatelessWidget {
   final Map p;
   final ValueChanged<String> onDisalin;
+  final VoidCallback? onWaktuHabis;
 
-  const QrPengambilan({super.key, required this.p, required this.onDisalin});
+  const QrPengambilan({
+    super.key,
+    required this.p,
+    required this.onDisalin,
+    this.onWaktuHabis,
+  });
 
-  String _teksSisa() {
+  String? _jamBatasAmbil() {
     final batas = DateTime.tryParse('${p['batas_ambil']}')?.toLocal();
-    if (batas == null) return 'Ambil hari ini sebelum jam tutup toko';
-
-    final d = batas.difference(DateTime.now());
-    if (d.isNegative) return 'Batas pengambilan sudah lewat';
-
-    final j = d.inHours, m = d.inMinutes % 60;
-    final jam =
-        '${batas.hour.toString().padLeft(2, '0')}.${batas.minute.toString().padLeft(2, '0')}';
-    return 'Ambil sebelum $jam WIB (Sisa ${j > 0 ? '$j jam ' : ''}$m mnt)';
+    if (batas == null) return null;
+    return '${batas.hour.toString().padLeft(2, '0')}.${batas.minute.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
     final kode = '${p['kode_ambil'] ?? 'LB-749201'}';
-    final sisa = _teksSisa();
+    final jam = _jamBatasAmbil();
+    final batasIso = p['batas_ambil']?.toString();
+    final waktuServer = p['waktu_server']?.toString();
 
     return Container(
       width: double.infinity,
@@ -62,7 +64,7 @@ class QrPengambilan extends StatelessWidget {
             ],
           ),
           child: QrImageView(
-            data: '${p['kode']}|$kode', // Format: KodePesanan|KodeAmbil
+            data: '${p['kode']}|$kode',
             size: 190,
             eyeStyle: const QrEyeStyle(
                 eyeShape: QrEyeShape.square, color: LbColors.forest),
@@ -119,27 +121,40 @@ class QrPengambilan extends StatelessWidget {
             ),
           ]),
         ),
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-              color: const Color(0xFFFFDDD3),
-              borderRadius: BorderRadius.circular(20)),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Icon(Icons.timer_outlined,
-                size: 17, color: Color(0xFFD64933)),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                sisa,
-                textAlign: TextAlign.center,
-                style: LbText.body(12,
-                    weight: FontWeight.w700, color: const Color(0xFF9A2B1A)),
-              ),
+        const SizedBox(height: 10),
+        if (batasIso != null && batasIso.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: LbColors.peachLight,
+              borderRadius: BorderRadius.circular(14),
             ),
-          ]),
-        ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.schedule_rounded,
+                    size: 15, color: LbColors.peachDeep),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: HitungMundurPesanan(
+                    batasIso: batasIso,
+                    waktuServerIso: waktuServer,
+                    awalan: jam != null ? 'Ambil sebelum $jam, sisa ' : 'Sisa ',
+                    teksHabis: 'Batas pengambilan berakhir, memuat ulang...',
+                    onHabis: onWaktuHabis,
+                    style: LbText.body(12, weight: FontWeight.w800),
+                    warnaNormal: LbColors.peachDeep,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          Text(
+            'Ambil hari ini sebelum jam tutup toko',
+            style: LbText.body(12,
+                weight: FontWeight.w700, color: LbColors.peachDeep),
+          ),
       ]),
     );
   }

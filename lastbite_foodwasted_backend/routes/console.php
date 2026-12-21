@@ -23,3 +23,8 @@ Schedule::command('pesanan:cek-tidak-diambil')
 Schedule::command('pesanan:cek-bayar-expired')
     ->everyMinute()
     ->withoutOverlapping();
+
+// Batalkan otomatis pesanan menunggu lewat batas_respons dan diproses lewat batas siap tiap menit.
+Schedule::command('pesanan:proses-kedaluwarsa')
+    ->everyMinute()
+    ->withoutOverlapping();

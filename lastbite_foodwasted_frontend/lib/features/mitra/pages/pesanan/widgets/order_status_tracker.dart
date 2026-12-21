@@ -23,15 +23,19 @@ class OrderStatusTracker extends StatelessWidget {
 
   int get _aktif => switch (fase) {
         PesananFase.bayar => 0,
-        PesananFase.baru => 1,
+        PesananFase.baru => 0,
+        PesananFase.diproses => 1,
         PesananFase.siap => 2,
         PesananFase.selesai => 3,
+        PesananFase.kedaluwarsa => -1,
         PesananFase.batal => -1,
       };
 
   @override
   Widget build(BuildContext context) {
-    if (fase == PesananFase.batal) return const SizedBox.shrink();
+    if (fase == PesananFase.batal || fase == PesananFase.kedaluwarsa) {
+      return const SizedBox.shrink();
+    }
 
     final semuaSelesai = fase == PesananFase.selesai;
     final abu = AppColors.textSoft.withValues(alpha: 0.25);

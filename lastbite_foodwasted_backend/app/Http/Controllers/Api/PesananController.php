@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SimpanUlasanRequest;
+use App\Models\LokasiPembeli;
 use App\Models\Notifikasi;
 use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Services\ModerasiService;
+use App\Services\PembayaranRefundService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -22,7 +24,7 @@ class PesananController extends Controller
     {
         ModerasiService::prosesPesananKedaluwarsaDenganJeda();
 
-        $data = Pesanan::with(['mitra', 'produk', 'user', 'ulasan'])
+        $data = Pesanan::with(['mitra', 'produk', 'user', 'ulasan', 'lokasiPembeli'])
             ->where('user_id', $r->user()->id)
             ->latest()
             ->get()
@@ -34,7 +36,7 @@ class PesananController extends Controller
     /** GET /api/pesanan/{kode} */
     public function show(Request $r, string $kode)
     {
-        $p = Pesanan::with(['mitra', 'produk', 'user', 'ulasan'])
+        $p = Pesanan::with(['mitra', 'produk', 'user', 'ulasan', 'lokasiPembeli'])
             ->where('user_id', $r->user()->id)
             ->where(function ($q) use ($kode) {
                 $q->where('kode', $kode)->orWhere('id', $kode);
@@ -84,6 +86,10 @@ class PesananController extends Controller
             $hargaSatuan = $isSedekah ? 0 : (int) $produk->harga;
             $total = ($data['qty'] * $hargaSatuan) + $biayaLayanan;
 
+            $batasRespons = ($isSedekah || $total <= 0)
+                ? now('Asia/Jakarta')->addMinutes((int) config('pesanan.batas_respons_menit', 15))
+                : null;
+
             $baru = Pesanan::create([
                 'kode'              => $this->buatKode(),
                 'user_id'           => $r->user()->id,
@@ -103,11 +109,12 @@ class PesananController extends Controller
                 'total'             => $total,
                 'metode'            => $isSedekah ? 'Sedekah (Gratis)' : ($data['metode'] ?? 'QRIS'),
                 'status'            => 'menunggu',
-                'status_bayar'      => $isSedekah ? 'lunas' : 'belum',
+                'status_bayar'      => ($isSedekah || $total <= 0) ? 'lunas' : 'belum',
                 'makanan'           => $makanan,
                 'co2'               => round($makanan * self::FAKTOR_CO2, 2),
                 'catatan'           => $data['catatan'] ?? null,
                 'estimasi_menit'    => 20,
+                'batas_respons'     => $batasRespons,
             ]);
 
             if ($produk->id_mitra) {
@@ -165,43 +172,41 @@ class PesananController extends Controller
             })
             ->firstOrFail();
 
-        // Validasi: Cek apakah status pesanan masih WAITING_PREPARATION (menunggu)
-        if ($p->status === 'siap' || $p->status === Pesanan::STATUS_READY_FOR_PICKUP) {
+        // Validasi: Cek apakah status pesanan sudah siap atau final
+        if (in_array($p->status, ['siap', 'diproses', Pesanan::STATUS_IN_PREPARATION, Pesanan::STATUS_READY_FOR_PICKUP], true)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Pesanan tidak dapat dibatalkan karena sudah siap.',
+                'message' => 'Pesanan tidak dapat dibatalkan karena sudah diproses atau siap diambil toko.',
             ], 422);
         }
 
-        if (in_array($p->status, ['selesai', 'dibatalkan', Pesanan::STATUS_COMPLETED, Pesanan::STATUS_CANCELLED])) {
+        if ($p->apakahStatusFinal()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Pesanan sudah ' . $p->status . ' dan tidak bisa dibatalkan.',
+                'message' => 'Pesanan sudah berstatus final dan tidak bisa dibatalkan.',
             ], 422);
         }
 
         DB::transaction(function () use ($p) {
-            // 1. Restock produk
-            Produk::where('id', $p->produk_id)->increment('stok', $p->qty);
-
-            // 2. Refund jika sudah bayar
-            if ($p->status_bayar === 'lunas' && $p->midtrans_order_id && $p->total > 0) {
-                try {
-                    \Midtrans\Config::$serverKey    = config('services.midtrans.server_key');
-                    \Midtrans\Config::$isProduction = (bool) config('services.midtrans.is_production');
-                    \Midtrans\Transaction::refund($p->midtrans_order_id, [
-                        'amount' => (int) $p->total,
-                        'reason' => 'Dibatalkan oleh pelanggan',
-                    ]);
-                } catch (\Throwable $e) {
-                    Log::warning('Midtrans Refund info: ' . $e->getMessage());
+            // 1. Restock produk jika masih aktif dan belum kedaluwarsa
+            if ($p->produk_id) {
+                $produk = Produk::find($p->produk_id);
+                $masihBerlaku = $produk && $produk->aktif && (! $produk->kadaluarsa || $produk->kadaluarsa->greaterThan(now('Asia/Jakarta')));
+                if ($masihBerlaku) {
+                    $produk->increment('stok', $p->qty);
                 }
-                $p->status_bayar = 'refund';
             }
 
-            // 3. Ubah status menjadi CANCELLED
-            $p->status = 'dibatalkan';
+            // 2. Refund jika sudah bayar (lewat service bersama)
+            PembayaranRefundService::refundPenuh($p, 'Dibatalkan oleh pelanggan');
+
+            // 3. Ubah status menjadi dibatalkan & bersihkan lokasi pembeli
+            $p->status          = 'dibatalkan';
+            $p->dibatalkan_pada = now('Asia/Jakarta');
+            $p->alasan_batal    = 'dibatalkan oleh pelanggan';
             $p->save();
+
+            LokasiPembeli::where('pesanan_id', $p->id)->delete();
 
             if ($p->id_mitra) {
                 Notifikasi::kirimKeMitra(
@@ -215,7 +220,7 @@ class PesananController extends Controller
                 );
             }
 
-            Log::info("Pesanan {$p->kode} dibatalkan oleh user {$p->user_id}. Stok produk #{$p->produk_id} dikembalikan (+{$p->qty}).");
+            Log::info("Pesanan {$p->kode} dibatalkan oleh user {$p->user_id}.");
         });
 
         return response()->json([

@@ -4,30 +4,41 @@ import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
 import 'scan_ambil_pesanan_screen.dart';
 
 /// Fase pesanan yang disederhanakan agar mudah dibaca.
-enum PesananFase { bayar, baru, siap, selesai, batal }
+enum PesananFase { bayar, baru, diproses, siap, selesai, kedaluwarsa, batal }
 
 /// Tentukan fase dari data API.
-/// Backend (Pesanan::toApi) mengirim `status_enum`; kalau tidak ada, pakai `status` teks.
+/// Backend (Pesanan::toApi) mengirim `status_enum` dan `status`.
 PesananFase faseDari(Map<String, dynamic> p) {
   switch ((p['status_enum'] ?? '').toString()) {
     case 'PENDING_PAYMENT':
       return PesananFase.bayar;
     case 'WAITING_PREPARATION':
       return PesananFase.baru;
+    case 'IN_PREPARATION':
+      return PesananFase.diproses;
     case 'READY_FOR_PICKUP':
       return PesananFase.siap;
     case 'COMPLETED':
       return PesananFase.selesai;
+    case 'EXPIRED_NOT_PICKED_UP':
+      return PesananFase.kedaluwarsa;
     case 'CANCELLED':
       return PesananFase.batal;
   }
   switch ((p['status'] ?? '').toString().toLowerCase()) {
+    case 'diproses':
+    case 'in_preparation':
+      return PesananFase.diproses;
     case 'siap':
     case 'siap diambil':
     case 'siap_diambil':
       return PesananFase.siap;
     case 'selesai':
       return PesananFase.selesai;
+    case 'tidak_diambil':
+    case 'kedaluwarsa':
+    case 'expired_not_picked_up':
+      return PesananFase.kedaluwarsa;
     case 'dibatalkan':
     case 'ditolak':
     case 'batal':
@@ -37,11 +48,18 @@ PesananFase faseDari(Map<String, dynamic> p) {
 }
 
 extension PesananFaseX on PesananFase {
+  bool get isFinal =>
+      this == PesananFase.selesai ||
+      this == PesananFase.kedaluwarsa ||
+      this == PesananFase.batal;
+
   String get label => switch (this) {
         PesananFase.bayar => 'Menunggu pembayaran',
-        PesananFase.baru => 'Perlu disiapkan',
+        PesananFase.baru => 'Menunggu konfirmasi',
+        PesananFase.diproses => 'Sedang disiapkan',
         PesananFase.siap => 'Siap diambil',
         PesananFase.selesai => 'Selesai',
+        PesananFase.kedaluwarsa => 'Kedaluwarsa',
         PesananFase.batal => 'Dibatalkan',
       };
 
@@ -49,18 +67,24 @@ extension PesananFaseX on PesananFase {
   String get petunjuk => switch (this) {
         PesananFase.bayar => 'Pembeli belum membayar. Tunggu sampai lunas.',
         PesananFase.baru =>
-          'Pesanan baru! Siapkan makanannya, lalu tekan "Tandai Siap".',
+          'Pesanan baru masuk! Tekan "Terima" untuk mulai menyiapkan atau "Tolak" sebelum batas waktu habis.',
+        PesananFase.diproses =>
+          'Segera siapkan paket makanan, lalu tekan "Tandai Siap" sebelum batas waktu penyiapan berakhir.',
         PesananFase.siap =>
-          'Pembeli akan datang. Scan QR di HP pembeli saat makanan diserahkan.',
-        PesananFase.selesai => 'Pesanan sudah diambil pembeli.',
-        PesananFase.batal => 'Pesanan ini dibatalkan.',
+          'Pembeli sedang menuju toko. Selesaikan dengan scan QR atau kode manual saat makanan diambil.',
+        PesananFase.selesai => 'Pesanan sudah diambil pembeli (status final).',
+        PesananFase.kedaluwarsa =>
+          'Pesanan kedaluwarsa karena melewati batas waktu pengambilan (status final).',
+        PesananFase.batal => 'Pesanan telah dibatalkan (status final).',
       };
 
   Color get warna => switch (this) {
         PesananFase.bayar => AppColors.textSoft,
         PesananFase.baru => AppColors.orange,
+        PesananFase.diproses => const Color(0xFF0284C7),
         PesananFase.siap => AppColors.primary,
         PesananFase.selesai => AppColors.primary,
+        PesananFase.kedaluwarsa => AppColors.merah,
         PesananFase.batal => AppColors.merah,
       };
 }
@@ -85,7 +109,7 @@ Future<bool> konfirmasiTolak(BuildContext context, String kode) async {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text('Tolak pesanan ini?', style: AppColors.heading(fontSize: 17)),
       content: Text(
-        'Pesanan #$kode akan dibatalkan.',
+        'Pesanan #$kode akan dibatalkan dan dana dikembalikan penuh ke pembeli.',
         style: AppColors.body(fontSize: 14, color: AppColors.textSoft),
       ),
       actions: [

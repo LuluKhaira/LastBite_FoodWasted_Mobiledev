@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\LokasiPembeli;
 use App\Models\Mitra;
 use App\Models\Notifikasi;
 use App\Models\Pesanan;
@@ -150,6 +151,7 @@ class ModerasiService
                 }
 
                 $p->update(['status' => 'tidak_diambil']);
+                LokasiPembeli::where('pesanan_id', $p->id)->delete();
                 $jumlah++;
 
                 $user = User::where('id', $p->user_id)->lockForUpdate()->first();

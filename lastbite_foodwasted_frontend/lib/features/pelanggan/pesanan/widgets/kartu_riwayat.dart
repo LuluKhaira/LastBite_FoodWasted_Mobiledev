@@ -28,7 +28,8 @@ class KartuRiwayat extends StatelessWidget {
         ? (p['baru'] == true ? 'Baru Selesai' : 'Selesai')
         : (dibatalkan
             ? 'Dibatalkan'
-            : (tidakDiambil ? 'Tidak Diambil' : 'Gagal'));
+            : (tidakDiambil ? 'Kedaluwarsa' : 'Gagal'));
+    final alasanBatal = (p['alasan_batal'] ?? '').toString().trim();
     final metode = (p['metode'] ?? 'QRIS').toString().toUpperCase();
     final ruteInfo = DataRutePesanan.fromOrderMap(p);
 
@@ -111,8 +112,8 @@ class KartuRiwayat extends StatelessWidget {
               Expanded(
                 child: Text(
                   p['status_bayar'] == 'refund'
-                      ? 'Dana ${lbRp(p['total'] as int)} berhasil dikembalikan penuh (Refund Selesai).'
-                      : 'Pengembalian dana ${lbRp(p['total'] as int)} sedang diproses via $metode.',
+                      ? 'Dana ${lbRp(p['total'] as int)} berhasil dikembalikan penuh${alasanBatal.isNotEmpty ? ' ($alasanBatal)' : ''}.'
+                      : 'Pengembalian dana ${lbRp(p['total'] as int)} sedang diproses via $metode${alasanBatal.isNotEmpty ? ' ($alasanBatal)' : ''}.',
                   style: LbText.body(11.5,
                       weight: FontWeight.w700, color: const Color(0xFF9A2B1A)),
                 ),

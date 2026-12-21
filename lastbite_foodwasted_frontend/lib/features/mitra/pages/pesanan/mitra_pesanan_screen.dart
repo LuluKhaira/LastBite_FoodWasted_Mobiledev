@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/config/api_config.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
+import 'package:lastbite_foodwasted_mobiledev/core/widgets/hitung_mundur_pesanan.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/dashboard/mitra_dashboard_screen.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/produk/mitra_produk_screen.dart';
@@ -120,7 +121,11 @@ class _MitraPesananScreenState extends State<MitraPesananScreen> {
     if (!mounted || res['ok'] != true) return;
 
     final list = List<Map<String, dynamic>>.from(res['data'] ?? []);
-    final baru = list.where((p) => faseDari(p) == PesananFase.baru).length;
+    final baru = list
+        .where((p) =>
+            faseDari(p) == PesananFase.baru ||
+            faseDari(p) == PesananFase.diproses)
+        .length;
     final siap = list.where((p) => faseDari(p) == PesananFase.siap).length;
 
     if (baru != _jmlBaru || siap != _jmlSiap) {
@@ -164,12 +169,20 @@ class _MitraPesananScreenState extends State<MitraPesananScreen> {
     try {
       await _kirimAksi(kode, aksi);
       if (!mounted) return false;
-      _snack(aksi == 'siap' ? 'Pesanan siap diambil' : 'Pesanan ditolak');
+      final pesan = switch (aksi) {
+        'terima' => 'Pesanan diterima, silakan siapkan paket.',
+        'siap' => 'Pesanan siap diambil pembeli',
+        'tolak' => 'Pesanan ditolak & dana dikembalikan',
+        _ => 'Status pesanan diperbarui',
+      };
+      _snack(pesan);
       await _refreshSemua();
       return true;
     } catch (e) {
       if (mounted) {
         _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+        // Muat ulang otomatis apabila gagal karena status berubah / kedaluwarsa
+        await _refreshSemua();
       }
       return false;
     } finally {
@@ -561,9 +574,39 @@ class _MitraPesananScreenState extends State<MitraPesananScreen> {
                 ],
               ),
 
+              // Hitung mundur untuk status menunggu, diproses, atau siap diambil
+              if (fase == PesananFase.baru &&
+                  p['batas_respons'] != null &&
+                  '${p['batas_respons']}'.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                _badgeHitungMundur(
+                  awalan: 'Konfirmasi dalam ',
+                  batasIso: '${p['batas_respons']}',
+                  waktuServerIso: p['waktu_server']?.toString(),
+                ),
+              ] else if (fase == PesananFase.diproses &&
+                  p['batas_siap'] != null &&
+                  '${p['batas_siap']}'.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                _badgeHitungMundur(
+                  awalan: 'Siapkan dalam ',
+                  batasIso: '${p['batas_siap']}',
+                  waktuServerIso: p['waktu_server']?.toString(),
+                ),
+              ] else if (fase == PesananFase.siap &&
+                  p['batas_ambil'] != null &&
+                  '${p['batas_ambil']}'.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                _badgeHitungMundur(
+                  awalan: 'Batas ambil ',
+                  batasIso: '${p['batas_ambil']}',
+                  waktuServerIso: p['waktu_server']?.toString(),
+                ),
+              ],
+
               // Status tracker pesanan
-              if (fase != PesananFase.batal && fase != PesananFase.bayar) ...[
-                const SizedBox(height: 18),
+              if (!fase.isFinal && fase != PesananFase.bayar) ...[
+                const SizedBox(height: 16),
                 OrderStatusTracker(fase: fase),
               ],
 
@@ -573,6 +616,49 @@ class _MitraPesananScreenState extends State<MitraPesananScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _badgeHitungMundur({
+    required String awalan,
+    required String batasIso,
+    required String? waktuServerIso,
+  }) {
+    return HitungMundurPesanan(
+      batasIso: batasIso,
+      waktuServerIso: waktuServerIso,
+      onHabis: _refreshSemua,
+      builder: (context, sisaTeks, hampirHabis, sudahHabis) {
+        final merah = hampirHabis || sudahHabis;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: merah
+                ? AppColors.merah.withValues(alpha: 0.12)
+                : AppColors.hijauMuda.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.timer_outlined,
+                size: 15,
+                color: merah ? AppColors.merah : AppColors.hijauTua,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                sudahHabis ? 'Waktu habis, memperbarui...' : '$awalan$sisaTeks',
+                style: AppColors.body(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: merah ? AppColors.merah : AppColors.hijauTua,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -589,7 +675,7 @@ class _MitraPesananScreenState extends State<MitraPesananScreen> {
         const SizedBox(height: 16),
         Row(
           children: [
-            // Tombol Tolak (Outline / Clean)
+            // Tombol Tolak
             Expanded(
               flex: 2,
               child: SizedBox(
@@ -598,7 +684,7 @@ class _MitraPesananScreenState extends State<MitraPesananScreen> {
                   onPressed: loading ? null : () => _tolakDariKartu(kode),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(
-                      color: Colors.grey.shade300, // Abu-abu halus
+                      color: Colors.grey.shade300,
                       width: 1.5,
                     ),
                     shape: RoundedRectangleBorder(
@@ -618,13 +704,13 @@ class _MitraPesananScreenState extends State<MitraPesananScreen> {
               ),
             ),
             const SizedBox(width: 12),
-            // Tombol Tandai Siap (Solid Hijau / Clean)
+            // Tombol Terima
             Expanded(
               flex: 3,
               child: SizedBox(
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: loading ? null : () => _aksi(kode, 'siap'),
+                  onPressed: loading ? null : () => _aksi(kode, 'terima'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     elevation: 0,
@@ -642,17 +728,59 @@ class _MitraPesananScreenState extends State<MitraPesananScreen> {
                           ),
                         )
                       : Text(
-                          'Tandai Siap',
+                          'Terima',
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white, // Teks Putih
+                            color: Colors.white,
                           ),
                         ),
                 ),
               ),
             ),
           ],
+        ),
+      ];
+    }
+
+    if (fase == PesananFase.diproses) {
+      return [
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: ElevatedButton.icon(
+            onPressed: loading ? null : () => _aksi(kode, 'siap'),
+            icon: loading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : const Icon(
+                    Icons.shopping_bag_rounded,
+                    size: 19,
+                    color: Colors.white,
+                  ),
+            label: Text(
+              'Tandai Siap',
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
         ),
       ];
     }
