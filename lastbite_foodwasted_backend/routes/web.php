@@ -41,7 +41,8 @@ Route::middleware(AdminAuth::class)->group(function () {
     Route::post('/admin/produk/{produk}/peringatan', [ManajemenController::class, 'peringatanProduk'])->name('admin.produk.peringatan');
     Route::get('/admin/pesanan', [ManajemenController::class, 'pesanan'])->name('admin.pesanan');
     Route::get('/admin/laporan', fn () => redirect()->route('admin.dashboard', request()->query()))->name('admin.laporan');
-    Route::get('/admin/laporan/ekspor-csv', [LaporanController::class, 'eksporCsv'])->name('admin.laporan.ekspor');
+    Route::get('/admin/laporan/ekspor-excel', [LaporanController::class, 'eksporExcel'])->name('admin.laporan.eksporExcel');
+    Route::get('/admin/laporan/ekspor-pdf', [LaporanController::class, 'eksporPdf'])->name('admin.laporan.eksporPdf');
 
     // Aturan harga (dinonaktifkan - dialihkan ke dashboard)
     Route::get('/admin/aturan-harga', fn () => redirect()->route('admin.dashboard'))->name('admin.aturan');

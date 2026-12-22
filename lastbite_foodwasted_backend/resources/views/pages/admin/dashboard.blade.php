@@ -36,7 +36,7 @@
         </div>
     @endif
 
-    {{-- 1 & 2: Sapaan, Filter Periode, dan Ekspor CSV --}}
+    {{-- 1 & 2: Sapaan, Filter Periode, dan Ekspor Laporan --}}
     @include('pages.admin.bagian.filter_periode')
 
     {{-- Grid Utama: Laporan & Statistik (Kiri/Utama) + Antrean & Moderasi (Kanan/Ringkas) --}}

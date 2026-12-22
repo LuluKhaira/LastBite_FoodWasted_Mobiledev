@@ -3,20 +3,23 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\EksporLaporanExcel;
+use App\Services\EksporLaporanPdf;
 use App\Services\LaporanStatistikService;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class LaporanController extends Controller
 {
     public function __construct(
-        private readonly LaporanStatistikService $laporanService
+        private readonly LaporanStatistikService $laporanService,
+        private readonly EksporLaporanExcel $eksporExcelService,
+        private readonly EksporLaporanPdf $eksporPdfService
     ) {}
 
     /**
-     * Ekspor data tabel laporan transaksi ke format CSV sesuai filter periode aktif.
+     * Ekspor data tabel laporan transaksi ke format Excel (.xlsx) sesuai filter periode aktif.
      */
-    public function eksporCsv(Request $request)
+    public function eksporExcel(Request $request)
     {
         $filter = $this->laporanService->siapkanPeriode($request);
 
@@ -26,67 +29,32 @@ class LaporanController extends Controller
                 ->withErrors(['periode' => $filter['pesanError']]);
         }
 
-        $namaFile = sprintf(
-            'laporan-transaksi-lastbite-%s-sd-%s.csv',
-            $filter['mulai']->format('Ymd'),
-            $filter['akhir']->format('Ymd')
-        );
+        $hasil = $this->eksporExcelService->buatFile($filter['mulai'], $filter['akhir']);
 
-        $query = $this->laporanService->queryLaporanTransaksi(
-            $filter['mulai'],
-            $filter['akhir']
-        );
-
-        return response()->streamDownload(function () use ($query) {
-            $out = fopen('php://output', 'w');
-            // UTF-8 BOM agar Excel membaca karakter Indonesia dengan benar.
-            fwrite($out, "\xEF\xBB\xBF");
-
-            fputcsv($out, [
-                'ID Pesanan',
-                'Tanggal',
-                'Mitra',
-                'Produk',
-                'Kategori',
-                'Porsi',
-                'Total (Rp)',
-                'Biaya Admin (Rp)',
-                'Status',
-            ]);
-
-            foreach ($query->cursor() as $row) {
-                $statusInfo = LaporanStatistikService::infoStatus((string) $row->status);
-                $tanggal = $row->created_at
-                    ? Carbon::parse($row->created_at)->timezone('Asia/Jakarta')->format('Y-m-d H:i')
-                    : '-';
-
-                fputcsv($out, [
-                    $this->amanCsv((string) $row->kode),
-                    $tanggal,
-                    $this->amanCsv((string) $row->nama_mitra),
-                    $this->amanCsv((string) $row->produk),
-                    $this->amanCsv((string) $row->nama_kategori),
-                    (int) $row->qty,
-                    (int) $row->total,
-                    (int) $row->biaya_layanan,
-                    $statusInfo['label'],
-                ]);
-            }
-
-            fclose($out);
-        }, $namaFile, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
+        return response()->download($hasil['path'], $hasil['namaFile'], [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 
     /**
-     * Cegah CSV formula injection pada sel teks.
+     * Ekspor data tabel laporan transaksi ke format PDF sesuai filter periode aktif.
      */
-    private function amanCsv(string $nilai): string
+    public function eksporPdf(Request $request)
     {
-        if ($nilai !== '' && in_array($nilai[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
-            return "'" . $nilai;
+        $filter = $this->laporanService->siapkanPeriode($request);
+
+        if (! $filter['valid']) {
+            return redirect()
+                ->route('admin.dashboard', $request->only(['periode', 'dari', 'sampai']))
+                ->withErrors(['periode' => $filter['pesanError']]);
         }
-        return $nilai;
+
+        $hasil = $this->eksporPdfService->buatPdf($filter['mulai'], $filter['akhir']);
+
+        return response()->streamDownload(function () use ($hasil) {
+            echo $hasil['konten'];
+        }, $hasil['namaFile'], [
+            'Content-Type' => 'application/pdf',
+        ]);
     }
 }

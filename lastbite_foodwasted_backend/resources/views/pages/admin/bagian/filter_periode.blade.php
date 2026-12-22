@@ -9,15 +9,11 @@
 @endphp
 
 <section class="rounded-3xl bg-white p-6 shadow-sm border border-[#A7C957]/30 space-y-5"
-         x-data="{ tampilCustom: {{ $periodeAktif === 'custom' ? 'true' : 'false' }} }">
+         x-data="{ tampilCustom: {{ $periodeAktif === 'custom' ? 'true' : 'false' }}, bukaEkspor: false }">
 
-    {{-- 1. Sapaan & Ringkasan + Tombol Ekspor CSV --}}
+    {{-- 1. Sapaan & Ringkasan + Tombol Ekspor --}}
     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-            <div class="inline-flex items-center gap-2 rounded-full bg-[#A7C957]/25 px-3 py-1 text-xs font-bold text-[#2F5D34] mb-2">
-                <span class="h-2 w-2 rounded-full bg-[#2F5D34]"></span>
-                Laporan &amp; Statistik Surplus (US-16)
-            </div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-[#1D3E21] tracking-tight">
                 Selamat pagi, Admin Lastbite
             </h1>
@@ -37,11 +33,32 @@
                 </p>
             </div>
 
-            <a href="{{ route('admin.laporan.ekspor', $queryEkspor) }}"
-               class="inline-flex items-center gap-2 rounded-2xl bg-[#2F5D34] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#234927] transition">
-                <span class="material-symbols-outlined text-[19px]">download</span>
-                Ekspor CSV
-            </a>
+            <div class="relative" @click.outside="bukaEkspor = false" @keydown.escape.window="bukaEkspor = false">
+                <button type="button"
+                        @click="bukaEkspor = !bukaEkspor"
+                        :aria-expanded="bukaEkspor"
+                        class="inline-flex items-center gap-2 rounded-2xl bg-[#2F5D34] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#234927] transition cursor-pointer">
+                    <span class="material-symbols-outlined text-[19px]">download</span>
+                    Ekspor
+                    <span class="material-symbols-outlined text-[18px] transition-transform" :class="bukaEkspor ? 'rotate-180' : ''">expand_more</span>
+                </button>
+
+                <div x-cloak x-show="bukaEkspor" x-transition
+                     class="absolute right-0 z-30 mt-2 w-48 overflow-hidden rounded-2xl bg-white py-1.5 shadow-lg border border-[#A7C957]/40">
+                    <a href="{{ route('admin.laporan.eksporExcel', $queryEkspor) }}"
+                       @click="bukaEkspor = false"
+                       class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-[#1D3E21] hover:bg-[#F4F8EC] transition">
+                        <span class="material-symbols-outlined text-[18px] text-[#2F5D34]">table_view</span>
+                        <span>Excel (.xlsx)</span>
+                    </a>
+                    <a href="{{ route('admin.laporan.eksporPdf', $queryEkspor) }}"
+                       @click="bukaEkspor = false"
+                       class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-[#1D3E21] hover:bg-[#F4F8EC] transition">
+                        <span class="material-symbols-outlined text-[18px] text-[#4E7554]">description</span>
+                        <span>PDF</span>
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 

@@ -68,9 +68,19 @@
                 @php
                     $barisStatus = [
                         ['label' => 'Selesai', 'jumlah' => $status['selesai'], 'ket' => 'Dihitung ke transaksi & surplus', 'bar' => 'bg-emerald-600', 'pill' => 'bg-emerald-100 text-emerald-800'],
-                        ['label' => 'Diproses', 'jumlah' => $status['diproses'], 'ket' => 'Menunggu / siap diambil', 'bar' => 'bg-amber-500', 'pill' => 'bg-amber-100 text-amber-800'],
-                        ['label' => 'Dibatalkan', 'jumlah' => $status['dibatalkan'], 'ket' => 'Dibatalkan / tidak diambil', 'bar' => 'bg-rose-500', 'pill' => 'bg-rose-100 text-rose-700'],
+                        ['label' => 'Diproses / Menunggu', 'jumlah' => $status['diproses'], 'ket' => 'Menunggu, diproses, atau siap diambil', 'bar' => 'bg-amber-500', 'pill' => 'bg-amber-100 text-amber-800'],
+                        ['label' => 'Tidak diambil (Hangus)', 'jumlah' => $status['tidakDiambil'] ?? 0, 'ket' => 'Melewati batas waktu pengambilan', 'bar' => 'bg-slate-500', 'pill' => 'bg-slate-100 text-slate-700'],
+                        ['label' => 'Dibatalkan', 'jumlah' => $status['dibatalkan'], 'ket' => 'Dibatalkan atau ditolak', 'bar' => 'bg-rose-500', 'pill' => 'bg-rose-100 text-rose-700'],
                     ];
+                    foreach (($status['statusLainnya'] ?? []) as $lain) {
+                        $barisStatus[] = [
+                            'label'  => $lain['label'],
+                            'jumlah' => $lain['jumlah'],
+                            'ket'    => 'Status lainnya',
+                            'bar'    => 'bg-slate-400',
+                            'pill'   => 'bg-slate-100 text-slate-700',
+                        ];
+                    }
                 @endphp
                 @foreach ($barisStatus as $bs)
                     @php $pct = round(($bs['jumlah'] / $totalStatus) * 100); @endphp

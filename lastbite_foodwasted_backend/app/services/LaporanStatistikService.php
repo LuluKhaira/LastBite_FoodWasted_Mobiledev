@@ -16,16 +16,22 @@ class LaporanStatistikService
 
     public const STATUS_DIPROSES = [
         'menunggu',
+        'diproses',
         'siap',
         Pesanan::STATUS_PENDING_PAYMENT,
         Pesanan::STATUS_WAITING_PREPARATION,
+        Pesanan::STATUS_IN_PREPARATION,
         Pesanan::STATUS_READY_FOR_PICKUP,
+    ];
+
+    public const STATUS_TIDAK_DIAMBIL = [
+        'tidak_diambil',
+        'EXPIRED_NOT_PICKED_UP',
     ];
 
     public const STATUS_DIBATALKAN = [
         'dibatalkan',
         'ditolak',
-        'tidak_diambil',
         Pesanan::STATUS_CANCELLED,
     ];
 
@@ -353,29 +359,96 @@ class LaporanStatistikService
     }
 
     /**
-     * Agregasi jumlah pesanan berdasarkan bucket status: selesai, diproses, dibatalkan.
+     * Agregasi jumlah pesanan berdasarkan bucket status agar konsisten antara
+     * dashboard Status Pesanan dan blok STATUS PESANAN pada Ekspor Excel.
+     * Jumlah seluruh bucket selalu sama dengan total baris laporan.
      */
     public function ambilStatusPesanan(Carbon $mulai, Carbon $akhir): array
     {
         $selesaiSql = $this->daftarSql(self::STATUS_SELESAI);
         $diprosesSql = $this->daftarSql(self::STATUS_DIPROSES);
+        $tidakDiambilSql = $this->daftarSql(self::STATUS_TIDAK_DIAMBIL);
         $dibatalkanSql = $this->daftarSql(self::STATUS_DIBATALKAN);
+        $semuaTerpetakanSql = $this->daftarSql(array_merge(
+            self::STATUS_SELESAI,
+            self::STATUS_DIPROSES,
+            self::STATUS_TIDAK_DIAMBIL,
+            self::STATUS_DIBATALKAN
+        ));
 
         $row = DB::table('pesanans')
             ->whereBetween('created_at', [$mulai, $akhir])
             ->selectRaw("
                 SUM(CASE WHEN status IN ({$selesaiSql}) THEN 1 ELSE 0 END) as selesai,
                 SUM(CASE WHEN status IN ({$diprosesSql}) THEN 1 ELSE 0 END) as diproses,
+                SUM(CASE WHEN status IN ({$tidakDiambilSql}) THEN 1 ELSE 0 END) as tidak_diambil,
                 SUM(CASE WHEN status IN ({$dibatalkanSql}) THEN 1 ELSE 0 END) as dibatalkan,
+                SUM(CASE WHEN status NOT IN ({$semuaTerpetakanSql}) OR status IS NULL THEN 1 ELSE 0 END) as lainnya,
                 COUNT(*) as total
             ")
             ->first();
 
+        $lainnyaCount = (int) ($row->lainnya ?? 0);
+        $statusLainnya = [];
+        if ($lainnyaCount > 0) {
+            $terpetakan = array_merge(
+                self::STATUS_SELESAI,
+                self::STATUS_DIPROSES,
+                self::STATUS_TIDAK_DIAMBIL,
+                self::STATUS_DIBATALKAN
+            );
+            $statusLainnya = DB::table('pesanans')
+                ->whereBetween('created_at', [$mulai, $akhir])
+                ->where(function ($q) use ($terpetakan) {
+                    $q->whereNotIn('status', $terpetakan)->orWhereNull('status');
+                })
+                ->selectRaw("COALESCE(NULLIF(status, ''), 'lainnya') as status_raw, COUNT(*) as jumlah")
+                ->groupByRaw("COALESCE(NULLIF(status, ''), 'lainnya')")
+                ->get()
+                ->map(fn ($r) => [
+                    'status' => (string) $r->status_raw,
+                    'label'  => self::infoStatus((string) $r->status_raw)['label'],
+                    'jumlah' => (int) $r->jumlah,
+                ])
+                ->all();
+        }
+
         return [
-            'selesai'    => (int) ($row->selesai ?? 0),
-            'diproses'   => (int) ($row->diproses ?? 0),
-            'dibatalkan' => (int) ($row->dibatalkan ?? 0),
-            'total'      => (int) ($row->total ?? 0),
+            'selesai'       => (int) ($row->selesai ?? 0),
+            'diproses'      => (int) ($row->diproses ?? 0),
+            'tidakDiambil'  => (int) ($row->tidak_diambil ?? 0),
+            'dibatalkan'    => (int) ($row->dibatalkan ?? 0),
+            'lainnya'       => $lainnyaCount,
+            'statusLainnya' => $statusLainnya,
+            'total'         => (int) ($row->total ?? 0),
+        ];
+    }
+
+    /**
+     * Agregasi total semua status (porsi, nilai transaksi, biaya admin) via SQL
+     * untuk baris total tabel detail laporan.
+     */
+    public function ambilTotalSemuaStatus(Carbon $mulai, Carbon $akhir): array
+    {
+        if (! Schema::hasTable('pesanans')) {
+            return ['porsi' => 0, 'totalTransaksi' => 0, 'biayaAdmin' => 0, 'jumlahPesanan' => 0];
+        }
+
+        $row = DB::table('pesanans')
+            ->whereBetween('created_at', [$mulai, $akhir])
+            ->selectRaw('
+                COALESCE(SUM(qty), 0) as total_porsi,
+                COALESCE(SUM(total), 0) as total_transaksi,
+                COALESCE(SUM(biaya_layanan), 0) as total_biaya_admin,
+                COUNT(*) as jumlah_pesanan
+            ')
+            ->first();
+
+        return [
+            'porsi'          => (int) ($row->total_porsi ?? 0),
+            'totalTransaksi' => (float) ($row->total_transaksi ?? 0),
+            'biayaAdmin'     => (float) ($row->total_biaya_admin ?? 0),
+            'jumlahPesanan'  => (int) ($row->jumlah_pesanan ?? 0),
         ];
     }
 
@@ -410,7 +483,7 @@ class LaporanStatistikService
     }
 
     /**
-     * Query builder untuk Tabel Laporan Transaksi dan Ekspor CSV.
+     * Query builder untuk Tabel Laporan Transaksi, Ekspor Excel, dan Ekspor PDF.
      * Menampilkan seluruh status (selesai, diproses, dibatalkan) pada periode aktif.
      */
     public function queryLaporanTransaksi(Carbon $mulai, Carbon $akhir): Builder
@@ -450,11 +523,11 @@ class LaporanStatistikService
             ];
         }
 
-        if ($status === 'tidak_diambil') {
+        if (in_array($status, self::STATUS_TIDAK_DIAMBIL, true)) {
             return [
-                'kelompok' => 'dibatalkan',
-                'label'    => 'Tidak Diambil',
-                'kelas'    => 'bg-rose-100 text-rose-700',
+                'kelompok' => 'tidak_diambil',
+                'label'    => 'Tidak diambil (Hangus)',
+                'kelas'    => 'bg-slate-100 text-slate-700',
             ];
         }
 
@@ -474,10 +547,22 @@ class LaporanStatistikService
             ];
         }
 
+        if (in_array($status, self::STATUS_DIPROSES, true)) {
+            return [
+                'kelompok' => 'diproses',
+                'label'    => 'Diproses',
+                'kelas'    => 'bg-amber-100 text-amber-800',
+            ];
+        }
+
+        $labelLain = trim($status) !== ''
+            ? ucfirst(str_replace('_', ' ', trim($status)))
+            : 'Lainnya';
+
         return [
-            'kelompok' => 'diproses',
-            'label'    => 'Diproses',
-            'kelas'    => 'bg-amber-100 text-amber-800',
+            'kelompok' => 'lainnya',
+            'label'    => $labelLain,
+            'kelas'    => 'bg-slate-100 text-slate-700',
         ];
     }
 
@@ -513,10 +598,13 @@ class LaporanStatistikService
                 'komposisiKategori' => collect(),
             ],
             'statusPesanan' => [
-                'selesai'    => 0,
-                'diproses'   => 0,
-                'dibatalkan' => 0,
-                'total'      => 0,
+                'selesai'       => 0,
+                'diproses'      => 0,
+                'tidakDiambil'  => 0,
+                'dibatalkan'    => 0,
+                'lainnya'       => 0,
+                'statusLainnya' => [],
+                'total'         => 0,
             ],
             'topMitra' => collect(),
         ];
