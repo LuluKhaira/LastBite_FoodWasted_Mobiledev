@@ -7,12 +7,14 @@
     showModal: false,
     selectedMitra: null,
     modalTab: 'produk',
+    filterProduk: 'semua',
     showWarningModal: false,
     warningProduk: null,
     warningAlasan: 'gambar_kurang_bagus',
     openModal(mitra) {
         this.selectedMitra = mitra;
         this.modalTab = 'produk';
+        this.filterProduk = 'semua';
         this.showModal = true;
         document.body.classList.add('overflow-hidden');
     },
@@ -20,6 +22,19 @@
         this.showModal = false;
         this.selectedMitra = null;
         document.body.classList.remove('overflow-hidden');
+    },
+    getProduks() {
+        const list = (this.selectedMitra && this.selectedMitra.produks) ? this.selectedMitra.produks : [];
+        return list
+            .filter(p => this.filterProduk === 'semua' || (this.filterProduk === 'aktif' ? p.aktif : !p.aktif))
+            .map((p, i) => ({ p: p, i: i }))
+            .sort((a, b) => (Number(b.p.aktif) - Number(a.p.aktif)) || (a.i - b.i))
+            .map(x => x.p);
+    },
+    hitungProduk(st) {
+        const list = (this.selectedMitra && this.selectedMitra.produks) ? this.selectedMitra.produks : [];
+        if (st === 'semua') return list.length;
+        return list.filter(p => st === 'aktif' ? p.aktif : !p.aktif).length;
     },
     openWarning(produk) {
         this.warningProduk = produk;
@@ -262,9 +277,43 @@
             <div class="overflow-y-auto p-6 space-y-6">
                 {{-- ================= TAB 1: DAFTAR PRODUK ================= --}}
                 <div x-show="modalTab === 'produk'">
+                    {{-- Navbar filter status produk --}}
+                    <template x-if="selectedMitra?.produks && selectedMitra.produks.length > 0">
+                        <div class="mb-4 flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-bold text-[#4E7554] mr-1">Status Produk:</span>
+
+                            <button type="button" @click="filterProduk = 'semua'"
+                                    :class="filterProduk === 'semua' ? 'bg-[#2F5D34] text-white shadow-sm' : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'"
+                                    class="px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                                <span>Semua</span>
+                                <span class="px-1.5 rounded-full text-[10px]"
+                                      :class="filterProduk === 'semua' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'"
+                                      x-text="hitungProduk('semua')"></span>
+                            </button>
+
+                            <button type="button" @click="filterProduk = 'aktif'"
+                                    :class="filterProduk === 'aktif' ? 'bg-green-700 text-white shadow-sm' : 'bg-white text-green-800 hover:bg-green-50 border border-green-200'"
+                                    class="px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                                <span>Aktif</span>
+                                <span class="px-1.5 rounded-full text-[10px]"
+                                      :class="filterProduk === 'aktif' ? 'bg-white/20 text-white' : 'bg-green-100 text-green-800'"
+                                      x-text="hitungProduk('aktif')"></span>
+                            </button>
+
+                            <button type="button" @click="filterProduk = 'nonaktif'"
+                                    :class="filterProduk === 'nonaktif' ? 'bg-gray-600 text-white shadow-sm' : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-300'"
+                                    class="px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                                <span>Nonaktif</span>
+                                <span class="px-1.5 rounded-full text-[10px]"
+                                      :class="filterProduk === 'nonaktif' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'"
+                                      x-text="hitungProduk('nonaktif')"></span>
+                            </button>
+                        </div>
+                    </template>
+
                     <template x-if="selectedMitra?.produks && selectedMitra.produks.length > 0">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <template x-for="p in selectedMitra.produks" :key="p.id">
+                            <template x-for="p in getProduks()" :key="p.id">
                                 <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between">
                                     <div>
                                         <div class="flex items-start gap-3">
@@ -322,6 +371,15 @@
                                     </div>
                                 </div>
                             </template>
+                        </div>
+                    </template>
+
+                    {{-- Kosong karena filter (ada produk, tapi tidak ada yang cocok) --}}
+                    <template x-if="selectedMitra?.produks && selectedMitra.produks.length > 0 && getProduks().length === 0">
+                        <div class="rounded-2xl bg-[#A7C957]/15 p-8 text-center text-sm text-[#4E7554]">
+                            <span class="material-symbols-outlined text-4xl block mb-2 text-[#2F5D34]">inventory_2</span>
+                            <p class="font-extrabold text-[#2F5D34]" x-text="filterProduk === 'aktif' ? 'Tidak Ada Produk Aktif' : 'Tidak Ada Produk Nonaktif'"></p>
+                            <p class="text-xs mt-1">Coba pilih status produk yang lain.</p>
                         </div>
                     </template>
 

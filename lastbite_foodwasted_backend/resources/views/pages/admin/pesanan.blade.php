@@ -3,66 +3,144 @@
 @section('title', 'Pesanan Mitra')
 
 @section('content')
-<div class="space-y-6" x-data="{
-    showModal: false,
-    selectedMitra: null,
-    modalStatusFilter: 'semua',
-    modalDateFilter: '',
-    setStatus(st) {
-        this.modalStatusFilter = st;
-        if (st !== 'selesai') {
-            this.modalDateFilter = '';
-        }
-    },
-    openModal(mitra) {
-        this.selectedMitra = mitra;
-        this.modalStatusFilter = 'semua';
-        this.modalDateFilter = '';
-        this.showModal = true;
-        document.body.classList.add('overflow-hidden');
-    },
-    closeModal() {
-        this.showModal = false;
-        this.selectedMitra = null;
-        document.body.classList.remove('overflow-hidden');
-    },
-    getAvailableDates() {
-        if (!this.selectedMitra || !this.selectedMitra.pesanans) return [];
-        const dates = [];
-        this.selectedMitra.pesanans.filter(p => p.status === 'selesai').forEach(p => {
-            if (p.tanggal_iso && !dates.includes(p.tanggal_iso)) {
-                dates.push(p.tanggal_iso);
+{{-- Kalender tanggal (Flatpickr via CDN, versi dipin) --}}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/id.js"></script>
+
+<style>
+    /* Hari yang ada pesanan selesai: hijau */
+    .flatpickr-day.hari-ada-pesanan { background: #DCEFD3; border-color: #DCEFD3; color: #2F5D34; font-weight: 800; }
+    .flatpickr-day.hari-ada-pesanan:hover { background: #C5E3B8; border-color: #C5E3B8; }
+    /* Hari tanpa pesanan: abu, tidak bisa dipilih */
+    .flatpickr-day.hari-tanpa-pesanan,
+    .flatpickr-day.hari-tanpa-pesanan:hover { background: transparent; border-color: transparent; color: #9CA3AF; cursor: not-allowed; }
+    .flatpickr-day.prevMonthDay.hari-tanpa-pesanan,
+    .flatpickr-day.nextMonthDay.hari-tanpa-pesanan { color: #D1D5DB; }
+    /* Hari terpilih */
+    .flatpickr-day.selected,
+    .flatpickr-day.selected:hover,
+    .flatpickr-day.hari-ada-pesanan.selected { background: #2F5D34; border-color: #2F5D34; color: #fff; }
+    .flatpickr-day.today:not(.selected) { border-color: #2F5D34; }
+</style>
+
+<script>
+    function pesananMitraData() {
+        // Instance flatpickr disimpan di luar state Alpine agar tidak dibungkus proxy
+        let kalender = null;
+
+        const isoKeTanggal = (iso) => {
+            const [y, m, d] = iso.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        };
+        const tanggalKeIso = (tgl) => {
+            const y = tgl.getFullYear();
+            const m = String(tgl.getMonth() + 1).padStart(2, '0');
+            const d = String(tgl.getDate()).padStart(2, '0');
+            return y + '-' + m + '-' + d;
+        };
+
+        return {
+            showModal: false,
+            selectedMitra: null,
+            modalStatusFilter: 'semua',
+            modalDateFilter: '',
+
+            setStatus(st) {
+                this.modalStatusFilter = st;
+                // Tab Selesai: otomatis pilih tanggal terbaru yang punya pesanan
+                this.modalDateFilter = (st === 'selesai') ? (this.getAvailableDates()[0] || '') : '';
+            },
+            openModal(mitra) {
+                this.selectedMitra = mitra;
+                this.modalStatusFilter = 'semua';
+                this.modalDateFilter = '';
+                this.showModal = true;
+                document.body.classList.add('overflow-hidden');
+            },
+            closeModal() {
+                this.hancurkanKalender();
+                this.showModal = false;
+                this.selectedMitra = null;
+                document.body.classList.remove('overflow-hidden');
+            },
+
+            // Tanggal (Y-m-d) yang punya pesanan selesai, terbaru dulu
+            getAvailableDates() {
+                if (!this.selectedMitra || !this.selectedMitra.pesanans) return [];
+                const dates = [];
+                this.selectedMitra.pesanans.filter(p => p.status === 'selesai').forEach(p => {
+                    if (p.tanggal_iso && !dates.includes(p.tanggal_iso)) dates.push(p.tanggal_iso);
+                });
+                return dates.sort().reverse();
+            },
+            getDateLabel(isoDate) {
+                if (!this.selectedMitra || !this.selectedMitra.pesanans) return isoDate;
+                const found = this.selectedMitra.pesanans.find(p => p.tanggal_iso === isoDate);
+                return found ? found.tanggal : isoDate;
+            },
+            getDateCount(isoDate) {
+                if (!this.selectedMitra || !this.selectedMitra.pesanans) return 0;
+                return this.selectedMitra.pesanans.filter(p => p.status === 'selesai' && p.tanggal_iso === isoDate).length;
+            },
+            getFilteredPesanans() {
+                if (!this.selectedMitra || !this.selectedMitra.pesanans) return [];
+                return this.selectedMitra.pesanans.filter(p => {
+                    if (this.modalStatusFilter === 'semua') return true;
+                    if (p.status !== this.modalStatusFilter) return false;
+                    if (this.modalStatusFilter === 'selesai') {
+                        // Tanpa tanggal terpilih = tidak ada pesanan selesai yang bisa ditampilkan
+                        return !!this.modalDateFilter && p.tanggal_iso === this.modalDateFilter;
+                    }
+                    return true;
+                });
+            },
+            // Badge tab selalu total pesanan per status (tidak ikut filter tanggal)
+            getCount(st) {
+                if (!this.selectedMitra || !this.selectedMitra.pesanans) return 0;
+                const list = this.selectedMitra.pesanans;
+                if (st === 'semua') return list.length;
+                return list.filter(p => p.status === st).length;
+            },
+
+            // Kalender: hijau = ada pesanan, abu = tidak ada (tidak bisa dipilih)
+            initKalender(el) {
+                this.hancurkanKalender();
+                const tanggal = this.getAvailableDates();
+                if (!tanggal.length || typeof flatpickr === 'undefined') return;
+                const self = this;
+                kalender = flatpickr(el, {
+                    locale: (flatpickr.l10ns && flatpickr.l10ns.id) ? flatpickr.l10ns.id : 'default',
+                    dateFormat: 'j M Y',
+                    defaultDate: isoKeTanggal(this.modalDateFilter || tanggal[0]),
+                    enable: tanggal.map(isoKeTanggal),
+                    minDate: isoKeTanggal(tanggal[tanggal.length - 1]),
+                    maxDate: isoKeTanggal(tanggal[0]),
+                    disableMobile: true,
+                    onDayCreate(selectedDates, dateStr, fp, dayElem) {
+                        const jumlah = self.getDateCount(tanggalKeIso(dayElem.dateObj));
+                        if (jumlah > 0) {
+                            dayElem.classList.add('hari-ada-pesanan');
+                            dayElem.title = jumlah + ' pesanan selesai';
+                        } else {
+                            dayElem.classList.add('hari-tanpa-pesanan');
+                        }
+                    },
+                    onChange(selectedDates) {
+                        if (selectedDates.length) self.modalDateFilter = tanggalKeIso(selectedDates[0]);
+                    }
+                });
+            },
+            hancurkanKalender() {
+                if (kalender) {
+                    kalender.destroy();
+                    kalender = null;
+                }
             }
-        });
-        return dates.sort().reverse();
-    },
-    getDateLabel(isoDate) {
-        if (!this.selectedMitra || !this.selectedMitra.pesanans) return isoDate;
-        const found = this.selectedMitra.pesanans.find(p => p.tanggal_iso === isoDate);
-        return found ? found.tanggal : isoDate;
-    },
-    getDateCount(isoDate) {
-        if (!this.selectedMitra || !this.selectedMitra.pesanans) return 0;
-        return this.selectedMitra.pesanans.filter(p => p.status === 'selesai' && p.tanggal_iso === isoDate).length;
-    },
-    getFilteredPesanans() {
-        if (!this.selectedMitra || !this.selectedMitra.pesanans) return [];
-        return this.selectedMitra.pesanans.filter(p => {
-            const matchStatus = (this.modalStatusFilter === 'semua') || (p.status === this.modalStatusFilter);
-            const matchDate = (this.modalStatusFilter !== 'selesai' || !this.modalDateFilter) || (p.tanggal_iso === this.modalDateFilter);
-            return matchStatus && matchDate;
-        });
-    },
-    getCount(st) {
-        if (!this.selectedMitra || !this.selectedMitra.pesanans) return 0;
-        let list = this.selectedMitra.pesanans;
-        if (st === 'selesai' && this.modalDateFilter) {
-            list = list.filter(p => p.tanggal_iso === this.modalDateFilter);
-        }
-        if (st === 'semua') return list.length;
-        return list.filter(p => p.status === st).length;
+        };
     }
-}">
+</script>
+<div class="space-y-6" x-data="pesananMitraData()">
     {{-- Header & Pencarian --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -224,6 +302,8 @@
                                                 nama: '{{ addslashes($mitra->nama_usaha ?? 'Tanpa Nama') }}',
                                                 alamat: '{{ addslashes($mitra->alamat ?? '-') }}',
                                                 wa: '{{ $mitra->no_whatsapp ?? '-' }}',
+                                                foto: @js($fotoMitraUrl),
+                                                inisial: @js(strtoupper(substr($mitra->nama_usaha ?? 'MI', 0, 2))),
                                                 pesanans: @js($pesanansData)
                                             })"
                                             class="inline-flex items-center gap-1.5 rounded-xl bg-[#2F5D34] px-4 py-2 text-xs font-bold text-white hover:bg-[#235139] transition shadow-sm">
@@ -273,9 +353,15 @@
             {{-- Header Modal --}}
             <div class="flex items-start justify-between border-b border-gray-100 p-6 bg-gradient-to-r from-white to-[#F8F6F2]">
                 <div class="flex gap-4">
-                    <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#A7C957] font-extrabold text-xl text-[#2F5D34]">
-                        <span class="material-symbols-outlined text-2xl">receipt_long</span>
-                    </div>
+                    {{-- Foto profil mitra (fallback: inisial nama usaha) --}}
+                    <template x-if="selectedMitra?.foto">
+                        <img :src="selectedMitra.foto" :alt="selectedMitra.nama"
+                             class="h-12 w-12 shrink-0 rounded-2xl object-cover border border-[#A7C957]/40 bg-[#A7C957]/20">
+                    </template>
+                    <template x-if="!selectedMitra?.foto">
+                        <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#A7C957] font-extrabold text-lg text-[#2F5D34]"
+                             x-text="selectedMitra?.inisial"></div>
+                    </template>
                     <div>
                         <div class="flex items-center gap-2">
                             <h3 class="text-xl font-extrabold text-[#2F5D34]" x-text="selectedMitra?.nama"></h3>
@@ -346,41 +432,40 @@
                     </template>
                 </div>
 
-                {{-- FILTER BERDASARKAN TANGGAL PESANAN: CUMAN DI STATUS SELESAI --}}
+                {{-- FILTER TANGGAL: hanya di status Selesai --}}
                 <template x-if="modalStatusFilter === 'selesai'">
                     <div class="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-gray-200/70">
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-3">
                             <div class="flex items-center gap-1.5 text-xs font-bold text-green-900">
                                 <span class="material-symbols-outlined text-[18px] text-green-700">calendar_month</span>
                                 <span>Filter Tanggal Selesai:</span>
                             </div>
 
-                            {{-- Dropdown Pilihan Tanggal --}}
-                            <select x-model="modalDateFilter"
-                                    class="rounded-xl border border-green-300 bg-white px-3 py-1 text-xs font-semibold text-gray-800 shadow-sm focus:border-[#A7C957] focus:ring-1 focus:ring-[#A7C957] outline-none">
-                                <option value="">Semua Tanggal (<span x-text="getCount('selesai')"></span>)</option>
-                                <template x-for="d in getAvailableDates()" :key="d">
-                                    <option :value="d" x-text="getDateLabel(d) + ' (' + getDateCount(d) + ' pesanan)'"></option>
-                                </template>
-                            </select>
-
-                            {{-- Datepicker Kalender Langsung --}}
-                            <input type="date" x-model="modalDateFilter"
-                                   title="Pilih tanggal pesanan lewat kalender"
-                                   class="rounded-xl border border-green-300 bg-white px-2.5 py-1 text-xs text-gray-700 shadow-sm focus:border-[#A7C957] outline-none">
-
-                            {{-- Tombol Reset Filter Tanggal --}}
-                            <template x-if="modalDateFilter">
-                                <button type="button" @click="modalDateFilter = ''"
-                                        class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-100 transition">
-                                    <span class="material-symbols-outlined text-xs">close</span>
-                                    Reset Tanggal
-                                </button>
+                            {{-- Kalender (satu input saja) --}}
+                            <template x-if="getAvailableDates().length > 0">
+                                <input type="text" readonly x-init="initKalender($el)"
+                                       placeholder="Pilih tanggal"
+                                       title="Pilih tanggal yang ada pesanan selesai"
+                                       class="w-36 cursor-pointer rounded-xl border border-green-300 bg-white px-3 py-1 text-xs font-semibold text-gray-800 shadow-sm focus:border-[#A7C957] focus:ring-1 focus:ring-[#A7C957] outline-none">
                             </template>
+                            <template x-if="getAvailableDates().length === 0">
+                                <span class="text-xs italic text-gray-500">Belum ada pesanan selesai</span>
+                            </template>
+
+                            {{-- Keterangan (teks biasa, bukan tombol) --}}
+                            <p class="flex items-center gap-1 text-[11px] italic text-[#4E7554] select-none cursor-default">
+                                <span class="material-symbols-outlined text-[14px]">info</span>
+                                Tanggal berwarna hijau = ada pesanan. Tanggal abu = tidak ada pesanan.
+                            </p>
                         </div>
 
                         <div class="text-[11px] text-[#4E7554]">
-                            Menampilkan <strong class="text-green-800 font-extrabold" x-text="getFilteredPesanans().length"></strong> pesanan selesai
+                            <template x-if="modalDateFilter">
+                                <span>Menampilkan <strong class="text-green-800 font-extrabold" x-text="getFilteredPesanans().length"></strong> pesanan selesai pada <strong class="text-green-800 font-extrabold" x-text="getDateLabel(modalDateFilter)"></strong></span>
+                            </template>
+                            <template x-if="!modalDateFilter">
+                                <span>Belum ada pesanan selesai</span>
+                            </template>
                         </div>
                     </div>
                 </template>
@@ -471,9 +556,12 @@
                         <p class="font-extrabold text-[#2F5D34]">Tidak Ada Pesanan pada Filter Ini</p>
                         <p class="text-xs mt-1">
                             <template x-if="modalDateFilter">
-                                <span>Tidak ditemukan pesanan pada tanggal <strong x-text="modalDateFilter"></strong>. Silakan pilih tanggal lain atau reset filter tanggal.</span>
+                                <span>Tidak ditemukan pesanan pada tanggal <strong x-text="modalDateFilter"></strong>. Silakan pilih tanggal lain.</span>
                             </template>
-                            <template x-if="!modalDateFilter">
+                            <template x-if="!modalDateFilter && modalStatusFilter === 'selesai'">
+                                <span>Belum ada pesanan selesai.</span>
+                            </template>
+                            <template x-if="!modalDateFilter && modalStatusFilter !== 'selesai'">
                                 <span>Tidak ada pesanan dengan status ini.</span>
                             </template>
                         </p>

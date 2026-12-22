@@ -4,25 +4,17 @@
 
 @section('content')
 @php
-    $petaIkonMaterial = [
-        'Roti & Pastry' => 'bakery_dining',
-        'Roti Tawar'    => 'breakfast_dining',
-        'Siap Santap'   => 'lunch_dining',
-        'Sayur & Buah'  => 'nutrition',
-        'Olahan Dapur'  => 'skillet',
-    ];
 
     $totalSemua     = $kategoris->count();
     $aktifDimakan   = (int) ($kuotaAktif['dimakan'] ?? 0);
     $aktifOlahan    = (int) ($kuotaAktif['olahan_dapur'] ?? 0);
 
-    $kategoriPayload = $kategoris->map(function ($k) use ($petaIkonMaterial, $jumlahProduk) {
+    $kategoriPayload = $kategoris->map(function ($k) use ($jumlahProduk) {
         return [
             'id'                  => $k->id,
             'nama'                => $k->nama,
             'tipe'                => $k->tipe,
             'icon'                => $k->icon ?? '',
-            'material_icon'       => $petaIkonMaterial[$k->nama] ?? null,
             'tujuan_id'           => $k->tujuan_id,
             'harga_per_kg'        => (int) ($k->harga_per_kg ?? 0),
             'urutan'              => (int) ($k->urutan ?? 0),
@@ -154,7 +146,7 @@
     @endif
 
     {{-- Tabs Filter Kelompok --}}
-    <div class="flex items-center gap-6 overflow-x-auto border-b border-[#E5E7EB]">
+    <div class="flex flex-wrap items-center gap-x-6 border-b border-[#E5E7EB]">
         <button type="button" @click="tab = 'semua'"
                 :class="tab === 'semua'
                     ? 'border-[#0B3B24] text-[#0F2419] font-semibold'
@@ -209,7 +201,7 @@
                 @forelse($kategoris as $kat)
                     @php
                         $isOlahan = $kat->tipe === 'olahan_dapur';
-                        $matIcon  = $petaIkonMaterial[$kat->nama] ?? null;
+                        $ikonKat  = trim((string) $kat->icon);
                         $jmlProd  = (int) ($jumlahProduk[$kat->id] ?? 0);
                         $rowJson  = $kategoriPayload->firstWhere('id', $kat->id);
                         $dropUp   = $loop->remaining < 2;
@@ -220,14 +212,14 @@
                         <td class="px-6 py-3.5">
                             <div class="flex items-center gap-3.5">
                                 <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl {{ $isOlahan ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#F3F4F2] text-[#374151]' }}">
-                                    @if($matIcon)
-                                        <span class="material-symbols-outlined text-[20px]">{{ $matIcon }}</span>
-                                    @elseif(preg_match('/^[a-z0-9_]+$/', (string) $kat->icon))
-                                        <span class="material-symbols-outlined text-[20px]">{{ $kat->icon }}</span>
-                                    @elseif(!empty($kat->icon))
-                                        <span class="text-lg leading-none">{{ $kat->icon }}</span>
+                                    {{-- Ikon sesuai yang diinput admin (emoji) --}}
+                                    @if($ikonKat === '')
+                                        <span class="text-xl leading-none">🍽️</span>
+                                    @elseif(preg_match('/^[a-z0-9_]+$/', $ikonKat))
+                                        {{-- data lama: nama ikon Material --}}
+                                        <span class="material-symbols-outlined text-[20px]">{{ $ikonKat }}</span>
                                     @else
-                                        <span class="material-symbols-outlined text-[20px]">category</span>
+                                        <span class="text-xl leading-none">{{ $ikonKat }}</span>
                                     @endif
                                 </div>
                                 <div class="min-w-0">
@@ -343,7 +335,7 @@
         @forelse($kategoris as $kat)
             @php
                 $isOlahan = $kat->tipe === 'olahan_dapur';
-                $matIcon  = $petaIkonMaterial[$kat->nama] ?? null;
+                $ikonKat  = trim((string) $kat->icon);
                 $jmlProd  = (int) ($jumlahProduk[$kat->id] ?? 0);
                 $rowJson  = $kategoriPayload->firstWhere('id', $kat->id);
             @endphp
@@ -352,12 +344,12 @@
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl {{ $isOlahan ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#F3F4F2] text-[#374151]' }}">
-                            @if($matIcon)
-                                <span class="material-symbols-outlined text-[20px]">{{ $matIcon }}</span>
-                            @elseif(!empty($kat->icon))
-                                <span class="text-lg leading-none">{{ $kat->icon }}</span>
+                            @if($ikonKat === '')
+                                <span class="text-xl leading-none">🍽️</span>
+                            @elseif(preg_match('/^[a-z0-9_]+$/', $ikonKat))
+                                <span class="material-symbols-outlined text-[20px]">{{ $ikonKat }}</span>
                             @else
-                                <span class="material-symbols-outlined text-[20px]">category</span>
+                                <span class="text-xl leading-none">{{ $ikonKat }}</span>
                             @endif
                         </div>
                         <div class="min-w-0">
