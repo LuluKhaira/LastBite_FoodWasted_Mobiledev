@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 import 'models/produk_model.dart';
+import 'widgets/detail_paket_fields.dart';
 
 class _UI {
   static Color get primaryText =>
@@ -36,30 +37,41 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
   Produk? _dataProduk;
 
   late TextEditingController _namaCtrl;
+  late TextEditingController _porsiCtrl;
+  late TextEditingController _detailIsiCtrl;
   late TextEditingController _deskripsiCtrl;
   late TextEditingController _hargaCtrl;
   late TextEditingController _hargaAsliCtrl;
-  late TextEditingController _stokCtrl;
+  late int _stokPaket;
 
   @override
   void initState() {
     super.initState();
     _dataProduk = widget.produk;
     _namaCtrl = TextEditingController(text: _dataProduk!.nama);
+    _porsiCtrl = TextEditingController(
+      text: _dataProduk!.porsiPerPaket != null
+          ? '${_dataProduk!.porsiPerPaket}'
+          : '',
+    );
+    _detailIsiCtrl = TextEditingController(
+      text: _dataProduk!.detailIsiPaket ?? '',
+    );
     _deskripsiCtrl = TextEditingController(text: _dataProduk!.deskripsi);
     _hargaCtrl = TextEditingController(text: _dataProduk!.harga.toString());
     _hargaAsliCtrl =
         TextEditingController(text: _dataProduk!.hargaAsli.toString());
-    _stokCtrl = TextEditingController(text: _dataProduk!.stok.toString());
+    _stokPaket = _dataProduk!.stokPaket < 1 ? 1 : _dataProduk!.stokPaket;
   }
 
   @override
   void dispose() {
     _namaCtrl.dispose();
+    _porsiCtrl.dispose();
+    _detailIsiCtrl.dispose();
     _deskripsiCtrl.dispose();
     _hargaCtrl.dispose();
     _hargaAsliCtrl.dispose();
-    _stokCtrl.dispose();
     super.dispose();
   }
 
@@ -76,7 +88,29 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
 
   Future<void> _simpanPerubahan() async {
     if (_namaCtrl.text.trim().isEmpty) {
-      _tampilkanPesan('Nama produk tidak boleh kosong!', isError: true);
+      _tampilkanPesan('Judul penawaran wajib diisi!', isError: true);
+      return;
+    }
+
+    if (_stokPaket < 1) {
+      _tampilkanPesan('Jumlah paket tersedia minimal 1.', isError: true);
+      return;
+    }
+
+    int? porsiPerPaket;
+    final porsiRaw = _porsiCtrl.text.trim();
+    if (porsiRaw.isNotEmpty) {
+      final parsedPorsi = int.tryParse(porsiRaw);
+      if (parsedPorsi == null || parsedPorsi < 1) {
+        _tampilkanPesan('Porsi per paket minimal 1 orang.', isError: true);
+        return;
+      }
+      porsiPerPaket = parsedPorsi;
+    }
+
+    final detailIsi = _detailIsiCtrl.text.trim();
+    if (hitungKataTeks(detailIsi) > InputDetailIsiPaketField.batasKata) {
+      _tampilkanPesan('Detail isi paket maksimal 150 kata.', isError: true);
       return;
     }
 
@@ -85,9 +119,19 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
         isSedekah ? 0 : (int.tryParse(_hargaAsliCtrl.text.replaceAll('.', '')) ?? 0);
     final hargaInput =
         isSedekah ? 0 : (int.tryParse(_hargaCtrl.text.replaceAll('.', '')) ?? 0);
-    if (!isSedekah && hargaAsliInput > 0 && hargaInput > hargaAsliInput) {
-      _tampilkanPesan('Harga jual tidak boleh lebih mahal dari harga asli!', isError: true);
-      return;
+    if (!isSedekah) {
+      if (hargaAsliInput <= 0) {
+        _tampilkanPesan('Harga normal produk harus lebih dari Rp 0.', isError: true);
+        return;
+      }
+      if (hargaInput <= 0) {
+        _tampilkanPesan('Harga rescue harus lebih dari Rp 0.', isError: true);
+        return;
+      }
+      if (hargaInput > hargaAsliInput) {
+        _tampilkanPesan('Harga rescue tidak boleh melebihi harga normal produk!', isError: true);
+        return;
+      }
     }
 
     setState(() => _isSaving = true);
@@ -99,7 +143,10 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
       deskripsi: _deskripsiCtrl.text.trim(),
       hargaAsli: hargaAsliInput,
       harga: hargaInput,
-      stok: int.tryParse(_stokCtrl.text) ?? 0,
+      stok: _stokPaket,
+      stokPaket: _stokPaket,
+      porsiPerPaket: porsiPerPaket,
+      detailIsiPaket: detailIsi,
       bersediaDialihkan: false,
       targetKategoriPengalihan: null,
       perkiraanBeratPerPaket: null,
@@ -108,22 +155,27 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
     if (!mounted) return;
 
     if (hasil['ok'] == true) {
+      final kuotaBaru =
+          _stokPaket > _dataProduk!.kuota ? _stokPaket : _dataProduk!.kuota;
       setState(() {
         _isSaving = false;
         _isEditMode = false;
         _dataProduk = Produk(
           id: _dataProduk!.id,
-          nama: _namaCtrl.text,
-          deskripsi: _deskripsiCtrl.text,
+          nama: _namaCtrl.text.trim(),
+          deskripsi: _deskripsiCtrl.text.trim(),
           harga: hargaInput,
           hargaAsli: hargaAsliInput,
-          stok: int.tryParse(_stokCtrl.text) ?? _dataProduk!.stok,
+          stok: _stokPaket,
+          stokPaket: _stokPaket,
+          porsiPerPaket: porsiPerPaket,
+          detailIsiPaket: detailIsi.isEmpty ? null : detailIsi,
           tipe: _dataProduk!.tipe,
           kategori: _dataProduk!.kategori,
           skemaHarga: _dataProduk!.skemaHarga,
           gambar: _dataProduk!.gambar,
           satuan: _dataProduk!.satuan,
-          kuota: _dataProduk!.kuota,
+          kuota: kuotaBaru,
           waktuMulai: _dataProduk!.waktuMulai,
           waktuSelesai: _dataProduk!.waktuSelesai,
           rating: _dataProduk!.rating,
@@ -314,14 +366,67 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  if (_isEditMode)
-                    _buildTextField(_namaCtrl, 'Nama Produk')
-                  else
+                  if (_isEditMode) ...[
+                    _buildTextField(_namaCtrl, 'Judul Penawaran'),
+                    const SizedBox(height: 12),
+                    StepperJumlahPaketField(
+                      jumlah: _stokPaket,
+                      modeEdit: true,
+                      onChanged: (v) =>
+                          setState(() => _stokPaket = v < 1 ? 1 : v),
+                    ),
+                    const SizedBox(height: 14),
+                    InputPorsiPaketField(
+                      controller: _porsiCtrl,
+                      modeEdit: true,
+                    ),
+                    const SizedBox(height: 14),
+                    InputDetailIsiPaketField(
+                      controller: _detailIsiCtrl,
+                      modeEdit: true,
+                    ),
+                  ] else ...[
                     Text(_dataProduk!.nama,
                         style: AppColors.heading(fontSize: 24)),
+                    if (_dataProduk!.detailIsiPaket != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: _UI.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Detail Isi Paket',
+                              style: AppColors.body(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: _UI.textSoft,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _dataProduk!.detailIsiPaket!,
+                              style: AppColors.body(
+                                fontSize: 13.5,
+                                color: AppColors.textDark,
+                                height: 1.45,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: 8),
                   if (_isEditMode)
-                    _buildTextField(_deskripsiCtrl, 'Deskripsi', maxLines: 3)
+                    _buildTextField(_deskripsiCtrl, 'Catatan & Alergen',
+                        maxLines: 3)
                   else
                     Text(_dataProduk!.deskripsi,
                         style: AppColors.body(
@@ -361,7 +466,7 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                         children: [
                           Expanded(
                               child: _buildTextField(
-                                  _hargaAsliCtrl, 'Harga Asli',
+                                  _hargaAsliCtrl, 'Harga Normal',
                                   isNumber: true)),
                           const SizedBox(width: 10),
                           Expanded(
@@ -416,14 +521,17 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                         border: Border.all(color: _UI.border)),
                     child: Column(
                       children: [
-                        if (_isEditMode)
-                          _buildTextField(_stokCtrl, 'Jumlah Stok',
-                              isNumber: true)
-                        else
+                        _buildInfoRow(
+                            Icons.inventory_2_outlined,
+                            'Jumlah Paket Tersedia',
+                            '${_dataProduk!.stokPaket} ${_satuanBersih(_dataProduk!.satuan)}'),
+                        if (_dataProduk!.porsiPerPaket != null) ...[
+                          const Divider(height: 24),
                           _buildInfoRow(
-                              Icons.inventory_2_outlined,
-                              'Kuota Tersedia',
-                              '${_dataProduk!.stok} ${_satuanBersih(_dataProduk!.satuan)}'),
+                              Icons.groups_outlined,
+                              'Porsi per Paket',
+                              '1 paket untuk ${_dataProduk!.porsiPerPaket} orang'),
+                        ],
                         const Divider(height: 24),
                         _buildInfoRow(Icons.access_time, 'Jadwal Ambil',
                             _dataProduk!.jamAmbil),
@@ -495,10 +603,15 @@ class _DetailProdukScreenState extends State<DetailProdukScreen> {
                   child: OutlinedButton(
                     onPressed: () {
                       _namaCtrl.text = _dataProduk!.nama;
+                      _porsiCtrl.text = _dataProduk!.porsiPerPaket != null
+                          ? '${_dataProduk!.porsiPerPaket}'
+                          : '';
+                      _detailIsiCtrl.text = _dataProduk!.detailIsiPaket ?? '';
                       _deskripsiCtrl.text = _dataProduk!.deskripsi;
                       _hargaCtrl.text = _dataProduk!.harga.toString();
                       _hargaAsliCtrl.text = _dataProduk!.hargaAsli.toString();
-                      _stokCtrl.text = _dataProduk!.stok.toString();
+                      _stokPaket =
+                          _dataProduk!.stokPaket < 1 ? 1 : _dataProduk!.stokPaket;
                       setState(() => _isEditMode = false);
                     },
                     style: OutlinedButton.styleFrom(

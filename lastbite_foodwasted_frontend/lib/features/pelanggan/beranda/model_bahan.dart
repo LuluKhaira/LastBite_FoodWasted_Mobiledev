@@ -28,6 +28,8 @@ class BahanItem {
   final String tipe; // 'dimakan' / 'olahan_dapur' (kategori utama produk)
   final String skemaHarga; // 'diskon' / 'sedekah'
   final bool sudahDialihkan; // produk dimakan yang kedaluwarsa -> dialihkan
+  final int? porsiPerPaket;
+  final String? detailIsiPaket;
 
   const BahanItem({
     this.id,
@@ -35,6 +37,8 @@ class BahanItem {
     this.sudahDialihkan = false,
     this.tipe = 'dimakan',
     this.skemaHarga = 'diskon',
+    this.porsiPerPaket,
+    this.detailIsiPaket,
     required this.nama,
     required this.penjual,
     required this.inisial,
@@ -106,6 +110,10 @@ class BahanItem {
       satuan: harga == 0 ? 'Gratis' : satuanBersih,
       hargaAsli: (asli != null && asli > harga) ? lbRp(asli) : null,
       alamat: (j['alamat'] ?? 'Batam Center, Kepulauan Riau').toString(),
+      porsiPerPaket: (j['porsi_per_paket'] as num?)?.toInt(),
+      detailIsiPaket: j['detail_isi_paket']?.toString().trim().isNotEmpty == true
+          ? j['detail_isi_paket'].toString().trim()
+          : null,
     );
   }
 

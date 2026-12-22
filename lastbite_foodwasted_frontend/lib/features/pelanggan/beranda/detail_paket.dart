@@ -689,7 +689,41 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          if (_ternak)
+          if ((it.detailIsiPaket ?? '').isNotEmpty || it.porsiPerPaket != null) ...[
+            if (it.porsiPerPaket != null) ...[
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: LbColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.groups_outlined,
+                        size: 16, color: LbColors.sageDeep),
+                    const SizedBox(width: 6),
+                    Text(
+                      '1 paket untuk ${it.porsiPerPaket} orang',
+                      style: LbText.body(
+                        12.5,
+                        weight: FontWeight.w700,
+                        color: LbColors.forest,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            if ((it.detailIsiPaket ?? '').isNotEmpty)
+              Text(
+                it.detailIsiPaket!,
+                style: LbText.body(13.5, color: LbColors.forest, height: 1.5),
+              ),
+          ] else if (_ternak)
             Text(
               isPupuk
                   ? 'Sisa sayur, buah, dan bahan organik ini cocok diolah menjadi kompos atau pupuk cair. Membantu mengurangi sampah dan menyuburkan tanah kebunmu.'

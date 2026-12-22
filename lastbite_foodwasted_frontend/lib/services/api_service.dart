@@ -1043,6 +1043,9 @@ class ApiService {
     required int hargaAsli,
     required int harga,
     required int stok,
+    int? stokPaket,
+    int? porsiPerPaket,
+    String? detailIsiPaket,
     required String waktuMulai,
     required String waktuSelesai,
     required String kadaluarsa,
@@ -1060,6 +1063,7 @@ class ApiService {
       );
       request.headers['Accept'] = 'application/json';
 
+      final paketJumlah = (stokPaket ?? stok) < 1 ? 1 : (stokPaket ?? stok);
       request.fields.addAll({
         'phone': phoneNumber,
         'nama': nama,
@@ -1069,14 +1073,22 @@ class ApiService {
         'skema_harga': skemaHarga,
         'harga_asli': '$hargaAsli',
         'harga': '$harga',
-        'stok': '$stok',
-        'kuota': '$stok',
+        'stok': '$paketJumlah',
+        'stok_paket': '$paketJumlah',
+        'kuota': '$paketJumlah',
         'waktu_mulai': waktuMulai,
         'waktu_selesai': waktuSelesai,
         'kadaluarsa': kadaluarsa,
         'terbit': terbit ? '1' : '0',
         'bersedia_dialihkan': bersediaDialihkan ? '1' : '0',
       });
+
+      if (porsiPerPaket != null && porsiPerPaket > 0) {
+        request.fields['porsi_per_paket'] = '$porsiPerPaket';
+      }
+      if (detailIsiPaket != null && detailIsiPaket.trim().isNotEmpty) {
+        request.fields['detail_isi_paket'] = detailIsiPaket.trim();
+      }
 
       if (bersediaDialihkan && targetKategoriPengalihan != null) {
         request.fields['target_kategori_pengalihan'] = targetKategoriPengalihan;
@@ -1127,11 +1139,15 @@ class ApiService {
     required int hargaAsli,
     required int harga,
     required int stok,
+    int? stokPaket,
+    int? porsiPerPaket,
+    String? detailIsiPaket,
     bool? bersediaDialihkan,
     String? targetKategoriPengalihan,
     double? perkiraanBeratPerPaket,
   }) async {
     try {
+      final paketJumlah = (stokPaket ?? stok) < 1 ? 1 : (stokPaket ?? stok);
       final body = <String, dynamic>{
         'phone': phoneNumber,
         'id': idProduk,
@@ -1139,7 +1155,12 @@ class ApiService {
         'deskripsi': deskripsi,
         'harga_asli': hargaAsli,
         'harga': harga,
-        'stok': stok,
+        'stok': paketJumlah,
+        'stok_paket': paketJumlah,
+        'porsi_per_paket': porsiPerPaket,
+        'detail_isi_paket': detailIsiPaket?.trim().isEmpty == true
+            ? null
+            : detailIsiPaket?.trim(),
       };
 
       if (bersediaDialihkan != null) {

@@ -196,7 +196,7 @@ class ProdukController extends Controller
 
         if (!$isSedekah && $hargaFinal > $hargaAsliVal) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'harga' => ['Harga jual tidak boleh lebih mahal dari harga asli.'],
+                'harga' => ['Harga rescue tidak boleh melebihi harga normal produk.'],
             ]);
         }
 
@@ -218,11 +218,17 @@ class ProdukController extends Controller
             }
         }
 
+        $stokPaket = (int) ($request->stok_paket ?? $request->stok ?? 1);
+        $porsiPerPaket = $request->filled('porsi_per_paket') ? (int) $request->porsi_per_paket : null;
+        $detailIsiPaket = $request->filled('detail_isi_paket') ? trim((string) $request->detail_isi_paket) : null;
+
         $produk = Produk::create([
             'id_mitra'                   => $mitra->id_mitra,
             'kategori_id'                => $kategoriModel->id,
             'nama'                       => $request->nama,
             'deskripsi'                  => $request->deskripsi ?? '-',
+            'detail_isi_paket'           => $detailIsiPaket,
+            'porsi_per_paket'            => $porsiPerPaket,
             'tipe'                       => $tipe,
             'kategori'                   => $kategoriModel->nama,
             'kategori_asli'              => $kategoriModel->nama,
@@ -232,8 +238,9 @@ class ProdukController extends Controller
             'harga'                      => $hargaFinal,
             'harga_asli'                 => $hargaAsliVal,
             'satuan'                     => '/paket',
-            'stok'                       => $request->stok,
-            'kuota'                      => $request->kuota ?? $request->stok,
+            'stok'                       => $stokPaket,
+            'stok_paket'                 => $stokPaket,
+            'kuota'                      => $request->kuota ?? $stokPaket,
             'waktu_mulai'                => $request->waktu_mulai ?? '00:00',
             'waktu_selesai'              => $request->waktu_selesai ?? '23:59',
             'aktif'                      => $request->terbit ?? 1,
@@ -248,16 +255,28 @@ class ProdukController extends Controller
     // --- EDIT PRODUK ---
     public function update(Request $request)
     {
+        if (! $request->filled('stok_paket') && $request->filled('stok')) {
+            $request->merge(['stok_paket' => $request->input('stok')]);
+        }
+
         $request->validate([
             'id'                         => 'required|numeric',
-            'nama'                       => 'required|string',
+            'nama'                       => 'required|string|max:255',
+            'deskripsi'                  => 'nullable|string',
+            'detail_isi_paket'           => Produk::aturanDetailIsiPaket(),
+            'porsi_per_paket'            => 'nullable|integer|min:1|max:100',
             'harga'                      => 'required|numeric|min:0',
             'harga_asli'                 => 'nullable|numeric|min:0',
-            'stok'                       => 'required|numeric',
+            'stok_paket'                 => 'required|integer|min:1|max:999',
+            'stok'                       => 'nullable|numeric',
             'kadaluarsa'                 => 'nullable|date',
             'bersedia_dialihkan'         => 'nullable|boolean',
             'target_kategori_pengalihan' => 'nullable|string',
             'perkiraan_berat_per_paket'  => 'nullable|numeric|min:0',
+        ], [
+            'stok_paket.required' => 'Jumlah paket tersedia wajib diisi.',
+            'stok_paket.min'      => 'Jumlah paket tersedia minimal 1.',
+            'porsi_per_paket.min' => 'Porsi per paket minimal 1 orang.',
         ]);
 
         $produk = Produk::find($request->id);
@@ -272,7 +291,7 @@ class ProdukController extends Controller
             $hargaVal = 0;
         } elseif ($hargaAsliVal > 0 && $hargaVal > $hargaAsliVal) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'harga' => ['Harga jual tidak boleh lebih mahal dari harga asli.'],
+                'harga' => ['Harga rescue tidak boleh melebihi harga normal produk.'],
             ]);
         }
 
@@ -327,16 +346,28 @@ class ProdukController extends Controller
             }
         }
 
+        $stokPaket = (int) ($request->stok_paket ?? $request->stok ?? $produk->stok_paket ?? 1);
+        $porsiPerPaket = $request->exists('porsi_per_paket')
+            ? ($request->filled('porsi_per_paket') ? (int) $request->porsi_per_paket : null)
+            : $produk->porsi_per_paket;
+        $detailIsiPaket = $request->exists('detail_isi_paket')
+            ? ($request->filled('detail_isi_paket') ? trim((string) $request->detail_isi_paket) : null)
+            : $produk->detail_isi_paket;
+
         $produk->update([
             'kategori_id'                => $kategoriId,
             'kategori'                   => $kategoriNama,
             'tipe'                       => $tipe,
-            'nama'                       => $request->nama,
+            'nama'                       => trim((string) $request->nama),
             'deskripsi'                  => $request->deskripsi ?? $produk->deskripsi,
+            'detail_isi_paket'           => $detailIsiPaket,
+            'porsi_per_paket'            => $porsiPerPaket,
             'harga_asli'                 => $hargaAsliVal,
             'harga'                      => $hargaVal,
             'satuan'                     => '/paket',
-            'stok'                       => $request->stok,
+            'stok'                       => $stokPaket,
+            'stok_paket'                 => $stokPaket,
+            'kuota'                      => max((int) $produk->kuota, $stokPaket),
             'kadaluarsa'                 => $request->kadaluarsa ?? $produk->kadaluarsa,
             'bersedia_dialihkan'         => $bersedia,
             'target_kategori_pengalihan' => $targetKategoriNama,

@@ -5,10 +5,15 @@ import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/produk/models/surplus_draft.dart';
 
 import 'base_card.dart';
+import 'detail_paket_fields.dart';
 import 'warna_lokal.dart';
 
 class FotoInformasiCard extends StatelessWidget {
   final TextEditingController namaCtrl;
+  final int stokPaket;
+  final ValueChanged<int> onStokPaketChanged;
+  final TextEditingController porsiCtrl;
+  final TextEditingController detailIsiCtrl;
   final TextEditingController catatanCtrl;
   final TargetSurplus target;
   final Uint8List? fotoBytes;
@@ -18,6 +23,10 @@ class FotoInformasiCard extends StatelessWidget {
   const FotoInformasiCard({
     super.key,
     required this.namaCtrl,
+    required this.stokPaket,
+    required this.onStokPaketChanged,
+    required this.porsiCtrl,
+    required this.detailIsiCtrl,
     required this.catatanCtrl,
     required this.target,
     required this.fotoBytes,
@@ -25,19 +34,8 @@ class FotoInformasiCard extends StatelessWidget {
     required this.onPickFoto,
   });
 
-  Widget _labelWajib(String teks, TextStyle style) {
-    return RichText(
-      text: TextSpan(
-        children: [
-          TextSpan(text: teks, style: style),
-          const TextSpan(
-            text: ' *',
-            style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _labelWajib(String teks, TextStyle style) =>
+      labelFormWajib(teks, style);
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +210,22 @@ class FotoInformasiCard extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+
+          StepperJumlahPaketField(
+            jumlah: stokPaket,
+            onChanged: onStokPaketChanged,
+          ),
+
+          const SizedBox(height: 14),
+
+          InputPorsiPaketField(controller: porsiCtrl),
+
+          const SizedBox(height: 14),
+
+          InputDetailIsiPaketField(controller: detailIsiCtrl),
+
+          const SizedBox(height: 14),
 
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,

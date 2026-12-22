@@ -47,7 +47,7 @@ class MitraProdukController extends Controller
 
         if (!$isSedekah && $hargaVal > $hargaAsliVal) {
             throw ValidationException::withMessages([
-                'harga' => ['Harga jual tidak boleh lebih mahal dari harga asli.'],
+                'harga' => ['Harga rescue tidak boleh melebihi harga normal produk.'],
             ]);
         }
 
@@ -150,6 +150,14 @@ class MitraProdukController extends Controller
         $kategoriAsliNama = $kategoriModel->nama;
         $kategoriAsliId   = $kategoriModel->id;
 
+        $stokPaket = (int) ($data['stok_paket'] ?? $data['stok'] ?? 1);
+        $porsiPerPaket = isset($data['porsi_per_paket']) && $data['porsi_per_paket'] !== ''
+            ? (int) $data['porsi_per_paket']
+            : null;
+        $detailIsiPaket = isset($data['detail_isi_paket']) && trim((string) $data['detail_isi_paket']) !== ''
+            ? trim((string) $data['detail_isi_paket'])
+            : null;
+
         // SIMPAN KE DATABASE
         $id = DB::table('produks')->insertGetId([
             'id_mitra'                   => $mitra->id_mitra,
@@ -165,8 +173,11 @@ class MitraProdukController extends Controller
             'harga'                      => $hargaFinal,
             'harga_asli'                 => $hargaAsliVal,
             'satuan'                     => '/paket',
-            'stok'                       => (int) $data['stok'],
-            'kuota'                      => (int) $data['kuota'],
+            'stok'                       => $stokPaket,
+            'stok_paket'                 => $stokPaket,
+            'porsi_per_paket'            => $porsiPerPaket,
+            'detail_isi_paket'           => $detailIsiPaket,
+            'kuota'                      => $stokPaket,
             'waktu_mulai'                => $data['waktu_mulai'] . ':00',
             'waktu_selesai'              => $data['waktu_selesai'] . ':00',
             'kadaluarsa'                 => $kadaluarsa?->format('Y-m-d H:i:s'),
@@ -231,9 +242,12 @@ class MitraProdukController extends Controller
             'data' => [
                 'nama'       => $p->nama,
                 'kategori'   => $p->kategori,
-                'harga_asli' => $p->harga_asli,
-                'harga'      => $p->harga,
-                'stok'       => $p->stok,
+                'harga_asli'       => $p->harga_asli,
+                'harga'            => $p->harga,
+                'stok'             => $p->stok,
+                'stok_paket'       => (int) ($p->stok_paket ?? $p->stok ?? 1),
+                'porsi_per_paket'  => $p->porsi_per_paket !== null ? (int) $p->porsi_per_paket : null,
+                'detail_isi_paket' => $p->detail_isi_paket,
                 'gambar'     => $p->gambar,
                 'gambar_url' => $imgUrl,
             ],

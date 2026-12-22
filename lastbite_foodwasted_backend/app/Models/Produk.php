@@ -31,7 +31,8 @@ class Produk extends Model
         'target_kategori_id', 'bersedia_dialihkan', 'perkiraan_berat_per_paket',
         'status_pengalihan', 'berat_aktual', 'produk_surplus_id', 'dikonfirmasi_pada',
         'catatan_pengalihan', 'dialihkan_pada', 'gambar', 'tag', 'harga', 'harga_asli',
-        'satuan', 'stok', 'kuota', 'berat_kg', 'waktu_mulai', 'waktu_selesai',
+        'satuan', 'stok', 'stok_paket', 'porsi_per_paket', 'detail_isi_paket',
+        'kuota', 'berat_kg', 'waktu_mulai', 'waktu_selesai',
         'kadaluarsa', 'rating', 'aktif', 'draf',
     ];
 
@@ -45,6 +46,10 @@ class Produk extends Model
         'berat_kg'                  => 'float',
         'harga'                     => 'float',
         'harga_asli'                => 'float',
+        'stok'                      => 'integer',
+        'stok_paket'                => 'integer',
+        'porsi_per_paket'           => 'integer',
+        'kuota'                     => 'integer',
         'kadaluarsa'                => 'datetime',
         'dialihkan_pada'            => 'datetime',
         'bersedia_dialihkan'        => 'boolean',
@@ -143,6 +148,7 @@ class Produk extends Model
             'harga_asli'                 => (int) $hargaFinal,
             'satuan'                     => '/paket',
             'stok'                       => max(1, (int) floor($beratAktual)),
+            'stok_paket'                 => max(1, (int) floor($beratAktual)),
             'kuota'                      => max(1, (int) floor($beratAktual)),
             'berat_kg'                   => $beratAktual,
             'waktu_mulai'                => '00:00:00',
@@ -269,6 +275,9 @@ class Produk extends Model
                 ? '/paket'
                 : $this->satuan,
             'stok'                      => $this->stok,
+            'stok_paket'                => (int) ($this->stok_paket ?? $this->stok ?? 1),
+            'porsi_per_paket'           => $this->porsi_per_paket !== null ? (int) $this->porsi_per_paket : null,
+            'detail_isi_paket'          => $this->detail_isi_paket,
             'berat_kg'                  => $this->berat_kg,
             'rating'                    => $this->rating,
             'waktu'                     => $this->waktu_mulai && $this->waktu_selesai
@@ -307,6 +316,31 @@ class Produk extends Model
             + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
 
         return 2 * $r * asin(sqrt($a));
+    }
+
+    /** Menghitung jumlah kata pada teks (dipakai validasi detail isi paket). */
+    public static function jumlahKata(?string $teks): int
+    {
+        $bersih = trim((string) $teks);
+        if ($bersih === '') {
+            return 0;
+        }
+        $kata = preg_split('/\s+/u', $bersih, -1, PREG_SPLIT_NO_EMPTY);
+        return is_array($kata) ? count($kata) : 0;
+    }
+
+    /** Aturan validasi bersama untuk detail_isi_paket (maksimal 150 kata). */
+    public static function aturanDetailIsiPaket(): array
+    {
+        return [
+            'nullable',
+            'string',
+            function (string $attribute, mixed $value, \Closure $fail): void {
+                if (self::jumlahKata((string) $value) > 150) {
+                    $fail('Detail isi paket maksimal 150 kata.');
+                }
+            },
+        ];
     }
 
     public function getIsAnomaliAttribute(): bool

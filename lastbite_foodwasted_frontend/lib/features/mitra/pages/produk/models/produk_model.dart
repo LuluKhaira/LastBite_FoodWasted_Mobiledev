@@ -14,6 +14,9 @@ class Produk {
   final int hargaAsli;
   final String satuan;
   final int stok;
+  final int stokPaket;
+  final int? porsiPerPaket;
+  final String? detailIsiPaket;
   final int kuota;
   final String waktuMulai;
   final String waktuSelesai;
@@ -48,6 +51,9 @@ class Produk {
     required this.hargaAsli,
     required this.satuan,
     required this.stok,
+    int? stokPaket,
+    this.porsiPerPaket,
+    this.detailIsiPaket,
     required this.kuota,
     required this.waktuMulai,
     required this.waktuSelesai,
@@ -67,7 +73,7 @@ class Produk {
     this.dikonfirmasiPada,
     this.catatanPengalihan,
     this.totalPerkiraanBerat = 0.0,
-  });
+  }) : stokPaket = stokPaket ?? (stok < 1 ? 1 : stok);
 
   factory Produk.fromJson(Map<String, dynamic> j) {
     int i(dynamic v) => int.tryParse('$v') ?? 0;
@@ -81,6 +87,17 @@ class Produk {
     final String? imgUrl = resolvedUrl.isEmpty ? null : resolvedUrl;
 
     final int stokVal = i(j['stok']);
+    final int stokPaketVal = j['stok_paket'] != null
+        ? i(j['stok_paket'])
+        : (stokVal > 0 ? stokVal : i(j['kuota']));
+    final int? porsiVal = j['porsi_per_paket'] != null &&
+            int.tryParse('${j['porsi_per_paket']}') != null &&
+            int.parse('${j['porsi_per_paket']}') > 0
+        ? int.parse('${j['porsi_per_paket']}')
+        : null;
+    final String? detailIsiVal = j['detail_isi_paket']?.toString().trim().isNotEmpty == true
+        ? j['detail_isi_paket'].toString().trim()
+        : null;
     final double perkiraanVal = d(j['perkiraan_berat_per_paket']);
     final double totalEst = j['total_perkiraan_berat'] != null
         ? d(j['total_perkiraan_berat'])
@@ -102,6 +119,9 @@ class Produk {
       hargaAsli: i(j['harga_asli']),
       satuan: '${j['satuan'] ?? '/paket'}',
       stok: stokVal,
+      stokPaket: stokPaketVal < 1 ? 1 : stokPaketVal,
+      porsiPerPaket: porsiVal,
+      detailIsiPaket: detailIsiVal,
       kuota: i(j['kuota']),
       waktuMulai: j['waktu_mulai'] != null && j['waktu_mulai'].toString().isNotEmpty
           ? (j['waktu_mulai'].toString().length >= 5

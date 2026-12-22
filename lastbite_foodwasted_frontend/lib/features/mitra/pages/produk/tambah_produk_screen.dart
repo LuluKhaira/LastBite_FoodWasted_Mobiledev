@@ -7,6 +7,7 @@
   import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
 
   import 'models/surplus_draft.dart';
+  import 'widgets/detail_paket_fields.dart';
   import 'widgets/target_kategori_card.dart';
   import 'widgets/foto_informasi_card.dart';
   import 'widgets/harga_card.dart';
@@ -24,6 +25,8 @@
 
   class _TambahProdukScreenState extends State<TambahProdukScreen> {
     final _namaCtrl = TextEditingController();
+    final _porsiCtrl = TextEditingController();
+    final _detailIsiCtrl = TextEditingController();
     final _catatanCtrl = TextEditingController();
     final _asliCtrl = TextEditingController();
     final _diskonCtrl = TextEditingController();
@@ -33,7 +36,7 @@
     String? _kategori;
     String _skemaHarga = 'diskon'; // 'diskon' | 'sedekah'
 
-    int _stok = 3;
+    int _stok = 1;
     TimeOfDay _mulaiAmbil = const TimeOfDay(hour: 20, minute: 0);
     TimeOfDay _batasMaksimal = const TimeOfDay(hour: 21, minute: 30);
     DateTime _kadaluarsa = DateTime.now().add(const Duration(hours: 4));
@@ -94,6 +97,8 @@
     @override
     void dispose() {
       _namaCtrl.dispose();
+      _porsiCtrl.dispose();
+      _detailIsiCtrl.dispose();
       _catatanCtrl.dispose();
       _asliCtrl.dispose();
       _diskonCtrl.dispose();
@@ -219,8 +224,27 @@
 
     Future<void> _kirim(bool terbit) async {
       if (_namaCtrl.text.trim().isEmpty) {
-        return _snack('Nama produk wajib diisi.');
+        return _snack('Judul penawaran wajib diisi.');
       }
+      if (_stok < 1) {
+        return _snack('Jumlah paket tersedia minimal 1.');
+      }
+
+      int? porsiPerPaket;
+      final porsiRaw = _porsiCtrl.text.trim();
+      if (porsiRaw.isNotEmpty) {
+        final parsedPorsi = int.tryParse(porsiRaw);
+        if (parsedPorsi == null || parsedPorsi < 1) {
+          return _snack('Porsi per paket minimal 1 orang.');
+        }
+        porsiPerPaket = parsedPorsi;
+      }
+
+      final detailIsi = _detailIsiCtrl.text.trim();
+      if (hitungKataTeks(detailIsi) > InputDetailIsiPaketField.batasKata) {
+        return _snack('Detail isi paket maksimal 150 kata.');
+      }
+
       if (_kategori == null) return _snack('Pilih kategori produk.');
 
       int hargaAsliInt = 0;
@@ -229,14 +253,22 @@
         hargaAsliInt = 0;
         hargaDiskonInt = 0;
       } else {
-        if (_asliCtrl.text.isEmpty) return _snack('Harga asli wajib diisi.');
+        if (_asliCtrl.text.isEmpty) {
+          return _snack('Harga normal produk wajib diisi.');
+        }
         hargaAsliInt = int.tryParse(_asliCtrl.text.replaceAll('.', '')) ?? 0;
-        if (hargaAsliInt <= 0) return _snack('Harga asli harus lebih dari Rp 0.');
-        if (_diskonCtrl.text.isEmpty) return _snack('Harga diskon wajib diisi.');
+        if (hargaAsliInt <= 0) {
+          return _snack('Harga normal produk harus lebih dari Rp 0.');
+        }
+        if (_diskonCtrl.text.isEmpty) {
+          return _snack('Harga rescue wajib diisi.');
+        }
         hargaDiskonInt = int.tryParse(_diskonCtrl.text.replaceAll('.', '')) ?? 0;
-        if (hargaDiskonInt <= 0) return _snack('Harga diskon harus lebih dari Rp 0.');
-        if (hargaDiskonInt >= hargaAsliInt) {
-          return _snack('Harga diskon harus lebih hemat dari harga normal toko.');
+        if (hargaDiskonInt <= 0) {
+          return _snack('Harga rescue harus lebih dari Rp 0.');
+        }
+        if (hargaDiskonInt > hargaAsliInt) {
+          return _snack('Harga rescue tidak boleh melebihi harga normal produk.');
         }
       }
       if (terbit &&
@@ -288,6 +320,9 @@
         hargaAsli: hargaAsliInt,
         harga: hargaDiskonInt,
         stok: _stok,
+        stokPaket: _stok,
+        porsiPerPaket: porsiPerPaket,
+        detailIsiPaket: detailIsi,
         waktuMulai:
             '${_mulaiAmbil.hour.toString().padLeft(2, '0')}:${_mulaiAmbil.minute.toString().padLeft(2, '0')}',
         waktuSelesai:
@@ -347,6 +382,11 @@
                       const SizedBox(height: 16),
                       FotoInformasiCard(
                         namaCtrl: _namaCtrl,
+                        stokPaket: _stok,
+                        onStokPaketChanged: (val) =>
+                            setState(() => _stok = val < 1 ? 1 : val),
+                        porsiCtrl: _porsiCtrl,
+                        detailIsiCtrl: _detailIsiCtrl,
                         catatanCtrl: _catatanCtrl,
                         target: _target,
                         fotoBytes: _fotoBytes,
@@ -366,9 +406,6 @@
                             _diskonCtrl.clear();
                           }
                         }),
-                        stok: _stok,
-                        satuanLabel: 'Satuan: Paket',
-                        onStokChanged: (val) => setState(() => _stok = val),
                       ),
                       const SizedBox(height: 16),
                       JadwalCard(

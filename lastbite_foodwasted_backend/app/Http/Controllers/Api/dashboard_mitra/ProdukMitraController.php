@@ -136,6 +136,9 @@ class ProdukMitraController extends Controller
                 'harga'                      => (int) $p->harga,
                 'harga_asli'                 => (int) $p->harga_asli,
                 'stok'                       => $stok,
+                'stok_paket'                 => (int) ($p->stok_paket ?? $stok ?? 1),
+                'porsi_per_paket'            => $p->porsi_per_paket !== null ? (int) $p->porsi_per_paket : null,
+                'detail_isi_paket'           => $p->detail_isi_paket,
                 'kuota'                      => (int) $p->kuota,
                 'hari'                       => 'Hari ini',
                 'jam'                        => $p->waktu_selesai ? date('H:i', strtotime($p->waktu_selesai)) : '-',
@@ -324,9 +327,14 @@ class ProdukMitraController extends Controller
             'stok' => 'required|integer',
         ]);
 
+        $stokBaru = (int) $request->stok;
+        $updateFields = ['stok' => $stokBaru];
+        if ($stokBaru >= 1) {
+            $updateFields['stok_paket'] = $stokBaru;
+        }
         DB::table('produks')
             ->where('id', $request->id)
-            ->update(['stok' => $request->stok]);
+            ->update($updateFields);
 
         $produkStok = Produk::find($request->id);
         if ($produkStok && (int) $request->stok > 0 && (int) $request->stok <= 3) {

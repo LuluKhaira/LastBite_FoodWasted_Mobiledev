@@ -11,9 +11,6 @@ class HargaCard extends StatelessWidget {
   final TextEditingController diskonCtrl;
   final String skemaHarga;
   final ValueChanged<String> onSkemaHargaChanged;
-  final int stok;
-  final ValueChanged<int> onStokChanged;
-  final String satuanLabel;
 
   const HargaCard({
     super.key,
@@ -21,9 +18,6 @@ class HargaCard extends StatelessWidget {
     required this.diskonCtrl,
     this.skemaHarga = 'diskon',
     required this.onSkemaHargaChanged,
-    required this.stok,
-    required this.onStokChanged,
-    this.satuanLabel = 'Satuan: Paket',
   });
 
   bool get _isSedekah => skemaHarga == 'sedekah';
@@ -42,21 +36,14 @@ class HargaCard extends StatelessWidget {
     );
   }
 
-  int? get _hematPersen {
-    final asli = _angka(asliCtrl.text);
-    if (asli <= 0 || diskonCtrl.text.isEmpty) return null;
-
-    final diskon = _angka(diskonCtrl.text);
-    if (diskon >= asli) return null;
-
-    return (((asli - diskon) / asli) * 100).round();
-  }
-
   int _angka(String teks) => int.tryParse(teks.replaceAll('.', '')) ?? 0;
 
   @override
   Widget build(BuildContext context) {
-    final hemat = _hematPersen;
+    final hargaNormal = _angka(asliCtrl.text);
+    final hargaRescue = _angka(diskonCtrl.text);
+    final melebihiNormal =
+        !_isSedekah && hargaNormal > 0 && hargaRescue > hargaNormal;
 
     return BaseCard(
       child: Column(
@@ -100,25 +87,6 @@ class HargaCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                )
-              else if (hemat != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: WarnaLokal.mintDeep,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'Diskon $hemat%',
-                    style: AppColors.body(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: WarnaLokal.primaryDark,
-                    ),
-                  ),
                 ),
             ],
           ),
@@ -136,7 +104,7 @@ class HargaCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _buildSkemaTab(
-                    label: 'Harga Diskon',
+                    label: 'Harga Rescue',
                     icon: Icons.local_offer_outlined,
                     isSelected: !_isSedekah,
                     activeColor: WarnaLokal.primaryDark,
@@ -151,7 +119,7 @@ class HargaCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Expanded(
                   child: _buildSkemaTab(
-                    label: 'Sedekah (Rp 0)',
+                    label: 'Sedekah (Rp0)',
                     icon: Icons.volunteer_activism_rounded,
                     isSelected: _isSedekah,
                     activeColor: const Color(0xFF059669),
@@ -209,7 +177,7 @@ class HargaCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _labelWajib(
-                      'Nilai Asli Toko',
+                      'Harga Normal',
                       AppColors.body(fontSize: 12, color: WarnaLokal.textDark),
                     ),
 
@@ -296,10 +264,12 @@ class HargaCard extends StatelessWidget {
                             : WarnaLokal.mintDeep.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: _isSedekah
-                              ? const Color(0xFF059669)
-                              : WarnaLokal.primaryDark,
-                          width: _isSedekah ? 1.5 : 1.0,
+                          color: melebihiNormal
+                              ? Colors.redAccent
+                              : (_isSedekah
+                                  ? const Color(0xFF059669)
+                                  : WarnaLokal.primaryDark),
+                          width: (_isSedekah || melebihiNormal) ? 1.5 : 1.0,
                         ),
                       ),
                       child: Row(
@@ -308,9 +278,11 @@ class HargaCard extends StatelessWidget {
                             'Rp',
                             style: AppColors.body(
                               fontSize: 14,
-                              color: _isSedekah
-                                  ? const Color(0xFF059669)
-                                  : WarnaLokal.primaryDark,
+                              color: melebihiNormal
+                                  ? Colors.redAccent
+                                  : (_isSedekah
+                                      ? const Color(0xFF059669)
+                                      : WarnaLokal.primaryDark),
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -322,9 +294,11 @@ class HargaCard extends StatelessWidget {
                               inputFormatters: [_RibuanFormatter()],
                               style: AppColors.heading(
                                 fontSize: 16,
-                                color: _isSedekah
-                                    ? const Color(0xFF059669)
-                                    : WarnaLokal.primaryDark,
+                                color: melebihiNormal
+                                    ? Colors.redAccent
+                                    : (_isSedekah
+                                        ? const Color(0xFF059669)
+                                        : WarnaLokal.primaryDark),
                               ),
                               decoration: InputDecoration(
                                 border: InputBorder.none,
@@ -341,6 +315,17 @@ class HargaCard extends StatelessWidget {
               ),
             ],
           ),
+          if (melebihiNormal) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Harga rescue tidak boleh melebihi harga normal produk.',
+              style: AppColors.body(
+                fontSize: 11.5,
+                color: Colors.redAccent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ],
       ),
     );
