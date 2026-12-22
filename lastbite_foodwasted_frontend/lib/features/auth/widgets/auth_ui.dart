@@ -532,6 +532,9 @@ class AuthButton extends StatelessWidget {
   final Color color;
   final IconData? icon;
 
+  /// Warna tulisan dan ikon tombol. Kalau null, memakai warna bawaan (gelap).
+  final Color? labelColor;
+
   const AuthButton({
     super.key,
     required this.label,
@@ -539,6 +542,7 @@ class AuthButton extends StatelessWidget {
     this.loading = false,
     this.color = AppColors.primary,
     this.icon,
+    this.labelColor,
   });
 
   @override
@@ -550,7 +554,7 @@ class AuthButton extends StatelessWidget {
         onPressed: loading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
-          foregroundColor: AppColors.textDark,
+          foregroundColor: labelColor ?? AppColors.textDark,
           disabledBackgroundColor: color.withValues(alpha: 0.6),
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -558,11 +562,11 @@ class AuthButton extends StatelessWidget {
           ),
         ),
         child: loading
-            ? const SizedBox(
+            ? SizedBox(
                 width: 22,
                 height: 22,
                 child: CircularProgressIndicator(
-                  color: AppColors.textDark,
+                  color: labelColor ?? AppColors.textDark,
                   strokeWidth: 2.2,
                 ),
               )
@@ -571,7 +575,10 @@ class AuthButton extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: AppColors.heading(fontSize: 15, letterSpacing: 0.2),
+                    style: labelColor == null
+                        ? AppColors.heading(fontSize: 15, letterSpacing: 0.2)
+                        : AppColors.heading(fontSize: 15, letterSpacing: 0.2)
+                            .copyWith(color: labelColor),
                   ),
                   if (icon != null) ...[
                     const SizedBox(width: 8),

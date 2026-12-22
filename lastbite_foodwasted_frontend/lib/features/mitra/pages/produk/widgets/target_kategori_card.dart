@@ -4,19 +4,43 @@ import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/produk/models
 import 'base_card.dart';
 import 'warna_lokal.dart';
 
-class _Kategori {
+/// Kategori yang bisa dipilih mitra. [ikon] adalah emoji yang diatur admin
+/// di halaman Kategori Produk.
+class KategoriPilihan {
   final String nama;
-  final String sub;
-  final IconData ikon;
-  const _Kategori(this.nama, this.sub, this.ikon);
+  final String? ikon;
+  final bool olahanDapur;
+  const KategoriPilihan(this.nama, {this.ikon, this.olahanDapur = false});
 }
 
-const _kategoriManusia = [
-  _Kategori('Roti & Pastry', 'Croissant, kue, bakery', Icons.bakery_dining),
-  _Kategori('Roti Tawar', 'Loaf & gandum', Icons.breakfast_dining),
-  _Kategori('Siap Santap', 'Bento, lauk hangat', Icons.rice_bowl),
-  _Kategori('Sayur & Buah', 'Surplus segar', Icons.eco),
+// Dipakai hanya jika daftar kategori dari server belum tersedia.
+const _kategoriBawaan = [
+  KategoriPilihan('Roti & Pastry', ikon: '🥐'),
+  KategoriPilihan('Roti Tawar', ikon: '🍞'),
+  KategoriPilihan('Siap Santap', ikon: '🍱'),
+  KategoriPilihan('Sayur & Buah', ikon: '🥬'),
+  KategoriPilihan('Olahan Dapur', ikon: '🍲', olahanDapur: true),
 ];
+
+// Keterangan singkat per kategori (tidak diatur admin).
+const _subKategori = {
+  'Roti & Pastry': 'Croissant, kue, bakery',
+  'Roti Tawar': 'Loaf & gandum',
+  'Siap Santap': 'Bento, lauk hangat',
+  'Sayur & Buah': 'Surplus segar',
+};
+
+const _ikonCadangan = '🍽️';
+
+/// Emoji dari admin. Kosong, atau berupa nama ikon Material lama
+/// (mis. "bakery_dining"), diganti ikon cadangan.
+String _emoji(String? ikon) {
+  final teks = (ikon ?? '').trim();
+  if (teks.isEmpty || RegExp(r'^[a-z0-9_]+$').hasMatch(teks)) {
+    return _ikonCadangan;
+  }
+  return teks;
+}
 
 class TargetKategoriCard extends StatelessWidget {
   final TargetSurplus target;
@@ -24,17 +48,33 @@ class TargetKategoriCard extends StatelessWidget {
   final ValueChanged<TargetSurplus> onTargetChanged;
   final ValueChanged<String> onKategoriChanged;
 
+  /// Daftar kategori aktif dari server (lengkap dengan ikon dari admin).
+  /// Jika null atau kosong, dipakai daftar bawaan.
+  final List<KategoriPilihan>? daftarKategori;
+
   const TargetKategoriCard({
     super.key,
     required this.target,
     required this.kategori,
     required this.onTargetChanged,
     required this.onKategoriChanged,
+    this.daftarKategori,
   });
 
   @override
   Widget build(BuildContext context) {
     final isManusia = target == TargetSurplus.manusia;
+
+    final semua = (daftarKategori == null || daftarKategori!.isEmpty)
+        ? _kategoriBawaan
+        : daftarKategori!;
+    var daftarManusia = semua.where((k) => !k.olahanDapur).toList();
+    if (daftarManusia.isEmpty) {
+      daftarManusia = _kategoriBawaan.where((k) => !k.olahanDapur).toList();
+    }
+    final ikonOlahan = _emoji(
+      semua.where((k) => k.olahanDapur).firstOrNull?.ikon ?? '🍲',
+    );
 
     return BaseCard(
       child: Column(
@@ -116,11 +156,7 @@ class TargetKategoriCard extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            Icons.soup_kitchen_rounded,
-                            size: 16,
-                            color: !isManusia ? Colors.white : WarnaLokal.textSoft,
-                          ),
+                          Text(ikonOlahan, style: const TextStyle(fontSize: 15, height: 1.1)),
                           const SizedBox(width: 6),
                           Text(
                             'Olahan Dapur',
@@ -153,13 +189,13 @@ class TargetKategoriCard extends StatelessWidget {
                 return Wrap(
                   spacing: spacing,
                   runSpacing: spacing,
-                  children: _kategoriManusia.asMap().entries.map((entry) {
+                  children: daftarManusia.asMap().entries.map((entry) {
                     final int index = entry.key;
-                    final _Kategori k = entry.value;
+                    final KategoriPilihan k = entry.value;
                     final bool dipilih = kategori == k.nama;
 
                     final bool isLastOddItem =
-                        (index == _kategoriManusia.length - 1) && (_kategoriManusia.length % 2 != 0);
+                        (index == daftarManusia.length - 1) && (daftarManusia.length % 2 != 0);
                     final double currentWidth = isLastOddItem ? constraints.maxWidth : itemWidth;
 
                     return GestureDetector(
@@ -179,7 +215,7 @@ class TargetKategoriCard extends StatelessWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(k.ikon, size: 20, color: dipilih ? WarnaLokal.primaryDark : WarnaLokal.textSoft),
+                            Text(_emoji(k.ikon), style: const TextStyle(fontSize: 20, height: 1.1)),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Column(
@@ -191,13 +227,15 @@ class TargetKategoriCard extends StatelessWidget {
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    k.sub,
-                                    style: AppColors.body(fontSize: 10, color: WarnaLokal.textSoft),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  if (_subKategori[k.nama] != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _subKategori[k.nama]!,
+                                      style: AppColors.body(fontSize: 10, color: WarnaLokal.textSoft),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -223,7 +261,7 @@ class TargetKategoriCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.soup_kitchen_rounded, size: 22, color: WarnaLokal.primaryDark),
+                  Text(ikonOlahan, style: const TextStyle(fontSize: 22, height: 1.1)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(

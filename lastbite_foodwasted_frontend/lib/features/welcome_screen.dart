@@ -159,7 +159,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                           end: 0.55,
                           child: Text(
                             'Selamat Datang',
-                            style: AppColors.heading(fontSize: 26),
+                            style: AppColors.heading(fontSize: 26)
+                                .copyWith(color: Colors.white),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -172,7 +173,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             style: AppColors.body(
                               fontSize: 13.5,
                               height: 1.45,
-                              color: AppColors.textDark.withValues(alpha: 0.8),
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -198,6 +199,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                 child: AuthButton(
                                   label: 'Daftar',
                                   color: AppColors.orange,
+                                  labelColor: Colors.white,
                                   onPressed: () => Navigator.push(
                                     context,
                                     authRoute(const DaftarScreen()),
@@ -231,7 +233,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                     style: AppColors.heading(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                    ),
+                                    ).copyWith(color: Colors.white),
                                   ),
                                 ),
                                 Text(
@@ -239,8 +241,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                   textAlign: TextAlign.center,
                                   style: AppColors.body(
                                     fontSize: 10.5,
-                                    color: AppColors.textDark
-                                        .withValues(alpha: 0.7),
+                                    color: Colors.white,
                                   ),
                                 ),
                               ],
