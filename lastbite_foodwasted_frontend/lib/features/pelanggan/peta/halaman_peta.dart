@@ -500,7 +500,9 @@ class _HalamanPetaState extends State<HalamanPeta> {
                   const SizedBox(width: 8),
                   _infoChip(
                     Icons.star_rounded,
-                    toko.rating > 0 ? toko.rating.toStringAsFixed(1) : 'Baru',
+                    toko.jumlahUlasan > 0
+                        ? '${toko.rating.toStringAsFixed(1)} (${toko.jumlahUlasan})'
+                        : 'Belum ada penilaian',
                     iconColor: Colors.amber.shade700,
                   ),
                 ],

@@ -19,6 +19,8 @@ class BahanItem {
   final String gambar;
   final String badge; // contoh: "3 tersisa" / "Habis"
   final String rating;
+  final double ratingToko;
+  final int jumlahUlasan;
   final String tag;
   final IconData tagIcon;
   final String harga;
@@ -49,6 +51,8 @@ class BahanItem {
     required this.gambar,
     required this.badge,
     required this.rating,
+    this.ratingToko = 0.0,
+    this.jumlahUlasan = 0,
     required this.tag,
     required this.harga,
     required this.satuan,
@@ -86,6 +90,14 @@ class BahanItem {
         ? '/paket'
         : rawSatuan;
 
+    final rawJumlahUlasan = j['jumlah_ulasan'] ?? j['jumlah_penilaian'];
+    final jumlahUlasan = (rawJumlahUlasan as num?)?.toInt() ?? 0;
+    final rawRatingToko =
+        j['rating_toko'] ?? j['rata_rata_penilaian'] ?? j['rating'];
+    final ratingToko = (rawRatingToko as num?)?.toDouble() ?? 0.0;
+    final ratingTampil =
+        jumlahUlasan > 0 ? ratingToko : ((j['rating'] as num?)?.toDouble() ?? 0.0);
+
     return BahanItem(
       id: (j['id'] as num?)?.toInt(),
       idMitra: (j['id_mitra'] as num?)?.toInt(),
@@ -103,7 +115,9 @@ class BahanItem {
       kategori: (j['kategori'] ?? '').toString(),
       gambar: ApiConfig.resolveImageUrl(j['gambar'] ?? j['image_url']),
       badge: stok <= 0 ? 'Habis' : '$stok tersisa',
-      rating: ((j['rating'] as num?)?.toDouble() ?? 0).toStringAsFixed(1),
+      rating: ratingTampil.toStringAsFixed(1),
+      ratingToko: ratingToko,
+      jumlahUlasan: jumlahUlasan,
       tag: (j['tag'] ?? j['kategori'] ?? '').toString(),
       tagIcon: tipe == 'ternak' ? Icons.eco_rounded : Icons.local_offer_outlined,
       harga: lbRp(harga),
@@ -131,21 +145,6 @@ class BahanItem {
     final match = RegExp(r'([\d,.]+)').firstMatch(jarak);
     if (match == null) return null;
     return double.tryParse(match.group(1)!.replaceAll(',', '.'));
-  }
-
-  /// Ekstraksi rating angka untuk saringan 'Rating 4.8+'
-  double get ratingNilai => double.tryParse(rating) ?? 0.0;
-
-  /// Persentase diskon untuk saringan 'Diskon > 50%'
-  int get diskonPersen {
-    if (gratis || isSedekah) return 100;
-    if (hargaAsli == null || hargaAsli!.isEmpty) return 0;
-    final int? h = int.tryParse(harga.replaceAll(RegExp(r'[^\d]'), ''));
-    final int? ha = int.tryParse(hargaAsli!.replaceAll(RegExp(r'[^\d]'), ''));
-    if (h != null && ha != null && ha > h && ha > 0) {
-      return (((ha - h) / ha) * 100).round();
-    }
-    return 0;
   }
 }
 

@@ -57,24 +57,49 @@ class KartuToko extends StatelessWidget {
                         const SizedBox(height: 3),
                         Row(
                           children: [
-                            const Icon(Icons.star_rounded,
-                                size: 15, color: Color(0xFFF5A623)),
-                            const SizedBox(width: 2),
-                            Text(toko.rating,
-                                style: LbText.body(12, weight: FontWeight.w700)),
-                            _titik(),
+                            Icon(
+                              toko.adaPenilaian
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
+                              size: 15,
+                              color: toko.adaPenilaian
+                                  ? const Color(0xFFF5A623)
+                                  : LbColors.textGrey,
+                            ),
+                            const SizedBox(width: 3),
                             Flexible(
-                              child: Text(toko.jarak,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: LbText.body(12)),
+                              child: Text(
+                                toko.adaPenilaian
+                                    ? '${toko.ratingLabel} (${toko.jumlahUlasan})'
+                                    : 'Belum ada penilaian',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: LbText.body(
+                                  12,
+                                  weight: toko.adaPenilaian
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: toko.adaPenilaian
+                                      ? LbColors.forest
+                                      : LbColors.textGrey,
+                                ),
+                              ),
+                            ),
+                            _titik(),
+                            Text(
+                              toko.jarak,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: LbText.body(12),
                             ),
                             _titik(),
                             Flexible(
-                              child: Text(toko.waktu,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: LbText.body(12)),
+                              child: Text(
+                                toko.waktu,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: LbText.body(12),
+                              ),
                             ),
                           ],
                         ),

@@ -9,6 +9,8 @@ class TokoGroup {
   final String waktu;
   final String alamat;
   final String rating;
+  final double ratingNilai;
+  final int jumlahUlasan;
   final List<BahanItem> items;
 
   const TokoGroup({
@@ -20,8 +22,15 @@ class TokoGroup {
     required this.waktu,
     required this.alamat,
     required this.rating,
+    this.ratingNilai = 0.0,
+    this.jumlahUlasan = 0,
     required this.items,
   });
+
+  bool get adaPenilaian => jumlahUlasan > 0;
+
+  String get ratingLabel =>
+      adaPenilaian ? ratingNilai.toStringAsFixed(1) : 'Belum ada penilaian';
 
   int get jumlahPaket => items.length;
 
@@ -36,12 +45,12 @@ class TokoGroup {
 
     return peta.entries.map((e) {
       final p = e.value.first;
-      final nilai = e.value
-          .map((x) => double.tryParse(x.rating) ?? 0)
-          .where((r) => r > 0)
-          .toList();
-      final rata =
-          nilai.isEmpty ? 0.0 : nilai.reduce((a, b) => a + b) / nilai.length;
+      final sumberRating = e.value.firstWhere(
+        (x) => x.jumlahUlasan > 0,
+        orElse: () => p,
+      );
+      final jumlahUlasan = sumberRating.jumlahUlasan;
+      final ratingNilai = jumlahUlasan > 0 ? sumberRating.ratingToko : 0.0;
 
       final idMitra = e.value
           .map((x) => x.idMitra)
@@ -58,7 +67,11 @@ class TokoGroup {
         jarak: p.jarak,
         waktu: p.waktu,
         alamat: p.alamat,
-        rating: rata.toStringAsFixed(1),
+        rating: jumlahUlasan > 0
+            ? ratingNilai.toStringAsFixed(1)
+            : 'Belum ada penilaian',
+        ratingNilai: ratingNilai,
+        jumlahUlasan: jumlahUlasan,
         items: e.value,
       );
     }).toList();

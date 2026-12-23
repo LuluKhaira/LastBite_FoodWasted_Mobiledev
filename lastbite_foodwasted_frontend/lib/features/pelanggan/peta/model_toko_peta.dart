@@ -112,6 +112,7 @@ class TokoPeta {
   final int jarakMeter;
   final int estimasiJalanMenit;
   final double rating;
+  final int jumlahUlasan;
   final int jumlahProdukAktif;
   final int totalStok;
   final bool cepatHabis;
@@ -130,6 +131,7 @@ class TokoPeta {
     required this.jarakMeter,
     required this.estimasiJalanMenit,
     required this.rating,
+    this.jumlahUlasan = 0,
     required this.jumlahProdukAktif,
     required this.totalStok,
     required this.cepatHabis,
@@ -164,6 +166,7 @@ class TokoPeta {
       jarakMeter: (json['jarak_meter'] as num?)?.toInt() ?? 0,
       estimasiJalanMenit: (json['estimasi_jalan_menit'] as num?)?.toInt() ?? 1,
       rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
+      jumlahUlasan: (json['jumlah_ulasan'] as num?)?.toInt() ?? 0,
       jumlahProdukAktif:
           (json['jumlah_produk_aktif'] as num?)?.toInt() ?? produkList.length,
       totalStok: (json['total_stok'] as num?)?.toInt() ?? 0,
@@ -186,6 +189,7 @@ class TokoPeta {
       jarakMeter: newMeter,
       estimasiJalanMenit: newWalkMin,
       rating: rating,
+      jumlahUlasan: jumlahUlasan,
       jumlahProdukAktif: jumlahProdukAktif,
       totalStok: totalStok,
       cepatHabis: cepatHabis,
@@ -219,7 +223,11 @@ class TokoPeta {
       jarak: jarakLabel,
       waktu: produkUnggulan?.waktu ?? '-',
       alamat: alamat,
-      rating: rating.toStringAsFixed(1),
+      rating: jumlahUlasan > 0
+          ? rating.toStringAsFixed(1)
+          : 'Belum ada penilaian',
+      ratingNilai: jumlahUlasan > 0 ? rating : 0.0,
+      jumlahUlasan: jumlahUlasan,
       items: items,
     );
   }

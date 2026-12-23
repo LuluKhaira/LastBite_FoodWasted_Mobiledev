@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Ulasan extends Model
 {
@@ -101,6 +102,37 @@ class Ulasan extends Model
         return url('api/foto/' . $path);
     }
 
+    /**
+     * Hitung rata-rata bintang (1 desimal) dan jumlah ulasan per id_mitra dalam satu query.
+     *
+     * @param  array<int>  $idMitraList
+     * @return array<int, array{rata_rata: float, jumlah: int}>
+     */
+    public static function ringkasanPerMitra(array $idMitraList): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $idMitraList), fn (int $id) => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = self::query()
+            ->select('id_mitra', DB::raw('AVG(rating) as rata_rata'), DB::raw('COUNT(*) as jumlah'))
+            ->whereIn('id_mitra', $ids)
+            ->groupBy('id_mitra')
+            ->get();
+
+        $hasil = [];
+        foreach ($rows as $row) {
+            $jumlah = (int) $row->jumlah;
+            $hasil[(int) $row->id_mitra] = [
+                'rata_rata' => $jumlah > 0 ? round((float) $row->rata_rata, 1) : 0.0,
+                'jumlah'    => $jumlah,
+            ];
+        }
+
+        return $hasil;
+    }
+
     public function toApi(): array
     {
         $namaAsli = trim((string) ($this->pengguna?->name ?? ''));
@@ -122,14 +154,14 @@ class Ulasan extends Model
             ?: $this->pesanan?->getRelationValue('produk')?->nama;
 
         return [
-            'id'             => $this->id,
-            'id_pesanan'     => $this->id_pesanan,
-            'kode_pesanan'   => $this->pesanan?->kode,
-            'id_mitra'       => $this->id_mitra,
-            'nama_toko'      => $this->mitra?->nama_usaha ?? $this->pesanan?->penjual,
-            'nama_produk'    => $namaProduk,
-            'qty'            => $this->pesanan?->qty ?? 1,
-            'gambar_produk'  => $pesananApi['gambar'] ?? null,
+            'id'              => $this->id,
+            'id_pesanan'      => $this->id_pesanan,
+            'kode_pesanan'    => $this->pesanan?->kode,
+            'id_mitra'        => $this->id_mitra,
+            'nama_toko'       => $this->mitra?->nama_usaha ?? $this->pesanan?->penjual,
+            'nama_produk'     => $namaProduk,
+            'qty'             => $this->pesanan?->qty ?? 1,
+            'gambar_produk'   => $pesananApi['gambar'] ?? null,
             'rating'          => (int) $this->rating,
             'komentar'        => $this->komentar,
             'balasan_penjual' => $this->balasan_penjual,

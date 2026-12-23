@@ -436,18 +436,28 @@ class _DetailPaketScreenState extends State<DetailPaketScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.star_rounded,
+                      Icon(
+                        it.jumlahUlasan > 0
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
                         size: 16,
-                        color: LbColors.sageDeep,
+                        color: it.jumlahUlasan > 0
+                            ? LbColors.sageDeep
+                            : LbColors.textGrey,
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        '${it.rating} (180+)',
+                        it.jumlahUlasan > 0
+                            ? '${it.ratingToko.toStringAsFixed(1)} (${it.jumlahUlasan})'
+                            : 'Belum ada penilaian',
                         style: LbText.body(
                           12,
-                          weight: FontWeight.w800,
-                          color: LbColors.forest,
+                          weight: it.jumlahUlasan > 0
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: it.jumlahUlasan > 0
+                              ? LbColors.forest
+                              : LbColors.textGrey,
                         ),
                       ),
                     ],

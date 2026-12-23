@@ -4,31 +4,19 @@ import '../../../../core/tema/tema_lb.dart';
 
 /// Baris tombol saringan cepat di Beranda Pelanggan:
 /// - Terdekat (< 2 km)
-/// - Rating 4.8+
-/// - Diskon > 50%
 class BarisFilterCepat extends StatelessWidget {
   final bool filterTerdekat;
-  final bool filterRating;
-  final bool filterDiskon;
   final VoidCallback onToggleTerdekat;
-  final VoidCallback onToggleRating;
-  final VoidCallback onToggleDiskon;
 
   const BarisFilterCepat({
     super.key,
     required this.filterTerdekat,
-    required this.filterRating,
-    required this.filterDiskon,
     required this.onToggleTerdekat,
-    required this.onToggleRating,
-    required this.onToggleDiskon,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
@@ -38,22 +26,6 @@ class BarisFilterCepat extends StatelessWidget {
             iconColor: const Color(0xFF2E7D32),
             isActive: filterTerdekat,
             onTap: onToggleTerdekat,
-          ),
-          const SizedBox(width: 8),
-          _buildPill(
-            label: 'Rating 4.8+',
-            icon: Icons.star_rounded,
-            iconColor: const Color(0xFFFFB300),
-            isActive: filterRating,
-            onTap: onToggleRating,
-          ),
-          const SizedBox(width: 8),
-          _buildPill(
-            label: 'Diskon > 50%',
-            icon: Icons.local_offer_rounded,
-            iconColor: const Color(0xFFE53935),
-            isActive: filterDiskon,
-            onTap: onToggleDiskon,
           ),
         ],
       ),

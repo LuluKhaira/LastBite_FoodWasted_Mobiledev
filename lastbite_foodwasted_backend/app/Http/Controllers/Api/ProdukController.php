@@ -7,6 +7,7 @@ use App\Http\Requests\TambahProdukRequest;
 use App\Models\Kategori;
 use App\Models\PengalihanKategori;
 use App\Models\Produk;
+use App\Models\Ulasan;
 use Illuminate\Http\Request;
 
 class ProdukController extends Controller
@@ -74,7 +75,13 @@ class ProdukController extends Controller
         $lat = $r->filled('lat') ? (float) $r->lat : null;
         $lng = $r->filled('lng') ? (float) $r->lng : null;
 
-        $items = $q->get()->map(fn($p) => $p->toApi($lat, $lng));
+        $produkKoleksi = $q->get();
+        $ringkasanMap = Ulasan::ringkasanPerMitra($produkKoleksi->pluck('id_mitra')->all());
+
+        $items = $produkKoleksi->map(function (Produk $p) use ($lat, $lng, $ringkasanMap) {
+            $ringkasanToko = $ringkasanMap[(int) $p->id_mitra] ?? ['rata_rata' => 0.0, 'jumlah' => 0];
+            return $p->toApi($lat, $lng, $ringkasanToko);
+        });
 
         if ($lat !== null && $lng !== null && $r->filled('jarak')) {
             $max = (float) $r->jarak;

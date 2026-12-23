@@ -12,8 +12,6 @@ export 'widgets/bilah_pencarian.dart';
 export 'widgets/banner_misi.dart';
 export 'widgets/toggle_tipe.dart';
 export 'widgets/bilah_kategori.dart';
-export 'widgets/baris_alamat_pengguna.dart';
-export 'widgets/sheet_pilih_lokasi.dart';
 export 'widgets/baris_filter_cepat.dart';
 export 'widgets/carousel_promo_beranda.dart';
 export 'widgets/baris_kategori_pelanggan.dart';

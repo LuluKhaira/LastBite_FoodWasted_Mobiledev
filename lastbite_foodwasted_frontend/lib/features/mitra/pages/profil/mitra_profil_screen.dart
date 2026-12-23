@@ -719,7 +719,7 @@ class _MitraProfilScreenState extends State<MitraProfilScreen> {
                     color: _UI.textSoft, size: 20),
                 const SizedBox(width: 6),
                 Text(
-                  'Belum ada ulasan',
+                  'Belum ada penilaian',
                   style: AppColors.body(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,

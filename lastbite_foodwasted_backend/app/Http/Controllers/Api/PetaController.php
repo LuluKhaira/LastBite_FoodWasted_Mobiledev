@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Mitra;
 use App\Models\Produk;
+use App\Models\Ulasan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
@@ -59,6 +60,7 @@ class PetaController extends Controller
             },
         ])->get();
 
+        $ringkasanMap = Ulasan::ringkasanPerMitra($mitras->pluck('id_mitra')->all());
         $hasil = [];
 
         foreach ($mitras as $mitra) {
@@ -83,8 +85,10 @@ class PetaController extends Controller
             // Estimasi jalan kaki rata-rata 4.5 km/jam (75 meter/menit)
             $estimasiJalanMenit = max(1, (int) ceil($jarakMeter / 75));
 
-            $produkItems = $produkAktif->map(function (Produk $p) use ($latPembeli, $lngPembeli, $nowWib) {
-                $api = $p->toApi($latPembeli, $lngPembeli);
+            $ringkasanToko = $ringkasanMap[(int) $mitra->id_mitra] ?? ['rata_rata' => 0.0, 'jumlah' => 0];
+
+            $produkItems = $produkAktif->map(function (Produk $p) use ($latPembeli, $lngPembeli, $nowWib, $ringkasanToko) {
+                $api = $p->toApi($latPembeli, $lngPembeli, $ringkasanToko);
                 $cepatHabis = $this->apakahCepatHabis($p, $nowWib);
                 $selesai = $p->waktu_selesai ? substr((string) $p->waktu_selesai, 0, 5) : null;
 
@@ -108,7 +112,8 @@ class PetaController extends Controller
             })->first();
 
             $adaCepatHabis = $produkItems->contains(fn ($p) => $p['cepat_habis'] === true);
-            $ratingToko = $produkItems->avg(fn ($p) => (float) ($p['rating'] ?? 0)) ?: 0.0;
+            $ratingToko = (float) ($ringkasanToko['rata_rata'] ?? 0.0);
+            $jumlahUlasan = (int) ($ringkasanToko['jumlah'] ?? 0);
             $totalStok = (int) $produkItems->sum('stok');
 
             $hasil[] = [
@@ -122,7 +127,8 @@ class PetaController extends Controller
                 'jarak_km'              => round($jarakKm, 2),
                 'jarak_meter'           => $jarakMeter,
                 'estimasi_jalan_menit'  => $estimasiJalanMenit,
-                'rating'                => round($ratingToko, 1),
+                'rating'                => $jumlahUlasan > 0 ? round($ratingToko, 1) : 0.0,
+                'jumlah_ulasan'         => $jumlahUlasan,
                 'jumlah_produk_aktif'   => $produkItems->count(),
                 'total_stok'            => $totalStok,
                 'cepat_habis'           => $adaCepatHabis,

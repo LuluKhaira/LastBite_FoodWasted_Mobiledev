@@ -31,11 +31,29 @@ class _TokoScreenState extends State<TokoScreen> {
   bool _sedangTampilDialog = false;
   List<KategoriInfo> _daftarKategori = const [];
   late Future<List<KategoriInfo>> _kategoriFuture;
+  late double _ratingRata;
+  late int _jumlahPenilaian;
 
   @override
   void initState() {
     super.initState();
+    _ratingRata = widget.toko.ratingNilai;
+    _jumlahPenilaian = widget.toko.jumlahUlasan;
     _kategoriFuture = _muatKategori();
+    _muatDetailRating();
+  }
+
+  Future<void> _muatDetailRating() async {
+    final idMitra = widget.toko.idMitra;
+    if (idMitra == null || idMitra <= 0) return;
+    try {
+      final d = await ApiService.getDetailToko(idMitra);
+      if (!mounted) return;
+      setState(() {
+        _ratingRata = (d['rata_rata_penilaian'] as num?)?.toDouble() ?? 0.0;
+        _jumlahPenilaian = (d['jumlah_penilaian'] as num?)?.toInt() ?? 0;
+      });
+    } catch (_) {}
   }
 
   Future<List<KategoriInfo>> _muatKategori() async {
@@ -307,11 +325,12 @@ class _TokoScreenState extends State<TokoScreen> {
     );
   }
 
-  void _bukaDetailToko() {
-    Navigator.push(
+  Future<void> _bukaDetailToko() async {
+    await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => HalamanDetailToko(toko: toko)),
     );
+    _muatDetailRating();
   }
 
   Widget _infoToko() {
@@ -360,13 +379,34 @@ class _TokoScreenState extends State<TokoScreen> {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.star_rounded,
-                            size: 16, color: Color(0xFFF5A623)),
-                        const SizedBox(width: 3),
-                        Text(toko.rating,
-                            style: LbText.body(12.5, weight: FontWeight.w700)),
-                        Text('  •  ${toko.jarak}  •  ${toko.waktu}',
-                            style: LbText.body(12.5)),
+                        Icon(
+                          _jumlahPenilaian > 0
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          size: 16,
+                          color: _jumlahPenilaian > 0
+                              ? const Color(0xFFF5A623)
+                              : LbColors.textGrey,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            _jumlahPenilaian > 0
+                                ? '${_ratingRata.toStringAsFixed(1)} ($_jumlahPenilaian)  •  ${toko.jarak}  •  ${toko.waktu}'
+                                : 'Belum ada penilaian  •  ${toko.jarak}  •  ${toko.waktu}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: LbText.body(
+                              12.5,
+                              weight: _jumlahPenilaian > 0
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              color: _jumlahPenilaian > 0
+                                  ? LbColors.forest
+                                  : LbColors.textGrey,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),

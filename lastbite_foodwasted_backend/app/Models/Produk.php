@@ -237,7 +237,7 @@ class Produk extends Model
     }
 
     /** Bentuk JSON yang cocok dengan field BahanItem di Flutter. */
-    public function toApi(?float $lat = null, ?float $lng = null): array
+    public function toApi(?float $lat = null, ?float $lng = null, ?array $ringkasanToko = null): array
     {
         $m = $this->mitra;
         $jarak = null;
@@ -250,6 +250,12 @@ class Produk extends Model
         }
 
         $gambarUrl = $this->gambar_url;
+        if ($ringkasanToko === null && $this->id_mitra) {
+            $map = Ulasan::ringkasanPerMitra([(int) $this->id_mitra]);
+            $ringkasanToko = $map[(int) $this->id_mitra] ?? ['rata_rata' => 0.0, 'jumlah' => 0];
+        }
+        $jumlahUlasan = (int) ($ringkasanToko['jumlah'] ?? 0);
+        $ratingToko = $jumlahUlasan > 0 ? round((float) ($ringkasanToko['rata_rata'] ?? 0), 1) : 0.0;
 
         return [
             'id'                        => $this->id,
@@ -279,7 +285,9 @@ class Produk extends Model
             'porsi_per_paket'           => $this->porsi_per_paket !== null ? (int) $this->porsi_per_paket : null,
             'detail_isi_paket'          => $this->detail_isi_paket,
             'berat_kg'                  => $this->berat_kg,
-            'rating'                    => $this->rating,
+            'rating'                    => $jumlahUlasan > 0 ? $ratingToko : round((float) ($this->rating ?? 0), 1),
+            'rating_toko'               => $ratingToko,
+            'jumlah_ulasan'             => $jumlahUlasan,
             'waktu'                     => $this->waktu_mulai && $this->waktu_selesai
                 ? substr($this->waktu_mulai, 0, 5) . ' - ' . substr($this->waktu_selesai, 0, 5) . ' WIB'
                 : null,

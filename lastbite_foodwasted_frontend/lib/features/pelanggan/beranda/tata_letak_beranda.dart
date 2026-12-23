@@ -10,8 +10,6 @@ import 'model_toko.dart';
 import 'widgets/dialog_peringatan_olahan.dart';
 import 'widgets/header_beranda.dart';
 import 'widgets/bilah_pencarian.dart';
-import 'widgets/baris_alamat_pengguna.dart';
-import 'widgets/sheet_pilih_lokasi.dart';
 import 'widgets/baris_filter_cepat.dart';
 import 'widgets/carousel_promo_beranda.dart';
 import 'widgets/baris_kategori_pelanggan.dart';
@@ -67,14 +65,9 @@ class _BerandaLayoutState extends State<BerandaLayout> {
   String? _fotoUser;
   String? _pesanBlokir;
 
-  // Status alamat lokasi pengguna (default: Batam Center)
-  String _lokasiTeks = 'Batam Center • Jl. Ahmad Yani';
-
   // Status saringan cepat & kategori pelanggan
   String _selectedKategori = 'Semua';
   bool _filterTerdekat = false;
-  bool _filterRating = false;
-  bool _filterDiskon = false;
   bool _sedangTampilDialog = false;
   List<KategoriInfo> _daftarKategori = const [];
   late Future<List<KategoriInfo>> _kategoriFuture;
@@ -123,8 +116,6 @@ class _BerandaLayoutState extends State<BerandaLayout> {
     setState(() {
       _selectedKategori = 'Semua';
       _filterTerdekat = false;
-      _filterRating = false;
-      _filterDiskon = false;
       _kategoriFuture = _muatKategori();
     });
     widget.onRetry?.call();
@@ -153,18 +144,6 @@ class _BerandaLayoutState extends State<BerandaLayout> {
     setState(() => _selectedKategori = k);
   }
 
-  void _bukaDialogUbahLokasi(BuildContext context) async {
-    final hasil = await SheetPilihLokasi.tampilkan(
-      context,
-      lokasiSaatIni: _lokasiTeks,
-    );
-    if (hasil != null && mounted) {
-      setState(() {
-        _lokasiTeks = hasil.judulLengkap;
-      });
-    }
-  }
-
   List<BahanItem> get _filteredItems {
     var list = widget.items;
 
@@ -186,16 +165,6 @@ class _BerandaLayoutState extends State<BerandaLayout> {
         final d = it.jarakKm;
         return d != null && d <= 2.0;
       }).toList();
-    }
-
-    // Filter Rating 4.8+
-    if (_filterRating) {
-      list = list.where((it) => it.ratingNilai >= 4.8).toList();
-    }
-
-    // Filter Diskon > 50%
-    if (_filterDiskon) {
-      list = list.where((it) => it.diskonPersen >= 50).toList();
     }
 
     return list;
@@ -286,39 +255,22 @@ class _BerandaLayoutState extends State<BerandaLayout> {
                   children: [
                     const SizedBox(height: 14),
 
-                    // Baris Informasi Lokasi: [📍 Batam Center • Jl. Ahmad Yani    Ubah Lokasi]
+                    // 1. Baris Saringan Cepat (Terdekat < 2km)
                     LbMuncul(
                       aktif: _animasi,
                       urutan: 3,
-                      child: BarisAlamatPengguna(
-                        alamat: _lokasiTeks,
-                        onUbahLokasi: () => _bukaDialogUbahLokasi(context),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // 1. Baris Saringan Cepat (Terdekat < 2km, Rating 4.8+, Diskon > 50%)
-                    LbMuncul(
-                      aktif: _animasi,
-                      urutan: 4,
                       child: BarisFilterCepat(
                         filterTerdekat: _filterTerdekat,
-                        filterRating: _filterRating,
-                        filterDiskon: _filterDiskon,
                         onToggleTerdekat: () => setState(
                             () => _filterTerdekat = !_filterTerdekat),
-                        onToggleRating: () =>
-                            setState(() => _filterRating = !_filterRating),
-                        onToggleDiskon: () =>
-                            setState(() => _filterDiskon = !_filterDiskon),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
                     // 2. Banner Promo Slider Carousel
                     LbMuncul(
                       aktif: _animasi,
-                      urutan: 5,
+                      urutan: 4,
                       child: const CarouselPromoBeranda(),
                     ),
                     const SizedBox(height: 18),
@@ -326,7 +278,7 @@ class _BerandaLayoutState extends State<BerandaLayout> {
                     // 3. Baris Kategori Squircle (Semua, Roti & Kue, Makanan, Olahan Dapur, Minuman)
                     LbMuncul(
                       aktif: _animasi,
-                      urutan: 6,
+                      urutan: 5,
                       child: BarisKategoriPelanggan(
                         selected: _selectedKategori,
                         kategoriApi: _daftarKategori,
@@ -338,7 +290,7 @@ class _BerandaLayoutState extends State<BerandaLayout> {
                     // 4. Judul Seksi: Cepat Habis di Sekitarmu ⚡ + Reset ↺
                     LbMuncul(
                       aktif: _animasi,
-                      urutan: 7,
+                      urutan: 6,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: LbSectionTitle(

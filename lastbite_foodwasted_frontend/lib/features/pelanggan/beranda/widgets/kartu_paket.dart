@@ -125,31 +125,32 @@ class BahanCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: LbColors.sageLight,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.star_rounded,
-                                  size: 15, color: LbColors.sageDeep),
-                              const SizedBox(width: 3),
-                              Text(
-                                it.rating,
-                                style: LbText.body(12,
-                                    weight: FontWeight.w800,
-                                    color: LbColors.forest),
-                              ),
-                            ],
+                      if (it.jumlahUlasan > 0)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: LbColors.sageLight,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.star_rounded,
+                                    size: 15, color: LbColors.sageDeep),
+                                const SizedBox(width: 3),
+                                Text(
+                                  it.ratingToko.toStringAsFixed(1),
+                                  style: LbText.body(12,
+                                      weight: FontWeight.w800,
+                                      color: LbColors.forest),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
                       const SizedBox(height: 4),
                       Text(
                         it.nama,
