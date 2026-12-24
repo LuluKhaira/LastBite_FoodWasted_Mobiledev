@@ -4,7 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pesanan;
-use App\Models\Produk;
+use App\Services\PembatalanPesananService;
+use App\Services\PembayaranRefundService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,7 @@ class PembayaranController extends Controller
         if ($pesanan->status_bayar === 'lunas') {
             return response()->json(['message' => 'Pesanan ini sudah dibayar.'], 422);
         }
-        if ($pesanan->status === 'dibatalkan' || $pesanan->status_bayar === 'kedaluwarsa') {
+        if (in_array($pesanan->status, ['dibatalkan', 'ditolak', 'tidak_diambil', 'selesai', 'diproses', 'siap'], true) || $pesanan->status_bayar === 'kedaluwarsa') {
             return response()->json(['message' => 'Pesanan ini sudah kedaluwarsa atau dibatalkan.'], 422);
         }
 
@@ -228,25 +229,57 @@ class PembayaranController extends Controller
         }
 
         if ($transactionStatus === 'settlement' || ($transactionStatus === 'capture' && $fraudStatus === 'accept')) {
-            DB::transaction(function () use ($pesanan, $paymentType) {
+            $perluRefundTerlambat = DB::transaction(function () use ($pesanan, $paymentType) {
                 $locked = Pesanan::where('id', $pesanan->id)->lockForUpdate()->first();
                 if (! $locked) {
-                    return;
+                    return false;
                 }
                 if ($paymentType) {
                     $locked->metode = strtoupper($paymentType);
                 }
-                if ($locked->status === 'dibatalkan' && $locked->produk_id && $locked->qty > 0) {
-                    Produk::where('id', $locked->produk_id)->decrement('stok', $locked->qty);
-                    $locked->status = 'menunggu';
+
+                // Revisi 5: jika pembayaran sukses masuk setelah pesanan dibatalkan/ditolak/kedaluwarsa,
+                // status TIDAK boleh aktif lagi dan dana langsung masuk alur refund.
+                $sudahDibatalkan = in_array($locked->status, ['dibatalkan', 'ditolak', 'tidak_diambil'], true)
+                    || $locked->status_bayar === 'kedaluwarsa';
+
+                if ($sudahDibatalkan) {
+                    if (! in_array($locked->status_bayar, ['refund'], true)) {
+                        $locked->status_bayar = 'lunas';
+                    }
+                    if (! in_array($locked->refund_status, ['berhasil', 'gagal_manual'], true)) {
+                        $locked->refund_status = 'menunggu';
+                    }
+                    if (empty($locked->refund_key)) {
+                        $locked->refund_key = 'refund-' . ($locked->kode ?: $locked->id);
+                    }
+                    $locked->save();
+
+                    return $locked->refund_status === 'menunggu' && (int) $locked->total > 0;
                 }
+
                 $locked->status_bayar = 'lunas';
                 if ($locked->batas_respons === null) {
                     $locked->batas_respons = now('Asia/Jakarta')->addMinutes((int) config('pesanan.batas_respons_menit', 15));
                 }
                 $locked->save();
+
+                return false;
             });
-            Log::info("Pesanan {$pesanan->kode} {$transactionStatus} -> Lunas.");
+
+            if ($perluRefundTerlambat) {
+                $segar = $pesanan->fresh();
+                if ($segar) {
+                    PembayaranRefundService::prosesRefundPesanan(
+                        $segar,
+                        'Pembayaran masuk setelah pesanan dibatalkan'
+                    );
+                }
+                Log::warning("Pembayaran {$pesanan->kode} masuk setelah pesanan dibatalkan -> masuk alur refund.");
+            } else {
+                Log::info("Pesanan {$pesanan->kode} {$transactionStatus} -> Lunas.");
+            }
+
             return;
         }
 
@@ -287,13 +320,18 @@ class PembayaranController extends Controller
             if (! $locked || in_array($locked->status_bayar, ['lunas', 'refund'], true)) {
                 return;
             }
-            if ($locked->status === 'menunggu' && $locked->produk_id && $locked->qty > 0) {
-                Produk::where('id', $locked->produk_id)->increment('stok', $locked->qty);
-                Log::info("Pesanan {$locked->kode} ({$statusBayarBaru}): stok produk #{$locked->produk_id} dikembalikan (+{$locked->qty}).");
+            if (in_array($locked->status, ['menunggu', 'dibatalkan'], true)) {
+                if (PembatalanPesananService::kembalikanStokIdempoten($locked)) {
+                    Log::info("Pesanan {$locked->kode} ({$statusBayarBaru}): stok produk #{$locked->produk_id} dikembalikan (+{$locked->qty}).");
+                }
             }
             $locked->status_bayar = $statusBayarBaru;
             if ($locked->status === 'menunggu') {
-                $locked->status = 'dibatalkan';
+                $locked->status          = 'dibatalkan';
+                $locked->sumber_batal    = $locked->sumber_batal ?: PembatalanPesananService::SUMBER_SISTEM;
+                $locked->dibatalkan_pada = $locked->dibatalkan_pada ?: now('Asia/Jakarta');
+                $locked->alasan_batal    = $locked->alasan_batal ?: ($statusBayarBaru === 'kedaluwarsa' ? 'pembayaran kedaluwarsa' : 'pembayaran gagal');
+                $locked->refund_status   = $locked->refund_status ?: 'tidak_perlu';
             }
             $locked->save();
         });
