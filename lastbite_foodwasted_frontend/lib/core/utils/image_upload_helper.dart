@@ -70,12 +70,21 @@ class ImageUploadHelper {
         maxWidth: AppConstants.maxImageWidth,
         maxHeight: AppConstants.maxImageHeight,
       );
-    } catch (_) {
+    } catch (e) {
       // Fallback bila perangkat/browser menolak parameter resize
-      picked = await _picker.pickImage(
-        source: source,
-        imageQuality: AppConstants.imageQuality,
-      );
+      try {
+        picked = await _picker.pickImage(
+          source: source,
+          imageQuality: AppConstants.imageQuality,
+        );
+      } catch (err) {
+        onError?.call(
+          source == ImageSource.camera
+              ? 'Tidak bisa membuka kamera. Pastikan izin kamera aktif atau pilih dari galeri.'
+              : 'Tidak bisa membuka galeri foto. Pastikan izin penyimpanan/foto diizinkan.',
+        );
+        return null;
+      }
     }
 
     if (picked == null) return null;

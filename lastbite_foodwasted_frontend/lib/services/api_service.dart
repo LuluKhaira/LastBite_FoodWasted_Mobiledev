@@ -175,15 +175,19 @@ class ApiService {
     }
   }
 
-  static Future<http.MultipartFile> _filePart(String field, String path) async {
-    final xfile = XFile(path);
-    final err = await ImageUploadHelper.validateXFile(xfile);
+  static Future<http.MultipartFile> _filePart(
+    String field,
+    String path, {
+    XFile? xfile,
+  }) async {
+    final file = xfile ?? XFile(path);
+    final err = await ImageUploadHelper.validateXFile(file);
     if (err != null) {
       throw FormatException(err);
     }
-    final bytes = await xfile.readAsBytes();
+    final bytes = await file.readAsBytes();
 
-    var name = xfile.name;
+    var name = file.name.trim();
     String ext = 'jpg';
     MediaType mediaType = MediaType('image', 'jpeg');
 
@@ -193,18 +197,26 @@ class ApiService {
       ext = name.substring(dotIndex + 1).toLowerCase();
     } else {
       final pathDotIndex = path.lastIndexOf('.');
-      if (pathDotIndex != -1 && pathDotIndex < path.length - 1) {
+      if (pathDotIndex != -1 && pathDotIndex < path.length - 1 && !path.startsWith('blob:')) {
         ext = path.substring(pathDotIndex + 1).toLowerCase();
-      } else {
-        // Cek magic bytes jika nama file tidak punya ekstensi (seperti cache UUID dari picker Android)
-        if (bytes.length >= 4) {
-          if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
-            ext = 'jpg';
-          } else if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) {
-            ext = 'png';
-          } else if (bytes[0] == 0x25 && bytes[1] == 0x50 && bytes[2] == 0x44 && bytes[3] == 0x46) {
-            ext = 'pdf';
-          }
+      } else if (bytes.length >= 12 &&
+          bytes[0] == 0x52 &&
+          bytes[1] == 0x49 &&
+          bytes[2] == 0x46 &&
+          bytes[3] == 0x46 &&
+          bytes[8] == 0x57 &&
+          bytes[9] == 0x45 &&
+          bytes[10] == 0x42 &&
+          bytes[11] == 0x50) {
+        ext = 'webp';
+      } else if (bytes.length >= 4) {
+        // Cek magic bytes jika nama file tidak punya ekstensi (seperti cache UUID / blob)
+        if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+          ext = 'jpg';
+        } else if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) {
+          ext = 'png';
+        } else if (bytes[0] == 0x25 && bytes[1] == 0x50 && bytes[2] == 0x44 && bytes[3] == 0x46) {
+          ext = 'pdf';
         }
       }
     }
@@ -222,7 +234,7 @@ class ApiService {
       mediaType = MediaType('image', 'jpeg');
     }
 
-    if (!name.contains('.')) {
+    if (!name.contains('.') || name.startsWith('blob:')) {
       name = '$field.$ext';
     }
 
@@ -236,9 +248,12 @@ class ApiService {
 
   static Future<Map<String, dynamic>> setDocuments({
     required String phoneNumber,
-    required String ktpPath,
+    String ktpPath = '',
     String? npwpPath,
     String? halalPath,
+    XFile? ktpFile,
+    XFile? npwpFile,
+    XFile? halalFile,
   }) async {
     try {
       var request = http.MultipartRequest(
@@ -249,17 +264,23 @@ class ApiService {
       request.headers['Accept'] = 'application/json';
       request.fields['phone'] = phoneNumber;
 
-      if (ktpPath.isNotEmpty) {
-        request.files.add(await _filePart('foto_ktp', ktpPath));
+      if (ktpFile != null || ktpPath.isNotEmpty) {
+        request.files.add(
+          await _filePart('foto_ktp', ktpPath, xfile: ktpFile),
+        );
       }
-      if (npwpPath != null && npwpPath.isNotEmpty) {
-        request.files.add(await _filePart('foto_npwp', npwpPath));
+      if (npwpFile != null || (npwpPath != null && npwpPath.isNotEmpty)) {
+        request.files.add(
+          await _filePart('foto_npwp', npwpPath ?? '', xfile: npwpFile),
+        );
       }
-      if (halalPath != null && halalPath.isNotEmpty) {
-        request.files.add(await _filePart('sertifikat_halal', halalPath));
+      if (halalFile != null || (halalPath != null && halalPath.isNotEmpty)) {
+        request.files.add(
+          await _filePart('sertifikat_halal', halalPath ?? '', xfile: halalFile),
+        );
       }
 
-      var streamedResponse = await request.send();
+      var streamedResponse = await request.send().timeout(const Duration(seconds: 30));
       var response = await http.Response.fromStream(streamedResponse);
       debugPrint('Set Documents response [${response.statusCode}]: ${response.body}');
 
