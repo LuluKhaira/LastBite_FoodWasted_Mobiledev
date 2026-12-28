@@ -2,8 +2,6 @@
 // LastBite - Daftar Mitra, Langkah 5 dari 6 (Dokumen Pendukung)
 // ============================================================
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
@@ -27,14 +25,40 @@ class MitraDocumentsScreen extends StatefulWidget {
 }
 
 class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
-  File? _ktpFile;
-  File? _npwpFile;
-  File? _halalFile;
+  XFile? _ktpFile;
+  XFile? _npwpFile;
+  XFile? _halalFile;
 
   bool _setujuSyarat = false;
   bool _isLoading = false;
 
-  Future<void> _pilihSumberFile(Function(File) onFileSelected) async {
+  String _namaFile(XFile file) {
+    final nama = file.name.trim();
+    if (nama.isNotEmpty) return nama;
+    return file.path.split(RegExp(r'[/\\]')).last;
+  }
+
+  Future<void> _ambilDariSumber(
+    ImageSource source,
+    ValueChanged<XFile> onFileSelected,
+  ) async {
+    try {
+      final pickedFile = await ImageUploadHelper.pickValidatedImage(
+        source: source,
+        onError: (msg) {
+          if (mounted) _showError(msg);
+        },
+      );
+      if (pickedFile == null || !mounted) return;
+      setState(() => onFileSelected(pickedFile));
+    } catch (e) {
+      if (mounted) {
+        _showError('Tidak bisa mengambil foto: $e');
+      }
+    }
+  }
+
+  Future<void> _pilihSumberFile(ValueChanged<XFile> onFileSelected) async {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
@@ -61,24 +85,9 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
                 'Kamera',
                 style: GoogleFonts.nunito(fontWeight: FontWeight.w600),
               ),
-              onTap: () async {
+              onTap: () {
                 Navigator.pop(sheetCtx);
-                final pickedFile = await ImageUploadHelper.pickValidatedImage(
-                  source: ImageSource.camera,
-                  onError: (msg) {
-                    if (mounted) _showError(msg);
-                  },
-                );
-                if (pickedFile != null) {
-                  final file = File(pickedFile.path);
-                  final err = await ImageUploadHelper.validateImageSize(file);
-                  if (!mounted) return;
-                  if (err != null) {
-                    _showError(err);
-                    return;
-                  }
-                  setState(() => onFileSelected(file));
-                }
+                _ambilDariSumber(ImageSource.camera, onFileSelected);
               },
             ),
             ListTile(
@@ -90,24 +99,9 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
                 'Galeri',
                 style: GoogleFonts.nunito(fontWeight: FontWeight.w600),
               ),
-              onTap: () async {
+              onTap: () {
                 Navigator.pop(sheetCtx);
-                final pickedFile = await ImageUploadHelper.pickValidatedImage(
-                  source: ImageSource.gallery,
-                  onError: (msg) {
-                    if (mounted) _showError(msg);
-                  },
-                );
-                if (pickedFile != null) {
-                  final file = File(pickedFile.path);
-                  final err = await ImageUploadHelper.validateImageSize(file);
-                  if (!mounted) return;
-                  if (err != null) {
-                    _showError(err);
-                    return;
-                  }
-                  setState(() => onFileSelected(file));
-                }
+                _ambilDariSumber(ImageSource.gallery, onFileSelected);
               },
             ),
           ],
@@ -121,6 +115,14 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
       _showError('Foto KTP pemilik usaha wajib diunggah.');
       return;
     }
+    if (_npwpFile == null) {
+      _showError('Foto NPWP usaha/pribadi wajib diunggah.');
+      return;
+    }
+    if (_halalFile == null) {
+      _showError('Foto Sertifikat Halal / pengajuan SEHATI wajib diunggah.');
+      return;
+    }
     if (!_setujuSyarat) {
       _showError('Kamu harus menyetujui Syarat & Ketentuan dulu.');
       return;
@@ -128,32 +130,35 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
 
     setState(() => _isLoading = true);
 
-    final res = await ApiService.setDocuments(
-      phoneNumber: widget.phoneNumber,
-      ktpPath: _ktpFile!.path,
-      npwpPath: _npwpFile?.path,
-      halalPath: _halalFile?.path,
-    );
+    Map<String, dynamic> res;
+    try {
+      res = await ApiService.setDocuments(
+        phoneNumber: widget.phoneNumber,
+        ktpFile: _ktpFile,
+        npwpFile: _npwpFile,
+        halalFile: _halalFile,
+      );
+    } catch (e) {
+      res = {'success': false, 'message': 'Gagal mengirim dokumen: $e'};
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
 
-    setState(() => _isLoading = false);
+    if (!mounted) return;
 
     if (res['success'] == true) {
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => MitraMenungguVerifikasiScreen(
-              phoneNumber: widget.phoneNumber,
-            ),
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => MitraMenungguVerifikasiScreen(
+            phoneNumber: widget.phoneNumber,
           ),
-        );
-      }
+        ),
+      );
     } else {
-      if (mounted) {
-        _showError(
-          res['message']?.toString() ?? 'Gagal mengunggah dokumen ke server.',
-        );
-      }
+      _showError(
+        res['message']?.toString() ?? 'Gagal mengunggah dokumen ke server.',
+      );
     }
   }
 
@@ -213,7 +218,7 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
                       requiredLabel: 'Wajib',
                       buttonLabel: _ktpFile == null
                           ? 'Ambil / Pilih Foto KTP'
-                          : 'KTP Terpilih (${_ktpFile!.path.split('/').last})',
+                          : 'KTP Terpilih (${_namaFile(_ktpFile!)})',
                       helperText: 'Foto KTP asli tampak jelas dan tidak blur',
                       picked: _ktpFile != null,
                       onTap: () => _pilihSumberFile(
@@ -244,16 +249,16 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // ---- NPWP (opsional) ----
+                    // ---- NPWP (wajib) ----
                     _DocumentCard(
                       icon: Icons.description_outlined,
                       title: 'NPWP Usaha / Pribadi',
-                      requiredLabel: 'Opsional',
-                      optional: true,
+                      requiredLabel: 'Wajib',
                       buttonLabel: _npwpFile == null
-                          ? 'Upload NPWP (Opsional)'
-                          : 'NPWP Terpilih (${_npwpFile!.path.split('/').last})',
-                      helperText: 'Boleh dikosongkan bila belum ada',
+                          ? 'Upload Foto NPWP'
+                          : 'NPWP Terpilih (${_namaFile(_npwpFile!)})',
+                      helperText:
+                          'Foto NPWP usaha atau pribadi tampak jelas dan tidak blur',
                       picked: _npwpFile != null,
                       onTap: () => _pilihSumberFile(
                         (file) => setState(() => _npwpFile = file),
@@ -261,17 +266,16 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // ---- Sertifikat Halal (opsional) ----
+                    // ---- Sertifikat Halal (wajib) ----
                     _DocumentCard(
                       icon: Icons.verified_outlined,
                       title: 'Sertifikat Halal / Pengajuan SEHATI',
-                      requiredLabel: 'Opsional',
-                      optional: true,
+                      requiredLabel: 'Wajib',
                       buttonLabel: _halalFile == null
-                          ? 'Upload Dokumen Halal / SEHATI (Opsional)'
-                          : 'Halal Terpilih (${_halalFile!.path.split('/').last})',
+                          ? 'Upload Dokumen Halal / SEHATI'
+                          : 'Halal Terpilih (${_namaFile(_halalFile!)})',
                       helperText:
-                          'Foto sertifikat halal atau bukti pendaftaran SEHATI',
+                          'Foto sertifikat halal atau bukti pendaftaran SEHATI yang jelas',
                       picked: _halalFile != null,
                       onTap: () => _pilihSumberFile(
                         (file) => setState(() => _halalFile = file),
@@ -348,9 +352,9 @@ class _MitraDocumentsScreenState extends State<MitraDocumentsScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.orange,
                     foregroundColor: AppColors.textDark,
-                    disabledBackgroundColor: AppColors.orange.withOpacity(0.6),
+                    disabledBackgroundColor: AppColors.orange.withValues(alpha: 0.6),
                     elevation: 3,
-                    shadowColor: AppColors.orange.withOpacity(0.4),
+                    shadowColor: AppColors.orange.withValues(alpha: 0.4),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
                     ),
@@ -397,7 +401,6 @@ class _DocumentCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String requiredLabel;
-  final bool optional;
   final String buttonLabel;
   final String helperText;
   final bool picked;
@@ -411,7 +414,6 @@ class _DocumentCard extends StatelessWidget {
     required this.helperText,
     required this.picked,
     required this.onTap,
-    this.optional = false,
   });
 
   @override
@@ -445,7 +447,7 @@ class _DocumentCard extends StatelessWidget {
                 style: GoogleFonts.nunito(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: optional ? AppColors.textSoft : AppColors.orange,
+                  color: AppColors.orange,
                 ),
               ),
             ],

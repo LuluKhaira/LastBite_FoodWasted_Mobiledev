@@ -304,7 +304,7 @@ class MitraRegisterController extends Controller
 
             $mitra->forceFill($data)->save();
 
-            Log::info('Dokumen mitra berhasil disimpan untuk ID: ' . $mitra->id);
+            Log::info('Dokumen mitra berhasil disimpan untuk ID: ' . $mitra->id_mitra);
             return response()->json(['success' => true, 'message' => 'Dokumen berhasil diunggah!'], 200);
         } catch (\Throwable $e) {
             Log::error('Error saat menyimpan dokumen mitra: ' . $e->getMessage(), [
