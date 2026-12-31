@@ -8,6 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:lastbite_foodwasted_mobiledev/core/theme/app_colors.dart';
 import 'package:lastbite_foodwasted_mobiledev/services/api_service.dart';
+import 'mitra_menunggu_verifikasi_screen.dart';
 import 'mitra_otp_screen.dart';
 
 // Warna netral pendukung desain
@@ -66,12 +67,26 @@ class _MitraRegisterScreenState extends State<MitraRegisterScreen> {
 
       if (sukses) {
         if (mounted) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => MitraOtpScreen(phoneNumber: nomor),
-            ),
-          );
+          if (ApiService.lastRegisterAction == 'menunggu_verifikasi') {
+            final targetPhone =
+                (ApiService.lastRegisterPhone ?? '').trim().isNotEmpty
+                    ? ApiService.lastRegisterPhone!.trim()
+                    : nomor;
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) =>
+                    MitraMenungguVerifikasiScreen(phoneNumber: targetPhone),
+              ),
+            );
+          } else {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => MitraOtpScreen(phoneNumber: nomor),
+              ),
+            );
+          }
         }
       } else {
         final pesan = ApiService.lastErrorMessage ?? 'Gagal terhubung ke server. Pastikan Laravel sudah aktif.';

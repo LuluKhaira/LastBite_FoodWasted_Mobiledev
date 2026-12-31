@@ -68,21 +68,42 @@ class MitraRegisterController extends Controller
             ], 422);
         }
 
-        // Nomor yang sudah selesai registrasi / aktif sebagai mitra tidak bisa daftar ulang
-        $mitraAktif = Mitra::where(function ($q) use ($raw, $dbPhone, $fonntePhone) {
+        $mitraAda = Mitra::where(function ($q) use ($raw, $dbPhone, $fonntePhone) {
             $q->where('no_whatsapp', $raw)
                 ->orWhere('no_whatsapp', $dbPhone)
                 ->orWhere('no_whatsapp', $fonntePhone);
-        })->where(function ($q) {
-            $q->where('status_verifikasi', 'disetujui')
-                ->orWhereNotNull('password');
-        })->exists();
+        })->first();
 
-        if ($mitraAktif) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Nomor WhatsApp ini sudah terdaftar sebagai akun mitra. Silakan masuk di halaman Masuk.',
-            ], 422);
+        if ($mitraAda) {
+            $statusSekarang = strtolower(trim((string) $mitraAda->status_verifikasi));
+
+            // Hanya akun yang sudah disetujui admin yang ditolak sebagai "sudah terdaftar".
+            if (in_array($statusSekarang, ['disetujui', 'approved'], true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Nomor WhatsApp ini sudah terdaftar sebagai akun mitra. Silakan masuk di halaman Masuk.',
+                ], 422);
+            }
+
+            // Jika mitra sudah mengirim dokumen (menunggu verifikasi admin atau ditolak),
+            // arahkan langsung ke layar Menunggu Verifikasi tanpa notifikasi error.
+            $dokumenLengkap = ! empty($mitraAda->foto_ktp)
+                && ! empty($mitraAda->foto_npwp)
+                && ! empty($mitraAda->sertifikat_halal);
+
+            if (in_array($statusSekarang, ['menunggu_verifikasi', 'ditolak'], true) || $dokumenLengkap) {
+                if ($statusSekarang !== 'ditolak' && $mitraAda->status_verifikasi !== 'menunggu_verifikasi') {
+                    $mitraAda->forceFill(['status_verifikasi' => 'menunggu_verifikasi'])->save();
+                }
+
+                return response()->json([
+                    'success' => true,
+                    'action'  => 'menunggu_verifikasi',
+                    'status'  => $statusSekarang === 'ditolak' ? 'ditolak' : 'menunggu_verifikasi',
+                    'phone'   => $mitraAda->no_whatsapp ?: $dbPhone,
+                    'message' => 'Pendaftaran mitra sedang menunggu verifikasi admin.',
+                ], 200);
+            }
         }
 
         $otp = sprintf("%06d", random_int(0, 999999));

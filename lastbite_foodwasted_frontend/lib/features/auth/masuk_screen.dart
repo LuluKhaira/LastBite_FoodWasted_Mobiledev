@@ -7,6 +7,7 @@ import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/beranda/api_ser
     as pembeli_api;
 import 'package:lastbite_foodwasted_mobiledev/features/pelanggan/beranda/halaman_beranda.dart';
 import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/dashboard/mitra_dashboard_screen.dart';
+import 'package:lastbite_foodwasted_mobiledev/features/mitra/pages/register/mitra_menunggu_verifikasi_screen.dart';
 import 'widgets/auth_ui.dart';
 import 'daftar_screen.dart';
 import 'lupa_kata_sandi_screen.dart';
@@ -86,8 +87,20 @@ class _MasukScreenState extends State<MasukScreen> {
       return;
     }
 
-    // 3) Dua-duanya gagal. Kalau akun mitra ada tapi belum disetujui, tampilkan pesan itu;
-    //    selain itu tampilkan pesan umum.
+    // 3) Dua-duanya gagal. Kalau akun mitra sedang menunggu verifikasi / ditolak,
+    //    arahkan ke layar Menunggu Verifikasi; jika belum lengkap, tampilkan pesan statusnya.
+    final statusMitra = '${mitra['status'] ?? ''}'.toLowerCase();
+    final phoneMitra = '${mitra['phone'] ?? identifier}'.trim();
+    if (statusMitra == 'menunggu_verifikasi' || statusMitra == 'ditolak') {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MitraMenungguVerifikasiScreen(phoneNumber: phoneMitra),
+        ),
+      );
+      return;
+    }
+
     final pesanMitra = '${mitra['message'] ?? ''}';
     if (pesanMitra.contains('belum disetujui')) {
       authSnack(context, pesanMitra, error: true);

@@ -316,6 +316,8 @@ class AuthController extends Controller
 
         if ($mitra->status_verifikasi !== 'disetujui') {
             return response()->json([
+                'status'  => $mitra->status_verifikasi,
+                'phone'   => $mitra->no_whatsapp,
                 'message' => 'Akun belum disetujui admin (status: ' . $mitra->status_verifikasi . ').',
             ], 403);
         }

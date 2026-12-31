@@ -12,9 +12,13 @@ import '../core/utils/image_upload_helper.dart';
 class ApiService {
   static String get baseUrl => ApiConfig.baseUrl;
   static String? lastErrorMessage;
+  static String? lastRegisterAction;
+  static String? lastRegisterPhone;
 
   static Future<bool> registerWhatsApp(String phoneNumber) async {
     lastErrorMessage = null;
+    lastRegisterAction = null;
+    lastRegisterPhone = null;
     final url = Uri.parse('$baseUrl/mitra/register-phone');
     debugPrint('--> POST $url (phone: $phoneNumber)');
     try {
@@ -32,6 +36,13 @@ class ApiService {
       debugPrint('<-- [${response.statusCode}] $url: ${response.body}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
+        try {
+          final data = jsonDecode(response.body);
+          if (data is Map) {
+            lastRegisterAction = data['action']?.toString();
+            lastRegisterPhone = data['phone']?.toString();
+          }
+        } catch (_) {}
         return true;
       } else {
         try {
@@ -808,7 +819,14 @@ class ApiService {
           'data': data['data'],
         };
       }
-      return {'ok': false, 'message': data['message'] ?? _pesanError(response)};
+      return {
+        'ok': false,
+        'status': data is Map ? data['status']?.toString() : null,
+        'phone': data is Map ? data['phone']?.toString() : null,
+        'message': data is Map
+            ? (data['message'] ?? _pesanError(response))
+            : _pesanError(response),
+      };
     } catch (e) {
       debugPrint('Error terimaPesanan: $e');
       return {'ok': false, 'message': 'Gagal menghubungi server.'};
@@ -838,7 +856,14 @@ class ApiService {
           'data': data['data'],
         };
       }
-      return {'ok': false, 'message': data['message'] ?? _pesanError(response)};
+      return {
+        'ok': false,
+        'status': data is Map ? data['status']?.toString() : null,
+        'phone': data is Map ? data['phone']?.toString() : null,
+        'message': data is Map
+            ? (data['message'] ?? _pesanError(response))
+            : _pesanError(response),
+      };
     } catch (e) {
       debugPrint('Error tandaiPesananSiap: $e');
       return {'ok': false, 'message': 'Gagal menghubungi server.'};
@@ -874,7 +899,14 @@ class ApiService {
           'data': data['data'],
         };
       }
-      return {'ok': false, 'message': data['message'] ?? _pesanError(response)};
+      return {
+        'ok': false,
+        'status': data is Map ? data['status']?.toString() : null,
+        'phone': data is Map ? data['phone']?.toString() : null,
+        'message': data is Map
+            ? (data['message'] ?? _pesanError(response))
+            : _pesanError(response),
+      };
     } catch (e) {
       debugPrint('Error verifikasiPengambilan: $e');
       return {
@@ -905,7 +937,14 @@ class ApiService {
           'message': data['message'] ?? 'Pesanan berhasil ditolak.',
         };
       }
-      return {'ok': false, 'message': data['message'] ?? _pesanError(response)};
+      return {
+        'ok': false,
+        'status': data is Map ? data['status']?.toString() : null,
+        'phone': data is Map ? data['phone']?.toString() : null,
+        'message': data is Map
+            ? (data['message'] ?? _pesanError(response))
+            : _pesanError(response),
+      };
     } catch (e) {
       debugPrint('Error tolakPesanan: $e');
       return {'ok': false, 'message': 'Gagal menolak pesanan.'};
@@ -1292,7 +1331,14 @@ class ApiService {
           'message': data['message'] ?? 'Login berhasil',
         };
       }
-      return {'ok': false, 'message': data['message'] ?? _pesanError(response)};
+      return {
+        'ok': false,
+        'status': data is Map ? data['status']?.toString() : null,
+        'phone': data is Map ? data['phone']?.toString() : null,
+        'message': data is Map
+            ? (data['message'] ?? _pesanError(response))
+            : _pesanError(response),
+      };
     } catch (e) {
       debugPrint('Error loginMitra: $e');
       return {
@@ -1416,7 +1462,14 @@ class ApiService {
           'message': data['message'] ?? 'Pendaftaran berhasil',
         };
       }
-      return {'ok': false, 'message': data['message'] ?? _pesanError(response)};
+      return {
+        'ok': false,
+        'status': data is Map ? data['status']?.toString() : null,
+        'phone': data is Map ? data['phone']?.toString() : null,
+        'message': data is Map
+            ? (data['message'] ?? _pesanError(response))
+            : _pesanError(response),
+      };
     } catch (e) {
       debugPrint('Error register: $e');
       return {
