@@ -9,7 +9,7 @@ use App\Models\Notifikasi;
 use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Services\ModerasiService;
-use App\Services\PembayaranRefundService;
+use App\Services\PembatalanPesananService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -105,53 +105,76 @@ class MitraPesananController extends Controller
     {
         $p = $this->milik($r, $kode);
 
-        if ($p->apakahStatusFinal()) {
+        $hasil = DB::transaction(function () use ($p) {
+            $locked = Pesanan::where('id', $p->id)->lockForUpdate()->first();
+            if (! $locked) {
+                return ['ok' => false, 'http' => 404, 'pesan' => 'Pesanan tidak ditemukan.'];
+            }
+
+            if ($locked->apakahStatusFinal()) {
+                return [
+                    'ok'    => false,
+                    'http'  => 409,
+                    'pesan' => 'Pesanan sudah dibatalkan atau kedaluwarsa dan tidak bisa diproses.',
+                ];
+            }
+
+            if ($locked->status !== 'menunggu') {
+                return [
+                    'ok'    => false,
+                    'http'  => 409,
+                    'pesan' => 'Pesanan ini tidak dalam status menunggu konfirmasi.',
+                ];
+            }
+
+            if ($locked->status_bayar !== 'lunas' && (int) $locked->total > 0) {
+                return [
+                    'ok'    => false,
+                    'http'  => 422,
+                    'pesan' => 'Pembeli belum menyelesaikan pembayaran.',
+                ];
+            }
+
+            if ($locked->batas_respons && now('Asia/Jakarta')->greaterThan($locked->batas_respons)) {
+                return [
+                    'ok'    => false,
+                    'http'  => 409,
+                    'pesan' => 'Pesanan sudah kedaluwarsa dan tidak bisa diproses.',
+                ];
+            }
+
+            $locked->update([
+                'status'        => 'diproses',
+                'diterima_pada' => now('Asia/Jakarta'),
+            ]);
+
+            return ['ok' => true, 'pesanan' => $locked];
+        });
+
+        if (! $hasil['ok']) {
             return response()->json([
                 'success' => false,
-                'message' => 'Pesanan sudah kedaluwarsa dan tidak bisa diproses.',
-            ], 422);
+                'message' => $hasil['pesan'],
+            ], $hasil['http']);
         }
 
-        if ($p->status !== 'menunggu') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pesanan ini tidak dalam status menunggu konfirmasi.',
-            ], 422);
-        }
+        /** @var Pesanan $pesanan */
+        $pesanan = $hasil['pesanan'];
 
-        if ($p->status_bayar !== 'lunas' && (int) $p->total > 0) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pembeli belum menyelesaikan pembayaran.',
-            ], 422);
-        }
-
-        if ($p->batas_respons && now('Asia/Jakarta')->greaterThan($p->batas_respons)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pesanan sudah kedaluwarsa dan tidak bisa diproses.',
-            ], 422);
-        }
-
-        $p->update([
-            'status'        => 'diproses',
-            'diterima_pada' => now('Asia/Jakarta'),
-        ]);
-
-        if ($p->user_id) {
+        if ($pesanan->user_id) {
             Notifikasi::create([
                 'penerima_tipe'  => 'pelanggan',
-                'penerima_id'    => $p->user_id,
+                'penerima_id'    => $pesanan->user_id,
                 'judul'          => 'Pesanan Diterima Toko',
-                'pesan'          => "Pesanan #{$p->kode} sedang disiapkan oleh toko.",
+                'pesan'          => "Pesanan #{$pesanan->kode} sedang disiapkan oleh toko.",
                 'jenis'          => 'pesanan_diproses',
                 'is_peringatan'  => false,
                 'referensi_tipe' => 'pesanan',
-                'referensi_id'   => $p->id,
+                'referensi_id'   => $pesanan->id,
             ]);
         }
 
-        return response()->json(['data' => $p->fresh(['mitra', 'produk', 'user', 'ulasan', 'lokasiPembeli'])->toApi()]);
+        return response()->json(['data' => $pesanan->fresh(['mitra', 'produk', 'user', 'ulasan', 'lokasiPembeli'])->toApi()]);
     }
 
     /**
@@ -218,62 +241,22 @@ class MitraPesananController extends Controller
     public function tolak(Request $r, string $kode): JsonResponse
     {
         $p = $this->milik($r, $kode);
+        $hasil = PembatalanPesananService::tolakOlehMitra($p, 'Ditolak oleh mitra');
 
-        if ($p->apakahStatusFinal()) {
+        if (! $hasil['ok']) {
             return response()->json([
                 'success' => false,
-                'message' => 'Pesanan sudah kedaluwarsa dan tidak bisa diproses.',
-            ], 422);
+                'code'    => $hasil['code'],
+                'message' => $hasil['message'],
+            ], $hasil['http_status']);
         }
 
-        if ($p->status !== 'menunggu') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pesanan yang sudah diterima atau siap tidak dapat ditolak.',
-            ], 422);
-        }
-
-        if ($p->batas_respons && now('Asia/Jakarta')->greaterThan($p->batas_respons)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pesanan sudah kedaluwarsa dan tidak bisa diproses.',
-            ], 422);
-        }
-
-        DB::transaction(function () use ($p) {
-            if ($p->produk_id) {
-                $produk = Produk::find($p->produk_id);
-                $masihBerlaku = $produk && $produk->aktif && (! $produk->kadaluarsa || $produk->kadaluarsa->greaterThan(now('Asia/Jakarta')));
-                if ($masihBerlaku) {
-                    $produk->increment('stok', (int) $p->qty);
-                }
-            }
-
-            PembayaranRefundService::refundPenuh($p, 'Ditolak oleh toko');
-
-            $p->update([
-                'status'          => 'dibatalkan',
-                'dibatalkan_pada' => now('Asia/Jakarta'),
-                'alasan_batal'    => 'ditolak oleh mitra',
-            ]);
-
-            LokasiPembeli::where('pesanan_id', $p->id)->delete();
-
-            if ($p->user_id) {
-                Notifikasi::create([
-                    'penerima_tipe'  => 'pelanggan',
-                    'penerima_id'    => $p->user_id,
-                    'judul'          => 'Pesanan Dibatalkan Toko',
-                    'pesan'          => "Maaf, pesanan #{$p->kode} ditolak oleh toko. Dana dikembalikan penuh.",
-                    'jenis'          => 'pesanan_ditolak',
-                    'is_peringatan'  => false,
-                    'referensi_tipe' => 'pesanan',
-                    'referensi_id'   => $p->id,
-                ]);
-            }
-        });
-
-        return response()->json(['data' => $p->fresh(['mitra', 'produk', 'user', 'ulasan', 'lokasiPembeli'])->toApi()]);
+        return response()->json([
+            'success' => true,
+            'message' => $hasil['message'],
+            'refund'  => $hasil['refund'],
+            'data'    => $hasil['data'],
+        ]);
     }
 
     /**

@@ -213,11 +213,17 @@
                                     $statusKet = 'Makanan sudah selesai disiapkan mitra dan siap diambil oleh pembeli.' . ($order->kode_ambil ? ' (Kode Ambil: ' . $order->kode_ambil . ')' : '');
                                     $statusClass = 'bg-blue-50 text-blue-800 border-blue-200';
                                     $statusIcon = 'takeout_dining';
-                                } elseif ($statusEnum === 'dibatalkan') {
-                                    $statusLabel = 'Pesanan Dibatalkan';
-                                    $statusKet = 'Pesanan ini dibatalkan.';
+                                } elseif (in_array($statusEnum, ['dibatalkan', 'ditolak'], true)) {
+                                    $isDitolak = $statusEnum === 'ditolak' || strtolower(trim((string) ($order->sumber_batal ?? ''))) === 'mitra';
+                                    $statusLabel = $isDitolak ? 'Pesanan Ditolak Mitra' : 'Pesanan Dibatalkan';
+                                    $statusKet = $order->alasan_batal ?: ($isDitolak ? 'Pesanan ditolak oleh mitra.' : 'Pesanan ini dibatalkan.');
                                     $statusClass = 'bg-red-50 text-red-800 border-red-200';
                                     $statusIcon = 'cancel';
+                                } elseif ($statusEnum === 'tidak_diambil') {
+                                    $statusLabel = 'Pesanan Hangus (Tidak Diambil)';
+                                    $statusKet = 'Pembeli tidak mengambil pesanan hingga batas waktu berakhir.';
+                                    $statusClass = 'bg-slate-100 text-slate-800 border-slate-200';
+                                    $statusIcon = 'event_busy';
                                 } else {
                                     if ($statusBayar === 'lunas' || (int) $order->total <= 0) {
                                         $statusLabel = 'Sedang Disiapkan Mitra';

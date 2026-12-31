@@ -9,7 +9,7 @@ use App\Models\Notifikasi;
 use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Services\ModerasiService;
-use App\Services\PembayaranRefundService;
+use App\Services\PembatalanPesananService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -162,71 +162,26 @@ class PesananController extends Controller
     /**
      * POST /api/pesanan/{kode}/batal
      * POST /api/orders/{order_id}/cancel
-     * Pembatalan hanya bisa sebelum "Siap Diambil"
+     * Pembeli hanya bisa membatalkan pesanan miliknya saat status Menunggu Konfirmasi.
      */
     public function batal(Request $r, string $kode)
     {
-        $p = Pesanan::where('user_id', $r->user()->id)
-            ->where(function ($q) use ($kode) {
-                $q->where('kode', $kode)->orWhere('id', $kode);
-            })
-            ->firstOrFail();
+        $hasil = PembatalanPesananService::batalkanOlehPembeli((int) $r->user()->id, $kode);
 
-        // Validasi: Cek apakah status pesanan sudah siap atau final
-        if (in_array($p->status, ['siap', 'diproses', Pesanan::STATUS_IN_PREPARATION, Pesanan::STATUS_READY_FOR_PICKUP], true)) {
+        if (! $hasil['ok']) {
             return response()->json([
                 'success' => false,
-                'message' => 'Pesanan tidak dapat dibatalkan karena sudah diproses atau siap diambil toko.',
-            ], 422);
+                'code'    => $hasil['code'],
+                'message' => $hasil['message'],
+            ], $hasil['http_status']);
         }
-
-        if ($p->apakahStatusFinal()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pesanan sudah berstatus final dan tidak bisa dibatalkan.',
-            ], 422);
-        }
-
-        DB::transaction(function () use ($p) {
-            // 1. Restock produk jika masih aktif dan belum kedaluwarsa
-            if ($p->produk_id) {
-                $produk = Produk::find($p->produk_id);
-                $masihBerlaku = $produk && $produk->aktif && (! $produk->kadaluarsa || $produk->kadaluarsa->greaterThan(now('Asia/Jakarta')));
-                if ($masihBerlaku) {
-                    $produk->increment('stok', $p->qty);
-                }
-            }
-
-            // 2. Refund jika sudah bayar (lewat service bersama)
-            PembayaranRefundService::refundPenuh($p, 'Dibatalkan oleh pelanggan');
-
-            // 3. Ubah status menjadi dibatalkan & bersihkan lokasi pembeli
-            $p->status          = 'dibatalkan';
-            $p->dibatalkan_pada = now('Asia/Jakarta');
-            $p->alasan_batal    = 'dibatalkan oleh pelanggan';
-            $p->save();
-
-            LokasiPembeli::where('pesanan_id', $p->id)->delete();
-
-            if ($p->id_mitra) {
-                Notifikasi::kirimKeMitra(
-                    (int) $p->id_mitra,
-                    'pesanan_batal',
-                    'Pesanan Dibatalkan Pelanggan',
-                    "Pesanan #{$p->kode} telah dibatalkan oleh pelanggan.",
-                    'pesanan_dibatalkan',
-                    'pesanan',
-                    $p->id
-                );
-            }
-
-            Log::info("Pesanan {$p->kode} dibatalkan oleh user {$p->user_id}.");
-        });
 
         return response()->json([
-            'success' => true,
-            'message' => 'Pesanan berhasil dibatalkan. Pengembalian dana penuh telah diproses.',
-            'data'    => $p->fresh(['mitra', 'produk', 'user'])->toApi(),
+            'success'       => true,
+            'message'       => $hasil['message'],
+            'refund_status' => $hasil['refund']['status'] ?? 'tidak_perlu',
+            'refund_manual' => ($hasil['refund']['status'] ?? '') === 'manual',
+            'data'          => $hasil['data'],
         ]);
     }
 

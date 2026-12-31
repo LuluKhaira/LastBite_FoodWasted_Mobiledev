@@ -76,8 +76,8 @@ class MitraDashboardController extends Controller
 
         $dasar = DB::table('pesanans')->where('id_mitra', $idMitra);
 
-        // Aktif = belum selesai/dibatalkan (sesuaikan nama status dengan yang dipakai aplikasi)
-        $pesananAktif = (clone $dasar)->whereNotIn('status', ['selesai', 'dibatalkan'])->count();
+        // Aktif = belum selesai/ditolak/dibatalkan/hangus
+        $pesananAktif = (clone $dasar)->whereNotIn('status', ['selesai', 'dibatalkan', 'ditolak', 'tidak_diambil'])->count();
 
         $hariIni = (clone $dasar)
             ->whereDate('created_at', now()->toDateString())

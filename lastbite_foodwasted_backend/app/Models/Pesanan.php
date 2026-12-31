@@ -22,7 +22,8 @@ class Pesanan extends Model
         'co2', 'makanan', 'status', 'rating', 'catatan',
         'midtrans_order_id', 'status_bayar', 'bayar_kedaluwarsa_at', 'snap_redirect_url', 'nilai_sedekah',
         'kode_ambil', 'estimasi_menit', 'batas_respons', 'diterima_pada', 'siap_at', 'batas_ambil', 'diambil_at',
-        'dibatalkan_pada', 'alasan_batal',
+        'dibatalkan_pada', 'alasan_batal', 'sumber_batal', 'stok_dikembalikan_pada',
+        'refund_key', 'refund_status', 'refund_diproses_pada',
     ];
 
     protected static function booted(): void
@@ -42,8 +43,10 @@ class Pesanan extends Model
         'siap_at'              => 'datetime',
         'batas_ambil'          => 'datetime',
         'diambil_at'           => 'datetime',
-        'dibatalkan_pada'      => 'datetime',
-        'bayar_kedaluwarsa_at' => 'datetime',
+        'dibatalkan_pada'        => 'datetime',
+        'bayar_kedaluwarsa_at'   => 'datetime',
+        'stok_dikembalikan_pada' => 'datetime',
+        'refund_diproses_pada'   => 'datetime',
     ];
 
     public function user()          { return $this->belongsTo(User::class); }
@@ -51,6 +54,90 @@ class Pesanan extends Model
     public function produk()        { return $this->belongsTo(Produk::class, 'produk_id'); }
     public function ulasan()        { return $this->hasOne(Ulasan::class, 'id_pesanan'); }
     public function lokasiPembeli() { return $this->hasOne(LokasiPembeli::class, 'pesanan_id'); }
+    public function refundLog()     { return $this->hasOne(PembayaranRefundLog::class, 'pesanan_id'); }
+
+    /**
+     * Evaluasi apakah pembeli boleh membatalkan pesanan pada status saat ini.
+     *
+     * @return array{boleh: bool, kode: ?string, pesan: ?string}
+     */
+    public function evaluasiPembatalanPembeli(): array
+    {
+        $status = strtolower(trim((string) $this->status));
+        $statusBayar = strtolower(trim((string) $this->status_bayar));
+        $sumberBatal = strtolower(trim((string) $this->sumber_batal));
+        $alasanBatal = strtolower(trim((string) $this->alasan_batal));
+
+        if ($status === 'diproses' || $this->status === self::STATUS_IN_PREPARATION) {
+            return [
+                'boleh' => false,
+                'kode'  => 'ORDER_IN_PROCESS',
+                'pesan' => 'Pesanan tidak bisa dibatalkan karena sedang disiapkan mitra.',
+            ];
+        }
+
+        if ($status === 'siap' || $this->status === self::STATUS_READY_FOR_PICKUP) {
+            return [
+                'boleh' => false,
+                'kode'  => 'ORDER_READY',
+                'pesan' => 'Pesanan tidak bisa dibatalkan karena sudah siap diambil.',
+            ];
+        }
+
+        if ($status === 'selesai' || $this->status === self::STATUS_COMPLETED) {
+            return [
+                'boleh' => false,
+                'kode'  => 'ORDER_COMPLETED',
+                'pesan' => 'Pesanan tidak bisa dibatalkan karena sudah diambil.',
+            ];
+        }
+
+        if ($status === 'tidak_diambil' || $status === 'expired_not_picked_up') {
+            return [
+                'boleh' => false,
+                'kode'  => 'ORDER_EXPIRED',
+                'pesan' => 'Pesanan sudah hangus karena melewati batas pengambilan. Dana tidak dikembalikan.',
+            ];
+        }
+
+        if (
+            $status === 'ditolak'
+            || (in_array($status, ['dibatalkan', strtolower(self::STATUS_CANCELLED)], true)
+                && ($sumberBatal === 'mitra' || str_contains($alasanBatal, 'ditolak')))
+        ) {
+            return [
+                'boleh' => false,
+                'kode'  => 'ORDER_REJECTED',
+                'pesan' => 'Pesanan sudah ditolak mitra. Pengembalian dana diproses otomatis.',
+            ];
+        }
+
+        if ($status === 'dibatalkan' || $this->status === self::STATUS_CANCELLED) {
+            return [
+                'boleh' => false,
+                'kode'  => 'ORDER_ALREADY_CANCELLED',
+                'pesan' => 'Pesanan ini sudah dibatalkan sebelumnya.',
+            ];
+        }
+
+        if ($status === 'menunggu' || $this->status === self::STATUS_WAITING_PREPARATION || $this->status === self::STATUS_PENDING_PAYMENT) {
+            if ($statusBayar !== 'lunas' && (int) $this->total > 0) {
+                return [
+                    'boleh' => false,
+                    'kode'  => 'ORDER_PENDING_PAYMENT',
+                    'pesan' => 'Pesanan belum dibayar. Selesaikan pembayaran atau tunggu hingga kedaluwarsa otomatis.',
+                ];
+            }
+
+            return ['boleh' => true, 'kode' => null, 'pesan' => null];
+        }
+
+        return [
+            'boleh' => false,
+            'kode'  => 'ORDER_INVALID_STATUS',
+            'pesan' => 'Pesanan tidak dapat dibatalkan pada status saat ini.',
+        ];
+    }
 
     public function hitungBatasSiap(): ?\Carbon\Carbon
     {
@@ -99,9 +186,13 @@ class Pesanan extends Model
             self::STATUS_IN_PREPARATION      => 'Sedang Disiapkan',
             self::STATUS_READY_FOR_PICKUP    => 'Siap Diambil',
             self::STATUS_COMPLETED           => 'Selesai',
-            'EXPIRED_NOT_PICKED_UP'          => 'Kedaluwarsa',
-            self::STATUS_CANCELLED           => $this->status_bayar === 'kedaluwarsa' ? 'Kedaluwarsa' : 'Dibatalkan',
+            'EXPIRED_NOT_PICKED_UP'          => 'Hangus',
+            self::STATUS_CANCELLED           => $this->status_bayar === 'kedaluwarsa'
+                ? 'Kedaluwarsa'
+                : (($this->status === 'ditolak' || $this->sumber_batal === 'mitra') ? 'Ditolak Mitra' : 'Dibatalkan'),
         };
+
+        $evaluasiBatal = $this->evaluasiPembatalanPembeli();
 
         $estMin = (int) ($this->estimasi_menit ?: 20);
         $estimasiWaktu = $t->copy()->addMinutes($estMin)->format('H.i') . ' WIB';
@@ -182,8 +273,13 @@ class Pesanan extends Model
             'diterima_pada'        => $this->diterima_pada?->copy()->timezone('Asia/Jakarta')->toIso8601String(),
             'batas_siap'           => $this->hitungBatasSiap()?->copy()->timezone('Asia/Jakarta')->toIso8601String(),
             'batas_ambil'          => $this->batas_ambil?->copy()->timezone('Asia/Jakarta')->toIso8601String(),
-            'dibatalkan_pada'      => $this->dibatalkan_pada?->copy()->timezone('Asia/Jakarta')->toIso8601String(),
-            'alasan_batal'         => $this->alasan_batal,
+            'dibatalkan_pada'        => $this->dibatalkan_pada?->copy()->timezone('Asia/Jakarta')->toIso8601String(),
+            'alasan_batal'           => $this->alasan_batal,
+            'sumber_batal'           => $this->sumber_batal,
+            'refund_status'          => $this->refund_status,
+            'boleh_batal'            => $evaluasiBatal['boleh'],
+            'kode_tolak_batal'       => $evaluasiBatal['kode'],
+            'alasan_tidak_bisa_batal' => $evaluasiBatal['pesan'],
             'waktu_server'         => now('Asia/Jakarta')->toIso8601String(),
             'berbagi_lokasi'       => (bool) ($this->lokasiPembeli?->berbagi_lokasi ?? false),
             'waktu_selesai_produk' => ($ws = $this->getRelationValue('produk')?->waktu_selesai)
