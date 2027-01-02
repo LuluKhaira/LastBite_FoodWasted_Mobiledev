@@ -140,34 +140,42 @@ class _MitraPesananScreenState extends State<MitraPesananScreen> {
     await Future.wait([_muatData(diam: true), _muatBadge()]);
   }
 
-  Future<void> _kirimAksi(String kode, String aksi) async {
-    final r = await http
-        .post(
-          Uri.parse('${ApiConfig.baseUrl}/mitra/pesanan/$kode/$aksi'),
-          headers: const {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({'phone': widget.phoneNumber}),
-        )
-        .timeout(const Duration(seconds: 12));
-
-    if (r.statusCode >= 200 && r.statusCode < 300) return;
-
-    String msg = 'Terjadi kesalahan (${r.statusCode})';
+  Future<void> _kirimAksi(String kode, String aksi, {String? alasan}) async {
     try {
-      final body = jsonDecode(r.body);
-      if (body is Map && body['message'] != null) {
-        msg = body['message'].toString();
+      final payload = <String, dynamic>{'phone': widget.phoneNumber};
+      if (alasan != null && alasan.trim().isNotEmpty) {
+        payload['alasan'] = alasan.trim();
       }
-    } catch (_) {}
-    throw Exception(msg);
+      final r = await http
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}/mitra/pesanan/$kode/$aksi'),
+            headers: const {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (r.statusCode >= 200 && r.statusCode < 300) return;
+
+      String msg = 'Terjadi kesalahan (${r.statusCode})';
+      try {
+        final body = jsonDecode(r.body);
+        if (body is Map && body['message'] != null) {
+          msg = body['message'].toString();
+        }
+      } catch (_) {}
+      throw Exception(msg);
+    } on TimeoutException {
+      throw Exception('Koneksi ke server habis waktu. Silakan coba lagi.');
+    }
   }
 
-  Future<bool> _aksi(String kode, String aksi) async {
+  Future<bool> _aksi(String kode, String aksi, {String? alasan}) async {
     setState(() => _sedangProses = kode);
     try {
-      await _kirimAksi(kode, aksi);
+      await _kirimAksi(kode, aksi, alasan: alasan);
       if (!mounted) return false;
       final pesan = switch (aksi) {
         'terima' => 'Pesanan diterima, silakan siapkan paket.',
@@ -191,7 +199,10 @@ class _MitraPesananScreenState extends State<MitraPesananScreen> {
   }
 
   Future<void> _tolakDariKartu(String kode) async {
-    if (await konfirmasiTolak(context, kode)) _aksi(kode, 'tolak');
+    final alasan = await dialogTolakPesanan(context, kode);
+    if (alasan != null) {
+      await _aksi(kode, 'tolak', alasan: alasan);
+    }
   }
 
   Future<void> _bukaDetail(Map<String, dynamic> p) async {

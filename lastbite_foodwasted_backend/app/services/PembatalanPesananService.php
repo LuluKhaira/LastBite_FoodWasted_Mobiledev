@@ -2,18 +2,104 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\Api\PembayaranController;
 use App\Models\LokasiPembeli;
 use App\Models\Notifikasi;
 use App\Models\Pesanan;
 use App\Models\Produk;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class PembatalanPesananService
 {
     public const SUMBER_PEMBELI = 'pembeli';
     public const SUMBER_MITRA   = 'mitra';
     public const SUMBER_SISTEM  = 'sistem';
+
+    /**
+     * Memproses pesanan yang melewati batas waktu konfirmasi (menunggu),
+     * batas waktu penyiapan (diproses), maupun batas pembayaran (belum/menunggu)
+     * secara langsung saat API diakses (tanpa harus menunggu cron).
+     */
+    public static function sinkronkanKedaluwarsaSekarang(?int $mitraId = null, ?int $userId = null): int
+    {
+        if (! Schema::hasTable('pesanans') || ! Schema::hasColumn('pesanans', 'sumber_batal')) {
+            return 0;
+        }
+
+        $sekarang = now('Asia/Jakarta');
+        $jumlah   = 0;
+
+        // 1. Pembayaran Midtrans belum selesai melewati bayar_kedaluwarsa_at
+        $qBayar = Pesanan::where('status', 'menunggu')
+            ->whereIn('status_bayar', ['belum', 'menunggu'])
+            ->whereNotNull('bayar_kedaluwarsa_at')
+            ->where('bayar_kedaluwarsa_at', '<=', $sekarang);
+        if ($mitraId !== null) {
+            $qBayar->where('id_mitra', $mitraId);
+        }
+        if ($userId !== null) {
+            $qBayar->where('user_id', $userId);
+        }
+        foreach ($qBayar->limit(30)->get() as $p) {
+            if ((int) $p->total <= 0) {
+                continue;
+            }
+            PembayaranController::batalkanDanKembalikanStok($p, 'kedaluwarsa');
+            $jumlah++;
+        }
+
+        // 2. Menunggu konfirmasi toko (lunas/gratis) melewati batas_respons -> batal otomatis + refund
+        $qRespons = Pesanan::where('status', 'menunggu')
+            ->whereNotNull('batas_respons')
+            ->where('batas_respons', '<=', $sekarang);
+        if ($mitraId !== null) {
+            $qRespons->where('id_mitra', $mitraId);
+        }
+        if ($userId !== null) {
+            $qRespons->where('user_id', $userId);
+        }
+        foreach ($qRespons->limit(30)->get() as $p) {
+            if ($p->status_bayar !== 'lunas' && (int) $p->total > 0) {
+                continue;
+            }
+            $res = self::batalkanOtomatis(
+                $p,
+                'Waktu konfirmasi toko habis (kedaluwarsa).',
+                "Maaf, pesanan #{$p->kode} dibatalkan otomatis karena toko melewati batas waktu konfirmasi. Dana dikembalikan penuh."
+            );
+            if ($res['ok']) {
+                $jumlah++;
+            }
+        }
+
+        // 3. Sedang diproses melewati batas siap -> batal otomatis + refund
+        $qDiproses = Pesanan::where('status', 'diproses')
+            ->whereNotNull('diterima_pada');
+        if ($mitraId !== null) {
+            $qDiproses->where('id_mitra', $mitraId);
+        }
+        if ($userId !== null) {
+            $qDiproses->where('user_id', $userId);
+        }
+        foreach ($qDiproses->limit(30)->get() as $p) {
+            $batasSiap = $p->hitungBatasSiap();
+            if (! $batasSiap || $sekarang->lessThan($batasSiap)) {
+                continue;
+            }
+            $res = self::batalkanOtomatis(
+                $p,
+                'Waktu penyiapan toko habis (kedaluwarsa).',
+                "Maaf, pesanan #{$p->kode} dibatalkan otomatis karena toko melewati batas waktu penyiapan. Dana dikembalikan penuh."
+            );
+            if ($res['ok']) {
+                $jumlah++;
+            }
+        }
+
+        return $jumlah;
+    }
 
     /**
      * Pembatalan oleh pembeli (hanya milik sendiri & status Menunggu Konfirmasi).
@@ -274,12 +360,15 @@ class PembatalanPesananService
                     'berhasil', 'pending_retry', 'terkunci' => ' Dana dikembalikan penuh.',
                     default => '',
                 };
+                $teksAlasan = ($alasan !== '' && $alasan !== 'Ditolak oleh mitra')
+                    ? " Alasan: {$alasan}."
+                    : '';
 
                 Notifikasi::create([
                     'penerima_tipe'  => 'pelanggan',
                     'penerima_id'    => $pesanan->user_id,
                     'judul'          => 'Pesanan Ditolak Toko',
-                    'pesan'          => "Maaf, pesanan #{$pesanan->kode} ditolak oleh toko.{$teksDana}",
+                    'pesan'          => "Maaf, pesanan #{$pesanan->kode} ditolak oleh toko.{$teksAlasan}{$teksDana}",
                     'jenis'          => 'pesanan_ditolak',
                     'is_peringatan'  => false,
                     'referensi_tipe' => 'pesanan',

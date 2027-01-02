@@ -1,4 +1,5 @@
 // pubspec.yaml: http: ^1.2.0   shared_preferences: ^2.2.0
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -62,7 +63,7 @@ class ApiService {
     }
 
     final msg = ImageUploadHelper.friendlyUploadError(r.statusCode, r.body);
-    if (r.statusCode == 422) {
+    if (r.statusCode == 422 || r.statusCode == 409) {
       throw Exception(msg);
     }
     throw Exception('Status ${r.statusCode}: $msg');
@@ -71,6 +72,8 @@ class ApiService {
   static Future<http.Response> _kirim(Future<http.Response> req) async {
     try {
       return await req.timeout(_timeout);
+    } on TimeoutException {
+      throw Exception('Koneksi ke server habis waktu. Silakan coba lagi.');
     } catch (e, stack) {
       debugPrint('Koneksi HTTP gagal ke server: $e\n$stack');
       throw Exception(
@@ -318,7 +321,7 @@ class ApiService {
     final r = await _kirim(http.post(
         Uri.parse('$baseUrl/pesanan/$kode/batal'),
         headers: await _headers(auth: true)));
-    return Map<String, dynamic>.from(_handle(r)['data'] ?? {});
+    return Map<String, dynamic>.from(_handle(r) as Map? ?? {});
   }
 
   /// Beri bintang 1-5 untuk pesanan yang sudah selesai.
@@ -580,13 +583,14 @@ static Future<List<Map<String, dynamic>>> mitraPesanan(
 }
 
 static Future<void> mitraAksiPesanan(String kode, String aksi,
-    {int? idMitra, String? phone, String? kodeAmbil}) async {
+    {int? idMitra, String? phone, String? kodeAmbil, String? alasan}) async {
   final r = await _kirim(http.post(Uri.parse('$baseUrl/mitra/pesanan/$kode/$aksi'),
       headers: await _headers(),
       body: jsonEncode({
         if (idMitra != null) 'id_mitra': idMitra,
         if (phone != null) 'phone': phone,
         if (kodeAmbil != null) 'kode_ambil': kodeAmbil,
+        if (alasan != null) 'alasan': alasan,
       })));
   _handle(r);
 }

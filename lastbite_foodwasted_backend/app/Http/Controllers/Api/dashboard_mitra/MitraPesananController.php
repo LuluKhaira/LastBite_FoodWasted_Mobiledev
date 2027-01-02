@@ -52,7 +52,7 @@ class MitraPesananController extends Controller
             ], 200);
         }
 
-        ModerasiService::prosesPesananKedaluwarsaDenganJeda();
+        ModerasiService::prosesPesananKedaluwarsaDenganJeda((int) $mitra->id_mitra);
 
         $q = Pesanan::with(['mitra', 'produk', 'user', 'ulasan', 'lokasiPembeli'])
             ->where('id_mitra', $mitra->id_mitra);
@@ -92,7 +92,8 @@ class MitraPesananController extends Controller
     public function show(Request $r, string $kode): JsonResponse
     {
         $p = $this->milik($r, $kode);
-        $p->load(['mitra', 'produk', 'user', 'ulasan', 'lokasiPembeli']);
+        ModerasiService::prosesPesananKedaluwarsaDenganJeda((int) $p->id_mitra);
+        $p = $p->fresh(['mitra', 'produk', 'user', 'ulasan', 'lokasiPembeli']) ?: $p;
 
         return response()->json(['data' => $p->toApi()]);
     }
@@ -240,8 +241,25 @@ class MitraPesananController extends Controller
      */
     public function tolak(Request $r, string $kode): JsonResponse
     {
+        $r->validate([
+            'alasan' => 'nullable|string|max:255',
+        ], [
+            'alasan.max' => 'Alasan penolakan maksimal 255 karakter.',
+        ]);
+
+        if ($r->exists('alasan') && trim((string) $r->input('alasan')) === '') {
+            return response()->json([
+                'success' => false,
+                'code'    => 'REJECT_REASON_REQUIRED',
+                'message' => 'Alasan penolakan wajib diisi.',
+            ], 422);
+        }
+
+        $alasan = trim((string) $r->input('alasan', '')) ?: 'Ditolak oleh mitra';
         $p = $this->milik($r, $kode);
-        $hasil = PembatalanPesananService::tolakOlehMitra($p, 'Ditolak oleh mitra');
+        ModerasiService::prosesPesananKedaluwarsaDenganJeda((int) $p->id_mitra);
+        $p = $p->fresh() ?: $p;
+        $hasil = PembatalanPesananService::tolakOlehMitra($p, $alasan);
 
         if (! $hasil['ok']) {
             return response()->json([

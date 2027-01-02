@@ -221,7 +221,7 @@ void main() {
             'batas_respons': batas2Menit.toIso8601String(),
             'waktu_server': serverNow.toIso8601String(),
           },
-          onAksi: (_, _) async => true,
+          onAksi: (_, _, {alasan}) async => true,
         ),
       ),
     );
@@ -243,7 +243,7 @@ void main() {
             'qty': 1,
             'total': 15000,
           },
-          onAksi: (_, _) async => true,
+          onAksi: (_, _, {alasan}) async => true,
         ),
       ),
     );

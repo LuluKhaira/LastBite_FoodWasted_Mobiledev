@@ -30,5 +30,10 @@ class MidtransGateway
         Config::$isProduction = (bool) config('services.midtrans.is_production');
         Config::$isSanitized  = true;
         Config::$is3ds        = true;
+        Config::$curlOptions  = [
+            CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_TIMEOUT        => 6,
+            CURLOPT_HTTPHEADER     => ['Accept: application/json'],
+        ];
     }
 }

@@ -22,6 +22,11 @@ class PembayaranController extends Controller
         Config::$isProduction = (bool) config('services.midtrans.is_production');
         Config::$isSanitized  = true;
         Config::$is3ds        = true;
+        Config::$curlOptions  = [
+            CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_TIMEOUT        => 6,
+            CURLOPT_HTTPHEADER     => ['Accept: application/json'],
+        ];
     }
 
     private function milik(Request $request, string $kode): Pesanan

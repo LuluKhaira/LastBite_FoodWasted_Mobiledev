@@ -20,17 +20,72 @@ class KartuRiwayat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusStr = '${p['status']}'.toLowerCase();
+    final alasanBatal = (p['alasan_batal'] ?? '').toString().trim();
+    final sumberBatal = (p['sumber_batal'] ?? '').toString().toLowerCase();
+    final statusLabelApi = (p['status_label'] ?? '').toString().trim();
     final selesai = statusStr == 'selesai' || statusStr == 'completed';
-    final dibatalkan = statusStr == 'dibatalkan' || statusStr == 'cancelled';
     final tidakDiambil =
         statusStr == 'tidak_diambil' || statusStr == 'expired_not_picked_up';
+    final dibatalkan = statusStr == 'dibatalkan' ||
+        statusStr == 'ditolak' ||
+        statusStr == 'cancelled';
+    final ditolakMitra = statusStr == 'ditolak' ||
+        (dibatalkan &&
+            (sumberBatal == 'mitra' ||
+                alasanBatal.toLowerCase().contains('ditolak')));
+    final kedaluwarsaSistem = dibatalkan &&
+        !ditolakMitra &&
+        (sumberBatal == 'sistem' ||
+            '${p['status_bayar'] ?? ''}' == 'kedaluwarsa' ||
+            statusLabelApi == 'Kedaluwarsa');
     final label = selesai
         ? (p['baru'] == true ? 'Baru Selesai' : 'Selesai')
-        : (dibatalkan
-            ? 'Dibatalkan'
-            : (tidakDiambil ? 'Kedaluwarsa' : 'Gagal'));
-    final alasanBatal = (p['alasan_batal'] ?? '').toString().trim();
+        : (ditolakMitra
+            ? 'Ditolak Mitra'
+            : (kedaluwarsaSistem
+                ? 'Kedaluwarsa'
+                : (dibatalkan
+                    ? 'Dibatalkan'
+                    : (tidakDiambil ? 'Hangus' : 'Gagal'))));
     final metode = (p['metode'] ?? 'QRIS').toString().toUpperCase();
+    final totalInt = (p['total'] as num?)?.toInt() ?? 0;
+    final statusBayar = (p['status_bayar'] ?? '').toString().toLowerCase();
+    final refundStatus = (p['refund_status'] ?? '').toString().toLowerCase();
+    final tampilInfoRefund = dibatalkan &&
+        totalInt > 0 &&
+        (statusBayar == 'lunas' ||
+            statusBayar == 'refund' ||
+            refundStatus == 'berhasil' ||
+            refundStatus == 'menunggu' ||
+            refundStatus == 'sedang_diproses' ||
+            refundStatus == 'gagal_manual');
+    final pesanRefund = () {
+      final ketAlasan = alasanBatal.isNotEmpty ? ' ($alasanBatal)' : '';
+      if (refundStatus == 'gagal_manual') {
+        return 'Dana ${lbRp(totalInt)} akan dikembalikan manual oleh tim LastBite (metode $metode tidak mendukung refund otomatis)$ketAlasan.';
+      }
+      if (statusBayar == 'refund' || refundStatus == 'berhasil') {
+        return 'Dana ${lbRp(totalInt)} berhasil dikembalikan penuh$ketAlasan.';
+      }
+      return 'Pengembalian dana ${lbRp(totalInt)} sedang diproses via $metode$ketAlasan.';
+    }();
+    final alasanTakBisaBatal = () {
+      final dariApi = (p['alasan_tidak_bisa_batal'] ?? '').toString().trim();
+      if (dariApi.isNotEmpty) return dariApi;
+      if (selesai) {
+        return 'Pesanan tidak bisa dibatalkan karena sudah diambil.';
+      }
+      if (ditolakMitra) {
+        return 'Pesanan sudah ditolak mitra. Pengembalian dana diproses otomatis.';
+      }
+      if (tidakDiambil) {
+        return 'Pesanan sudah hangus karena melewati batas pengambilan. Dana tidak dikembalikan.';
+      }
+      if (dibatalkan) {
+        return 'Pesanan ini sudah dibatalkan sebelumnya.';
+      }
+      return 'Pesanan tidak dapat dibatalkan.';
+    }();
     final ruteInfo = DataRutePesanan.fromOrderMap(p);
 
     return Container(
@@ -95,8 +150,8 @@ class KartuRiwayat extends StatelessWidget {
             ]),
           ),
         ]),
-        // Info refund
-        if (dibatalkan) ...[
+        // Info refund & alasan
+        if (tampilInfoRefund) ...[
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -111,16 +166,50 @@ class KartuRiwayat extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  p['status_bayar'] == 'refund'
-                      ? 'Dana ${lbRp(p['total'] as int)} berhasil dikembalikan penuh${alasanBatal.isNotEmpty ? ' ($alasanBatal)' : ''}.'
-                      : 'Pengembalian dana ${lbRp(p['total'] as int)} sedang diproses via $metode${alasanBatal.isNotEmpty ? ' ($alasanBatal)' : ''}.',
+                  pesanRefund,
                   style: LbText.body(11.5,
                       weight: FontWeight.w700, color: const Color(0xFF9A2B1A)),
                 ),
               ),
             ]),
           ),
+        ] else if ((ditolakMitra || tidakDiambil || dibatalkan) &&
+            alasanBatal.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF7F7F5),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: LbColors.border),
+            ),
+            child: Row(children: [
+              const Icon(Icons.info_outline_rounded,
+                  size: 16, color: LbColors.textGrey),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  alasanBatal,
+                  style: LbText.body(11.5, color: LbColors.textGrey),
+                ),
+              ),
+            ]),
+          ),
         ],
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            const Icon(Icons.block_rounded,
+                size: 14, color: LbColors.textGrey),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                alasanTakBisaBatal,
+                style: LbText.body(11.5, color: LbColors.textGrey),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 10),
         Row(
           children: [

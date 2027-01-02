@@ -187,7 +187,7 @@ class Pesanan extends Model
             self::STATUS_READY_FOR_PICKUP    => 'Siap Diambil',
             self::STATUS_COMPLETED           => 'Selesai',
             'EXPIRED_NOT_PICKED_UP'          => 'Hangus',
-            self::STATUS_CANCELLED           => $this->status_bayar === 'kedaluwarsa'
+            self::STATUS_CANCELLED           => ($this->status_bayar === 'kedaluwarsa' || $this->sumber_batal === 'sistem')
                 ? 'Kedaluwarsa'
                 : (($this->status === 'ditolak' || $this->sumber_batal === 'mitra') ? 'Ditolak Mitra' : 'Dibatalkan'),
         };

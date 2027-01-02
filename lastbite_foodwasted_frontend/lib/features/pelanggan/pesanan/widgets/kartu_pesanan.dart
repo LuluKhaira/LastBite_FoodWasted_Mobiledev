@@ -45,6 +45,24 @@ class KartuPesananAktif extends StatelessWidget {
         '${p['status_enum'] ?? ''}' == 'IN_PREPARATION';
     final belumBayar =
         p['status_bayar'] != 'lunas' && (p['total'] as int? ?? 0) > 0;
+    final menungguKonfirmasi = !siap && !diproses && !belumBayar;
+    final bolehBatal = (p['boleh_batal'] is bool)
+        ? p['boleh_batal'] as bool
+        : menungguKonfirmasi;
+    final alasanTakBisaBatal = () {
+      final dariApi = (p['alasan_tidak_bisa_batal'] ?? '').toString().trim();
+      if (dariApi.isNotEmpty) return dariApi;
+      if (diproses) {
+        return 'Pesanan tidak bisa dibatalkan karena sedang disiapkan mitra.';
+      }
+      if (siap) {
+        return 'Pesanan tidak bisa dibatalkan karena sudah siap diambil.';
+      }
+      if (belumBayar) {
+        return 'Pesanan belum dibayar. Selesaikan pembayaran atau tunggu hingga kedaluwarsa otomatis.';
+      }
+      return 'Pesanan tidak dapat dibatalkan pada status saat ini.';
+    }();
     final step = siap ? 1 : 0;
     final ruteInfo = DataRutePesanan.fromOrderMap(p);
     final bolehRute = ruteInfo.bolehBukaRute;
@@ -161,9 +179,9 @@ class KartuPesananAktif extends StatelessWidget {
               style: LbText.body(11.5, color: LbColors.textGrey),
             ),
           ],
-          // Tombol Batalkan: hanya jika masih Menunggu konfirmasi toko
-          if (!siap && !diproses && !belumBayar) ...[
-            const SizedBox(height: 14),
+          // Tombol Batalkan: hanya aktif saat status Menunggu Konfirmasi
+          const SizedBox(height: 14),
+          if (bolehBatal) ...[
             GestureDetector(
               onTap: onBatal,
               child: Container(
@@ -192,6 +210,30 @@ class KartuPesananAktif extends StatelessWidget {
                 'Pembatalan & pengembalian dana penuh tersedia sebelum pesanan diterima toko',
                 textAlign: TextAlign.center,
                 style: LbText.body(11, color: LbColors.textGrey),
+              ),
+            ),
+          ] else ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7F7F5),
+                border: Border.all(color: LbColors.border),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.info_outline_rounded,
+                      size: 16, color: LbColors.textGrey),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      alasanTakBisaBatal,
+                      style: LbText.body(11.5, color: LbColors.textGrey),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

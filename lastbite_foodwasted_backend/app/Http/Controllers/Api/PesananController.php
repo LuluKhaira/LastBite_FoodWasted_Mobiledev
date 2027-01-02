@@ -22,7 +22,7 @@ class PesananController extends Controller
     /** GET /api/pesanan */
     public function index(Request $r)
     {
-        ModerasiService::prosesPesananKedaluwarsaDenganJeda();
+        ModerasiService::prosesPesananKedaluwarsaDenganJeda(null, (int) $r->user()->id);
 
         $data = Pesanan::with(['mitra', 'produk', 'user', 'ulasan', 'lokasiPembeli'])
             ->where('user_id', $r->user()->id)
@@ -36,6 +36,8 @@ class PesananController extends Controller
     /** GET /api/pesanan/{kode} */
     public function show(Request $r, string $kode)
     {
+        ModerasiService::prosesPesananKedaluwarsaDenganJeda(null, (int) $r->user()->id);
+
         $p = Pesanan::with(['mitra', 'produk', 'user', 'ulasan', 'lokasiPembeli'])
             ->where('user_id', $r->user()->id)
             ->where(function ($q) use ($kode) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:lastbite_foodwasted_mobiledev/core/config/api_config.dart';
@@ -46,15 +47,20 @@ class MitraPesananApi {
   }
 
   static Future<void> aksi(String phone, String kode, String aksi,
-      {String? kodeAmbil}) async {
-    final r = await http
-        .post(Uri.parse('${ApiConfig.baseUrl}/mitra/pesanan/$kode/$aksi'),
-            headers: _headers,
-            body: jsonEncode({
-              'phone': phone,
-              'kode_ambil': ?kodeAmbil,
-            }))
-        .timeout(const Duration(seconds: 12));
-    _handle(r);
+      {String? kodeAmbil, String? alasan}) async {
+    try {
+      final r = await http
+          .post(Uri.parse('${ApiConfig.baseUrl}/mitra/pesanan/$kode/$aksi'),
+              headers: _headers,
+              body: jsonEncode({
+                'phone': phone,
+                'kode_ambil': ?kodeAmbil,
+                'alasan': ?alasan,
+              }))
+          .timeout(const Duration(seconds: 12));
+      _handle(r);
+    } on TimeoutException {
+      throw Exception('Koneksi ke server habis waktu. Silakan coba lagi.');
+    }
   }
 }

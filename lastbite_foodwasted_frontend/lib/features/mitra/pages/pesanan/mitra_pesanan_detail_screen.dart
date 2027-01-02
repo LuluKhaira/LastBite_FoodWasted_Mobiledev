@@ -15,7 +15,7 @@ class MitraPesananDetailScreen extends StatefulWidget {
   final Map<String, dynamic> data;
 
   /// Menjalankan aksi ke server ('terima' / 'siap' / 'tolak'). Mengembalikan true kalau berhasil.
-  final Future<bool> Function(String kode, String aksi) onAksi;
+  final Future<bool> Function(String kode, String aksi, {String? alasan}) onAksi;
 
   const MitraPesananDetailScreen({
     super.key,
@@ -75,9 +75,13 @@ class _MitraPesananDetailScreenState extends State<MitraPesananDetailScreen> {
   }
 
   Future<void> _aksi(String aksi) async {
-    if (aksi == 'tolak' && !await konfirmasiTolak(context, _kode)) return;
+    String? alasan;
+    if (aksi == 'tolak') {
+      alasan = await dialogTolakPesanan(context, _kode);
+      if (alasan == null) return;
+    }
     setState(() => _proses = true);
-    final ok = await widget.onAksi(_kode, aksi);
+    final ok = await widget.onAksi(_kode, aksi, alasan: alasan);
     if (!mounted) return;
     setState(() => _proses = false);
     await _muatDetail(diam: true);
@@ -435,6 +439,35 @@ class _MitraPesananDetailScreenState extends State<MitraPesananDetailScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(catatan, style: AppColors.body(fontSize: 14)),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if ((_p['alasan_batal'] ?? '').toString().trim().isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.merah.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Alasan pembatalan / penolakan',
+                              style: AppColors.body(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.merah,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${_p['alasan_batal']}',
+                              style: AppColors.body(fontSize: 14),
+                            ),
                           ],
                         ),
                       ),

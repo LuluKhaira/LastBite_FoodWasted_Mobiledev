@@ -314,8 +314,12 @@ class _HalamanDetailPesananPelangganState
                                 context, (p['total'] as num?)?.toInt() ?? 0);
                             if (!ya) return;
                             try {
-                              await ApiService.batalPesanan(widget.kode);
-                              _snack('Pesanan berhasil dibatalkan.');
+                              final res =
+                                  await ApiService.batalPesanan(widget.kode);
+                              final msg = (res['message'] ?? '').toString().trim();
+                              _snack(msg.isNotEmpty
+                                  ? msg
+                                  : 'Pesanan berhasil dibatalkan.');
                               _muatDetail();
                             } catch (e) {
                               _snack(

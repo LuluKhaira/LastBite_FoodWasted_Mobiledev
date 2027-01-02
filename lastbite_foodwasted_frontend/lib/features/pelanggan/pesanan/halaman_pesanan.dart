@@ -507,11 +507,15 @@ class _PesananScreenState extends State<PesananScreen>
     final ya = await dialogKonfirmasiBatal(context, p['total'] as int);
     if (!ya) return;
     try {
-      await ApiService.batalPesanan('${p['kode']}');
-      _snack('Pesanan berhasil dibatalkan. Dana dikembalikan penuh.');
+      final res = await ApiService.batalPesanan('${p['kode']}');
+      final msg = (res['message'] ?? '').toString().trim();
+      _snack(msg.isNotEmpty
+          ? msg
+          : 'Pesanan berhasil dibatalkan. Dana dikembalikan penuh.');
       _muat();
     } catch (e) {
       _snack(e.toString().replaceFirst('Exception: ', ''));
+      _muat();
     }
   }
 

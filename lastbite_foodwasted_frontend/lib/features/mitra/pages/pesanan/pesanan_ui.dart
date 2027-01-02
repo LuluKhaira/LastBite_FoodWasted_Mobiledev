@@ -23,6 +23,11 @@ PesananFase faseDari(Map<String, dynamic> p) {
     case 'EXPIRED_NOT_PICKED_UP':
       return PesananFase.kedaluwarsa;
     case 'CANCELLED':
+      final statusLabel = (p['status_label'] ?? '').toString().toLowerCase();
+      final sumberBatal = (p['sumber_batal'] ?? '').toString().toLowerCase();
+      if (statusLabel == 'kedaluwarsa' || sumberBatal == 'sistem') {
+        return PesananFase.kedaluwarsa;
+      }
       return PesananFase.batal;
   }
   switch ((p['status'] ?? '').toString().toLowerCase()) {
@@ -74,7 +79,7 @@ extension PesananFaseX on PesananFase {
           'Pembeli sedang menuju toko. Selesaikan dengan scan QR atau kode manual saat makanan diambil.',
         PesananFase.selesai => 'Pesanan sudah diambil pembeli (status final).',
         PesananFase.kedaluwarsa =>
-          'Pesanan kedaluwarsa karena melewati batas waktu pengambilan (status final).',
+          'Pesanan kedaluwarsa karena melewati batas waktu (status final).',
         PesananFase.batal => 'Pesanan telah dibatalkan (status final).',
       };
 
@@ -101,34 +106,157 @@ String rp(dynamic v) {
   return 'Rp$b';
 }
 
-/// Dialog konfirmasi sebelum menolak pesanan.
-Future<bool> konfirmasiTolak(BuildContext context, String kode) async {
-  final ya = await showDialog<bool>(
+/// Dialog konfirmasi + alasan wajib sebelum mitra menolak pesanan.
+/// Mengembalikan alasan penolakan, atau null jika dibatalkan.
+Future<String?> dialogTolakPesanan(BuildContext context, String kode) {
+  return showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (_) => _DialogTolakPesanan(kode: kode),
+  );
+}
+
+class _DialogTolakPesanan extends StatefulWidget {
+  final String kode;
+  const _DialogTolakPesanan({required this.kode});
+
+  @override
+  State<_DialogTolakPesanan> createState() => _DialogTolakPesananState();
+}
+
+class _DialogTolakPesananState extends State<_DialogTolakPesanan> {
+  static const _opsiCepat = [
+    'Stok habis',
+    'Toko segera tutup',
+    'Bahan tidak tersedia',
+    'Pesanan tidak dapat disiapkan',
+  ];
+
+  final _ctrl = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _kirim() {
+    final alasan = _ctrl.text.trim();
+    if (alasan.isEmpty) {
+      setState(() => _error = 'Alasan penolakan wajib diisi.');
+      return;
+    }
+    Navigator.pop(context, alasan);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text('Tolak pesanan ini?', style: AppColors.heading(fontSize: 17)),
-      content: Text(
-        'Pesanan #$kode akan dibatalkan dan dana dikembalikan penuh ke pembeli.',
-        style: AppColors.body(fontSize: 14, color: AppColors.textSoft),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Pesanan #${widget.kode} akan dibatalkan dan dana dikembalikan penuh ke pembeli.',
+              style: AppColors.body(fontSize: 13.5, color: AppColors.textSoft),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Pilih atau tulis alasan penolakan:',
+              style: AppColors.body(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _opsiCepat.map((opsi) {
+                final dipilih = _ctrl.text.trim() == opsi;
+                return ChoiceChip(
+                  label: Text(
+                    opsi,
+                    style: GoogleFonts.poppins(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: dipilih ? AppColors.merah : AppColors.textDark,
+                    ),
+                  ),
+                  selected: dipilih,
+                  selectedColor: AppColors.merah.withValues(alpha: 0.12),
+                  backgroundColor: const Color(0xFFF5F5F3),
+                  side: BorderSide(
+                    color: dipilih ? AppColors.merah : Colors.grey.shade300,
+                  ),
+                  onSelected: (_) {
+                    setState(() {
+                      _ctrl.text = opsi;
+                      _ctrl.selection = TextSelection.fromPosition(
+                        TextPosition(offset: opsi.length),
+                      );
+                      _error = null;
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _ctrl,
+              maxLength: 255,
+              maxLines: 2,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+              decoration: InputDecoration(
+                hintText: 'Contoh: Stok paket hari ini sudah habis',
+                hintStyle: AppColors.body(
+                  fontSize: 12.5,
+                  color: AppColors.textSoft,
+                ),
+                errorText: _error,
+                filled: true,
+                fillColor: const Color(0xFFF8F8F6),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.primary),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
+          onPressed: () => Navigator.pop(context),
           child: Text('Tidak',
               style: GoogleFonts.poppins(
                   fontWeight: FontWeight.w600, color: AppColors.textSoft)),
         ),
         TextButton(
-          onPressed: () => Navigator.pop(ctx, true),
+          onPressed: _kirim,
           child: Text('Ya, Tolak',
               style: GoogleFonts.poppins(
                   fontWeight: FontWeight.w700, color: AppColors.merah)),
         ),
       ],
-    ),
-  );
-  return ya == true;
+    );
+  }
 }
 
 /// Buka layar scan QR / kode manual. Mengembalikan true kalau pengambilan berhasil.

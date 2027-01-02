@@ -117,17 +117,16 @@ class ModerasiService
     /**
      * Dipanggil saat request pelanggan/mitra agar tidak bergantung penuh pada cron di lokal.
      */
-    public static function prosesPesananKedaluwarsaDenganJeda(): int
+    public static function prosesPesananKedaluwarsaDenganJeda(?int $mitraId = null, ?int $userId = null): int
     {
         if (! Schema::hasTable('pesanans') || ! Schema::hasTable('notifikasis')) {
             return 0;
         }
 
-        if (! Cache::add('moderasi:cek_tidak_diambil', 1, 30)) {
-            return 0;
-        }
+        $jumlah = PembatalanPesananService::sinkronkanKedaluwarsaSekarang($mitraId, $userId);
+        $jumlah += self::prosesPesananTidakDiambilKedaluwarsa();
 
-        return self::prosesPesananTidakDiambilKedaluwarsa();
+        return $jumlah;
     }
 
     /**
